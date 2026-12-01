@@ -756,7 +756,12 @@ function vMore() {
   $('#full').onclick = async () => { const b = $('#full'); b.disabled = true; b.textContent = 'جارٍ التحميل…'; await sync(true); b.disabled = false; b.textContent = 'تحديث كامل من الخادم'; toast('تم التحديث'); };
   const inst = $('#inst'); if (inst) inst.onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall = null; inst.hidden = true; };
   const paintBk = b => { const el = $('#bkInfo'); if (!el) return; el.innerHTML = b ? `✅ آخر نسخة: <b>${esc(fmtAt(b.at))}</b> · ${Number(b.rows || 0).toLocaleString('en-US')} مستند${admin && b.url ? ` · <a href="${esc(b.url)}" target="_blank" rel="noopener">فتح النسخة</a>` : ''}` : '⚠️ ما فيه نسخة احتياطية للحين. لازم المدير يحدّث الخادم ويشغّل setup.'; };
-  api('status').then(j => { if (j.ok) paintBk(j.backup); else paintBk(null); }).catch(() => { const el = $('#bkInfo'); if (el) el.textContent = 'تعذر التحقق (تأكد من الإنترنت).'; });
+  api('status').then(j => {
+    if (!j.ok) { paintBk(null); return; }
+    paintBk(j.backup);
+    const o = j.organize, el = $('#bkInfo');
+    if (o && el) el.insertAdjacentHTML('beforeend', `<br>🗂️ ترتيب الصور: ${o.running ? `جارٍ… <b class="num">${Number(o.pos || 0).toLocaleString('en-US')}</b> من <b class="num">${Number(o.total || 0).toLocaleString('en-US')}</b>` : `✅ خلص ${esc(fmtAt(o.finished))} · ${Number(o.done || 0).toLocaleString('en-US')} صورة${o.missing ? ` · ${o.missing} مفقودة` : ''}`}`);
+  }).catch(() => { const el = $('#bkInfo'); if (el) el.textContent = 'تعذر التحقق (تأكد من الإنترنت).'; });
   const bk = $('#bkNow'); if (bk) bk.onclick = async () => { bk.disabled = true; bk.textContent = 'جارٍ النسخ…'; try { const j = await api('backup'); if (!j.ok) throw new Error(j.error); paintBk(j.backup); toast('✅ انحفظت نسخة احتياطية كاملة'); } catch (e) { toast('تعذرت النسخة: ' + e.message); } finally { bk.disabled = false; bk.textContent = 'سوِّ نسخة احتياطية الآن'; } };
   if (admin) {
     $('#srvSave').onclick = () => { lsSet('api_url', $('#srv').value.trim() || null); toast('انحفظ الرابط'); };

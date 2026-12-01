@@ -63,7 +63,7 @@ function doPost(e) {
       case 'image': out = { ok: true, data: getImage(p.id) }; break;
       case 'users': if (!admin) throw new Error('ADMIN_ONLY'); out = { ok: true, users: listUsers_() }; break;
       case 'saveUser': if (!admin) throw new Error('ADMIN_ONLY'); out = saveUser_(p.u || {}); break;
-      case 'status': out = { ok: true, backup: backupInfo_() }; break;
+      case 'status': out = { ok: true, backup: backupInfo_(), organize: JSON.parse(PropertiesService.getScriptProperties().getProperty('ORG') || 'null') }; break;
       case 'backup': if (!admin) throw new Error('ADMIN_ONLY'); out = { ok: true, backup: backupNow_('يدوي') }; break;
       default: throw new Error('UNKNOWN_ACTION');
     }
@@ -338,9 +338,9 @@ function apiUpload_(p, user) {
   if (dup) return { ok: true, status: 'duplicate', reason: dup.why, existing: dupInfo_(dup.v), read: { type: d.type, no: d.no, amt: d.amt, date: d.date } };
 
   const id = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const name = (d.date || 'بدون-تاريخ') + '_' + TYPES[d.type] + '_' + String(d.no || 'بدون-رقم').replace(/[\\/:*?"<>|]/g, '-') + '_' + id + '.jpg';
-  const file = DriveApp.getFolderById(folderId_(CFG.IMAGES_FOLDER))
-    .createFile(Utilities.newBlob(Utilities.base64Decode(p.b64), 'image/jpeg', name));
+  d.id = id;
+  // الصورة تنحفظ مباشرة في مجلد نوعها وسنتها، وباسم فيه بيانات المستند
+  const file = targetFolder_(d).createFile(Utilities.newBlob(Utilities.base64Decode(p.b64), 'image/jpeg', imageName_(d)));
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -398,6 +398,8 @@ function apiSave_(id, f, user) {
     else { sh.appendRow(toRow_(d)); rowNum = sh.getLastRow(); }
     logChange_(d.id, 'u');
     relink_(sh, rowNum);
+    // بعد التعديل: اسم الصورة ومجلدها يتحدثون حسب البيانات الجديدة
+    if (d.img) { try { placeImage_(rowObj_(sh.getRange(rowNum, 1, 1, NCOL).getValues()[0])); } catch (e) {} }
     if (old.type === 'lease' && old.contract && old.contract !== d.contract)
       rows_(sh, findAll_(sh, C.contract, old.contract)).forEach(function (o) { if (o.v.type === 'lease_cancel') linkCancel_(sh, o.r, o.v); });
     if ((old.type === 'electricity' || old.type === 'water') && old.no && old.no !== d.no)
@@ -724,6 +726,85 @@ function sheet_() {
   const ss = SpreadsheetApp.getActive();
   return ss.getSheetByName(CFG.DATA_SHEET) || ss.insertSheet(CFG.DATA_SHEET, 0);
 }
+/* ================= ترتيب الصور: اسم كل صورة = بيانات مستندها ================= */
+
+const TYPE_FOLDERS = { invoice: 'فواتير عادية', electricity: 'فواتير كهرباء', water: 'فواتير ماء', lease: 'عقود إيجار', lease_cancel: 'إلغاء عقود', receipt: 'إيصالات دفع' };
+
+// مثال: 2019-05-01 _ كهرباء _ رقم 2019051100372 _ حساب Q107950 _ 3.750 ر.ع _ a1b2c3.jpg
+function imageName_(d) {
+  const clean = function (s) { return String(s == null ? '' : s).replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const parts = [d.date || 'بدون تاريخ', TYPES[d.type] || TYPES.invoice];
+  if (d.no) parts.push((d.type === 'lease' || d.type === 'lease_cancel' ? 'عقد ' : d.type === 'receipt' ? 'إيصال ' : 'رقم ') + clean(d.no).slice(0, 40));
+  if ((d.type === 'electricity' || d.type === 'water' || d.type === 'receipt') && d.acct) parts.push('حساب ' + clean(d.acct).slice(0, 30));
+  if (d.type === 'receipt' && d.ref) parts.push('للفاتورة ' + clean(d.ref).slice(0, 30));
+  if ((d.type === 'lease' || d.type === 'lease_cancel') && d.tenant) parts.push(clean(d.tenant).slice(0, 35));
+  if (d.type === 'lease_cancel' && d.cancel) parts.push('ألغي ' + d.cancel);
+  if (d.type === 'receipt') { if (d.paid != null) parts.push(fmt3_(d.paid) + ' ر.ع'); }
+  else if (d.type !== 'lease_cancel' && d.amt != null) parts.push(fmt3_(d.amt) + ' ر.ع');
+  if (d.type === 'invoice' && d.desc) parts.push(clean(d.desc).slice(0, 45));
+  parts.push(String(d.id || '').slice(-6));
+  return parts.join(' _ ') + '.jpg';
+}
+function childFolder_(parent, name) { const it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
+// دفتر الفواتير - الصور / فواتير كهرباء / 2019
+function targetFolder_(d) {
+  const props = PropertiesService.getScriptProperties();
+  const cache = JSON.parse(props.getProperty('IMG_FOLDERS') || '{}');
+  const y = d.date ? d.date.slice(0, 4) : 'بدون تاريخ';
+  const key = d.type + '|' + y;
+  if (cache[key]) { try { return DriveApp.getFolderById(cache[key]); } catch (e) {} }
+  const root = DriveApp.getFolderById(folderId_(CFG.IMAGES_FOLDER));
+  const folder = childFolder_(childFolder_(root, TYPE_FOLDERS[d.type] || TYPE_FOLDERS.invoice), y);
+  cache[key] = folder.getId();
+  props.setProperty('IMG_FOLDERS', JSON.stringify(cache));
+  return folder;
+}
+// يرجع 1 إذا تغيّر الاسم أو المجلد، 0 إذا كانت مرتبة، -1 إذا الصورة مفقودة
+function placeImage_(d) {
+  if (!d.img) return 0;
+  let f;
+  try { f = DriveApp.getFileById(d.img); if (f.isTrashed()) return -1; } catch (e) { return -1; }
+  let changed = 0;
+  const name = imageName_(d);
+  if (f.getName() !== name) { f.setName(name); changed = 1; }
+  const target = targetFolder_(d);
+  const ps = f.getParents();
+  if (!ps.hasNext() || ps.next().getId() !== target.getId()) { f.moveTo(target); changed = 1; }
+  return changed;
+}
+
+// شغّلها مرة وحدة من المحرر: ترتّب كل الصور الموجودة. إذا كانت كثيرة، تكمل لحالها كل دقيقة لين تخلص.
+function organizeImages() {
+  const props = PropertiesService.getScriptProperties();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'organizeImages') ScriptApp.deleteTrigger(t); });
+  let st = JSON.parse(props.getProperty('ORG') || 'null');
+  if (!st || !st.running) st = { running: true, pos: 0, done: 0, changed: 0, missing: 0, started: Date.now() };
+  const sh = sheet_();
+  const n = sh.getLastRow() - 1;
+  const vals = n > 0 ? sh.getRange(2, 1, n, NCOL).getValues() : [];
+  const t0 = Date.now();
+  let i = st.pos;
+  for (; i < vals.length; i++) {
+    if (Date.now() - t0 > 270000) break;   // أقل من حد Google (6 دقايق)
+    const d = rowObj_(vals[i]);
+    if (!d.img) continue;
+    const r = placeImage_(d);
+    st.done++;
+    if (r === 1) st.changed++;
+    if (r === -1) st.missing++;
+  }
+  st.pos = i; st.total = vals.length; st.at = Date.now();
+  if (i < vals.length) {
+    props.setProperty('ORG', JSON.stringify(st));
+    ScriptApp.newTrigger('organizeImages').timeBased().after(60 * 1000).create();
+    Logger.log('جارٍ ترتيب الصور: ' + i + ' من ' + vals.length + ' سجل. بيكمل تلقائيًا كل دقيقة لين يخلص، ما تحتاج تسوي شي.');
+  } else {
+    st.running = false; st.finished = Date.now();
+    props.setProperty('ORG', JSON.stringify(st));
+    Logger.log('✅ خلص ترتيب الصور. صور مرتبة: ' + st.done + '، تغيّر اسمها أو مكانها: ' + st.changed + '، صور مفقودة: ' + st.missing + '.');
+  }
+}
+
 function folderId_(name) {
   const props = PropertiesService.getScriptProperties();
   const k = 'FOLDER_' + name;
