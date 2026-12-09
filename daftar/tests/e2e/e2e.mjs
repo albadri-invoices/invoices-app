@@ -1,0 +1,229 @@
+// اختبار شامل للتطبيق في متصفح بحجم جوال
+// يحتاج: ./start.sh شغّال
+import { createRequire } from 'node:module';
+import QRCode from 'qrcode';
+import pg from 'pg';
+import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const BASE = 'http://127.0.0.1:8090/';
+const OUT = process.env.OUT || '/tmp/e2e-shots';
+fs.mkdirSync(OUT, { recursive: true });
+const db = new pg.Pool({ connectionString: 'postgres://supabase_admin:postgres@127.0.0.1:54329/postgres' });
+let pass = 0, fail = 0;
+const ok = (c, msg) => { if (c) { pass++; console.log('ok   ' + msg); } else { fail++; console.log('FAIL ' + msg); } };
+const ai = (arr) => fetch(BASE + '_test/ai', { method: 'POST', body: JSON.stringify(arr) });
+const state = () => fetch(BASE + '_test/state').then((r) => r.json());
+const R = (o) => ({ doc_type: 'invoice', confidence: 0.95, issues: [], not_invoice: false, currency: 'OMR', ...o });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
+page.on('response', (r) => { if (r.status() >= 500) console.log('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + r.url().slice(0, 140)); });
+const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: false });
+
+async function img(label, color) {
+  const url = await page.evaluate(([label, color]) => {
+    const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
+    const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 900, 1200);
+    x.fillStyle = '#000'; x.font = '60px sans-serif'; x.fillText(label, 60, 200);
+    for (let i = 0; i < 30; i++) x.fillRect(60, 300 + i * 28, 300 + ((i * 97) % 500), 10);
+    return c.toDataURL('image/jpeg', 0.9);
+  }, [label, color]);
+  return { name: label + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') };
+}
+async function waitQueueDone() {
+  await page.waitForFunction(() => !document.querySelector('.q-item.work, .q-item.wait'), null, { timeout: 30000 });
+  await page.waitForTimeout(600);
+}
+async function login(email) {
+  await page.fill('#em', email);
+  await page.click('button[type=submit]');
+  await page.fill('#code', '123456');
+}
+
+// ---------- 1) الدخول وإنشاء المساحة ----------
+await page.goto(BASE);
+await page.waitForSelector('#em');
+await shot('01-login');
+await login('ali@test.om');
+await page.waitForSelector('#wsn');
+ok(true, 'login by email code reached onboarding');
+await page.fill('#wsn', 'عقارات العائلة');
+await page.click('#ob button[type=submit]');
+await page.waitForSelector('.hero');
+ok((await page.textContent('.wsname')).includes('عقارات العائلة'), 'workspace created and opened');
+await shot('02-home-empty');
+
+// ---------- 2) عقار ووحدة ----------
+await page.click('[data-nav=props]');
+await page.click('[data-act=addp]');
+await page.fill('#pf [name=name]', 'عمارة الخوض');
+await page.fill('#pf [name=city]', 'مسقط');
+await page.click('[data-s]');
+await page.waitForSelector('[data-act=addu]');
+await page.click('[data-act=addu]');
+await page.fill('#uf [name=name]', 'شقة 1');
+await page.fill('#uf [name=elec_account]', '١٢٣٤٥٦٧٨');
+await page.click('[data-s]');
+await page.waitForSelector('.kpis');
+ok((await page.textContent('h1')).includes('شقة 1'), 'property + unit created (Arabic digits accepted)');
+
+// ---------- 3) رفع: فاتورة كهرباء ثم عقد ثم سند إيجار ----------
+const up = async (files) => {
+  await page.click('.nav .fab');
+  await page.setInputFiles('.drop input[type=file]', files);
+  await waitQueueDone();
+};
+await ai([R({ doc_type: 'electricity', invoice_no: 'B-1001', account_no: '12345678', bill_month: '2026-11', current_month_dues: '25.500', total_payable: '25.500', vendor: 'نماء' })]);
+await up([await img('elec-nov', '#fff7d6')]);
+let txt = await page.textContent('.rows');
+ok(txt.includes('انربط بـ') && txt.includes('شقة 1'), 'electricity bill auto-linked to unit by account number');
+
+await ai([R({ doc_type: 'lease', contract_no: '9001', tenant: 'أحمد سالم', landlord: 'علي', property: 'الخوض شقة 1', start_date: '2026-06-01', end_date: '2027-05-31', monthly_rent: '200', account_no: '12345678' })]);
+await up([await img('lease', '#efe8ff')]);
+await ai([R({ doc_type: 'receipt', service: 'rent', invoice_no: 'R-1', tenant: 'أحمد سالم', paid_amount: '400', date: '2026-07-02', contract_no: '9001' })]);
+await up([await img('rent-receipt', '#e0fff6')]);
+await shot('03-upload-queue');
+
+// ---------- 4) ملف الوحدة وجدول الإيجار ----------
+await page.click('[data-nav=props]');
+await page.click('[data-prop]');
+await page.click('[data-unit]');
+await page.waitForSelector('#sched table');
+const sched = await page.$$eval('#sched tbody tr .st', (els) => els.map((e) => e.className.replace('st ', '')));
+ok(sched.length === 12, `rent schedule has 12 installments (got ${sched.length})`);
+ok(sched.filter((s) => s === 'paid').length === 2, 'two installments paid from 400 receipt');
+ok(sched.filter((s) => s === 'late').length === 5, `five installments late (got ${sched.filter((s) => s === 'late').length})`);
+ok((await page.textContent('.panel')).includes('أحمد سالم'), 'unit file shows current tenant');
+await shot('04-unit-file');
+await page.evaluate(() => window.scrollTo(0, 600));
+await shot('04b-unit-schedule');
+
+// ---------- 5) التنبيهات في الرئيسية ----------
+await page.click('[data-nav=home]');
+await page.waitForSelector('.alerts');
+txt = await page.textContent('.alerts');
+ok(txt.includes('إيجار متأخر') && txt.includes('أحمد سالم'), 'home shows late rent alert');
+await shot('05-home-alerts');
+
+// ---------- 6) رفع جماعي: فاتورتين + تكرار بالصورة + تكرار بالمحتوى ----------
+const inv1 = await img('inv-1', '#ffffff');
+await ai([
+  R({ invoice_no: 'INV-77', date: '2026-11-03', vendor: 'محلات الصيانة', amount: '52.500', vat_amount: '2.500' }),
+  R({ invoice_no: 'INV-78', date: '2026-11-04', vendor: 'محلات الصيانة', amount: '10.000' }),
+]);
+await up([inv1, await img('inv-2', '#f2f2f2')]);
+const before = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+await ai([R({ invoice_no: 'INV-77', date: '2026-11-03', vendor: 'محلات الصيانة', amount: '52.500' })]);
+await page.click('[data-act=qclear]');
+await page.setInputFiles('.drop input[type=file]', [inv1, await img('inv-1-photo-again', '#fafafa')]);
+await waitQueueDone();
+const after = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+const dups = await page.$$eval('.q-item.dup .dupcard', (els) => els.map((e) => e.textContent));
+ok(dups.length === 2, `both duplicates rejected (got ${dups.length})`);
+ok(dups.some((t) => t.includes('نفس الصورة')), 'same image rejected before AI call');
+ok(dups.some((t) => /نفس الرقم|موجود/.test(t)), 'same invoice number+amount rejected with reason: ' + dups.join(' | '));
+ok(after - before === 1, `duplicate image cost no AI read (AI calls ${after - before})`);
+await shot('06-duplicates');
+
+// ---------- 7) فاتورة سعودية برمز QR بدون ذكاء اصطناعي ----------
+const tlv = (t, v) => { const b = Buffer.from(v, 'utf8'); return Buffer.concat([Buffer.from([t, b.length]), b]); };
+const qrText = Buffer.concat([tlv(1, 'مؤسسة التموين'), tlv(2, '300000000000003'), tlv(3, '2026-11-20T10:00:00Z'), tlv(4, '115.00'), tlv(5, '15.00')]).toString('base64');
+const qrPng = await QRCode.toBuffer(qrText, { width: 700, margin: 4 });
+const aiBefore = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+await page.setInputFiles('.drop input[type=file]', [{ name: 'zatca.png', mimeType: 'image/png', buffer: qrPng }]);
+await waitQueueDone();
+const aiAfter = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+const r = await db.query("select source, amount, vat_no, currency from documents where vat_no = '300000000000003'");
+ok(r.rows[0] && r.rows[0].source === 'qr' && +r.rows[0].amount === 115 && r.rows[0].currency === 'SAR', 'ZATCA QR invoice saved from QR');
+ok(aiAfter === aiBefore, 'QR invoice used no AI read');
+
+// ---------- 8) المراجعة والتعديل ----------
+await ai([R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.5 }), R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.6 })]);
+await page.setInputFiles('.drop input[type=file]', [await img('blurry', '#ddd')]);
+await waitQueueDone();
+await page.click('[data-nav=docs]');
+await page.click('[data-act=review]');
+const revRows = await page.$$('.row[data-doc]');
+ok(revRows.length >= 1, 'review filter shows docs needing review');
+await revRows[0].click();
+await page.waitForSelector('#df');
+await shot('07-doc-sheet');
+await page.fill('#df [name=doc_no]', 'G-55');
+await page.check('#df [name=reviewed]');
+await page.click('[data-save]');
+await page.waitForSelector('#sheet', { state: 'detached' });
+const rv = await db.query("select reviewed, needs_review from documents where doc_no = 'G-55'");
+ok(rv.rows[0] && rv.rows[0].reviewed && !rv.rows[0].needs_review, 'edit + mark reviewed saved');
+
+// ---------- 9) الصورة محفوظة وتظهر ----------
+await page.click('[data-act=review]');
+await page.fill('#q', 'INV-78');
+await page.waitForTimeout(500);
+await page.click('.row[data-doc]');
+await page.waitForSelector('#ph img');
+const loaded = await page.$eval('#ph img', (i) => new Promise((ok) => i.complete ? ok(i.naturalWidth) : (i.onload = () => ok(i.naturalWidth), i.onerror = () => ok(0))));
+ok(loaded > 0, 'document photo stored and shown via signed URL');
+await page.click('[data-x]');
+
+// ---------- 10) الدعوة وصلاحية المشاهد ----------
+await db.query("update workspaces set plan = 'basic'");
+await page.click('[data-nav=more]');
+await page.waitForSelector('#invf');
+await page.fill('#invf [name=email]', 'sara@test.om');
+await page.selectOption('#invf [name=role]', 'viewer');
+await page.click('[data-act=invite]');
+await page.waitForSelector('.linkbox');
+const link = (await page.textContent('.linkbox')).trim();
+ok(/#join=[a-f0-9]{32}$/.test(link), 'invite link created');
+await shot('08-members');
+
+const ctx2 = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
+const p2 = await ctx2.newPage();
+p2.on('pageerror', (e) => errors.push('p2: ' + e.message));
+await p2.goto(link);
+await p2.waitForSelector('#em');
+ok((await p2.textContent('.login-card')).includes('دعوة'), 'invite link shows invite message');
+await p2.fill('#em', 'sara@test.om'); await p2.click('button[type=submit]'); await p2.fill('#code', '123456');
+await p2.waitForSelector('.hero');
+ok((await p2.textContent('.wsname')).includes('عقارات العائلة'), 'invited user joined the workspace');
+ok(!(await p2.$('.nav .fab')), 'viewer has no upload button');
+await p2.click('[data-nav=docs]');
+await p2.click('.row[data-doc]');
+ok(await p2.$eval('#df [name=kind]', (e) => e.disabled), 'viewer sees read-only document');
+await p2.screenshot({ path: `${OUT}/09-viewer.png` });
+
+// مستخدم ثالث ما يشوف شي
+const ctx3 = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
+const p3 = await ctx3.newPage();
+await p3.goto(BASE); await p3.waitForSelector('#em');
+await p3.fill('#em', 'omar@test.om'); await p3.click('button[type=submit]'); await p3.fill('#code', '123456');
+await p3.waitForSelector('#wsn');
+ok(true, 'stranger gets own empty onboarding, not the family workspace');
+
+// ---------- 11) التصدير ----------
+await page.click('[data-nav=export]');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=xlsx]')]);
+const fp = `${OUT}/${dl.suggestedFilename()}`;
+await dl.saveAs(fp);
+ok(fs.statSync(fp).size > 3000 && /\.xlsx$/.test(fp), 'excel export downloaded: ' + dl.suggestedFilename());
+globalThis.XLSXFILE = fp;
+
+// ---------- 12) الوضع الداكن والشاشة العريضة ----------
+await page.click('[data-nav=more]');
+await page.click('[data-act=theme]'); await page.click('[data-act=theme]');
+await page.click('[data-nav=home]');
+await shot('10-home-dark');
+await page.setViewportSize({ width: 1280, height: 800 });
+await shot('11-desktop');
+
+ok(errors.length === 0, 'no page errors: ' + errors.slice(0, 5).join(' | '));
+fs.writeFileSync(`${OUT}/xlsx-path.txt`, fp);
+console.log(`\n${pass} passed, ${fail} failed`);
+await browser.close(); await db.end();
+process.exit(fail ? 1 : 0);

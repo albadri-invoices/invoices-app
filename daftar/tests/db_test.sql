@@ -1,0 +1,169 @@
+-- اختبارات قاعدة البيانات: تُشغَّل على قاعدة نظيفة بعد reset-db.sh
+\set ON_ERROR_STOP 1
+\set QUIET 1
+set client_min_messages = notice;
+
+create or replace function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
+begin
+  if cond is distinct from true then raise exception 'FAIL: %', msg; end if;
+  raise notice 'ok - %', msg;
+end $$;
+
+-- يتوقع خطأ؛ يرجع رسالة الخطأ
+create or replace function pg_temp.err(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  return null;
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end $$;
+
+create or replace function pg_temp.login(uid uuid, email text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'email', email, 'role', 'authenticated')::text, false);
+  perform set_config('request.jwt.claim.sub', uid::text, false);
+end $$;
+
+\set ali '11111111-1111-1111-1111-111111111111'
+\set sara '22222222-2222-2222-2222-222222222222'
+\set omar '33333333-3333-3333-3333-333333333333'
+
+grant execute on all functions in schema pg_temp to authenticated;
+
+-- ===== علي ينشئ مساحته =====
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select public.create_workspace('عمارة علي') as w1 \gset
+select pg_temp.ok(public.my_role(:'w1') = 'owner', 'علي مالك مساحته');
+
+-- ===== سارة تنشئ مساحتها =====
+select pg_temp.login(:'sara', 'sara@test.om');
+select public.create_workspace('بيت سارة') as w2 \gset
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w2', 'invoice', 'S-1', '2026-10-01', 15, 'لولو');
+select pg_temp.ok((select count(*) from public.workspaces) = 1, 'سارة تشوف مساحة وحدة فقط');
+
+-- ===== العزل بين المستخدمين =====
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok((select count(*) from public.documents) = 0, 'علي ما يشوف مستندات سارة');
+select pg_temp.ok((select count(*) from public.workspaces where id = :'w2') = 0, 'علي ما يشوف مساحة سارة');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, amount) values (%L, 'invoice', 1)$q$, :'w2')) like '42501%', 'علي ما يقدر يضيف في مساحة سارة');
+select pg_temp.ok(pg_temp.err(format($q$update public.workspaces set plan = 'office' where id = %L$q$, :'w1')) like '42501%', 'المالك ما يقدر يغيّر خطته بنفسه');
+update public.workspaces set name = 'عمارة الخوض' where id = :'w1';
+select pg_temp.ok((select name from public.workspaces where id = :'w1') = 'عمارة الخوض', 'المالك يغيّر اسم المساحة');
+
+-- ===== فاتورة كهرباء ورفض التكرار =====
+insert into public.documents (workspace_id, kind, doc_no, account_no, bill_month, amount, img_hash)
+  values (:'w1', 'electricity', 'B-9001', '0012345', '2025-11-17', 20.5, 'aaa111') returning id as bill1 \gset
+select pg_temp.ok((select bill_month from public.documents where id = :'bill1') = '2025-11-01', 'شهر الفاتورة يتوحّد لأول الشهر');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, doc_no, account_no, bill_month, amount) values (%L, 'electricity', 'X-1', '12345', '2025-11-01', 20.5)$q$, :'w1'))
+  like 'PT409%لنفس الحساب%نوفمبر 2025%', 'يرفض فاتورة كهرباء لنفس الحساب ونفس الشهر مع السبب');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, doc_no, amount, img_hash) values (%L, 'invoice', 'Q', 3, 'aaa111')$q$, :'w1'))
+  like 'PT409%نفس الصورة%', 'يرفض نفس الصورة');
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w1', 'invoice', '0202', '2026-03-01', 75, 'محل الحديد');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, doc_no, doc_date, amount) values (%L, 'invoice', '202', '2026-03-02', 75)$q$, :'w1'))
+  like 'PT409%بنفس الرقم 0202 ونفس المبلغ 75.000%', 'يرفض فاتورة بنفس الرقم والمبلغ (مثل النظام الحالي)');
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount) values (:'w1', 'invoice', '202', '2026-03-02', 80);
+select pg_temp.ok(true, 'يقبل نفس الرقم بمبلغ مختلف');
+
+-- ===== العقار والوحدة: ربط الفاتورة القديمة تلقائياً =====
+insert into public.properties (workspace_id, name, city) values (:'w1', 'عمارة الخوض', 'مسقط') returning id as p1 \gset
+insert into public.units (workspace_id, property_id, name, elec_account) values (:'w1', :'p1', 'شقة 1', '12345') returning id as u1 \gset
+select pg_temp.ok((select unit_id from public.documents where id = :'bill1') = :'u1', 'الفاتورة الموجودة انربطت بالشقة من رقم الحساب');
+select pg_temp.ok((select property_id from public.documents where id = :'bill1') = :'p1', 'والعقار انضاف معها');
+
+-- ===== سند دفع قبل وصول فاتورته، ثم تجي الفاتورة =====
+insert into public.documents (workspace_id, kind, doc_no, ref_no, account_no, paid_amount, doc_date)
+  values (:'w1', 'receipt', 'R-1', 'B-9002', '12345', 18, '2026-01-10') returning id as rc1 \gset
+select pg_temp.ok((select linked_id from public.documents where id = :'rc1') = :'bill1', 'السند انربط مؤقتاً بآخر فاتورة لنفس الحساب');
+select pg_temp.ok((select link_issue from public.documents where id = :'rc1') like 'رقم الحساب مطابق%', 'مع ملاحظة للمراجعة');
+insert into public.documents (workspace_id, kind, doc_no, account_no, bill_month, amount) values (:'w1', 'electricity', 'B-9002', '12345', '2025-12-01', 18) returning id as bill2 \gset
+select pg_temp.ok((select linked_id from public.documents where id = :'rc1') = :'bill2', 'لما وصلت الفاتورة الصحيحة انتقل السند لها');
+select pg_temp.ok((select link_issue is null and not needs_review from public.documents where id = :'rc1'), 'وزالت ملاحظة المراجعة');
+select pg_temp.ok((select direction from public.documents where id = :'rc1') = 'none', 'سند الفاتورة للعلم فقط');
+
+-- ===== عقد إيجار وسندات قبض الإيجار =====
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id, account_no)
+  values (:'w1', 'lease', '777', 'سالم الحارثي', '2025-01-01', '2025-12-31', 200, :'u1', '12345') returning id as lease1 \gset
+select pg_temp.ok((select months = 12 and amount = 2400 and lease_role = 'landlord' and direction = 'none' from public.documents where id = :'lease1'),
+  'العقد: 12 شهر = 2400، والمالك مؤجر، ومو مصروف');
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date) values (:'w1', 'receipt', 'rent', '1', '777', 200, '2025-01-03');
+insert into public.documents (workspace_id, kind, service, doc_no, tenant, paid_amount, doc_date) values (:'w1', 'receipt', 'rent', '2', 'سالم', 200, '2025-02-04') returning id as rr2 \gset
+select pg_temp.ok((select linked_id from public.documents where id = :'rr2') = :'lease1', 'سند بدون رقم عقد انربط بالمستأجر من الاسم');
+select pg_temp.ok((select needs_review from public.documents where id = :'rr2'), 'ويحتاج مراجعة لأنه بالاسم');
+select pg_temp.ok((select direction from public.documents where id = :'rr2') = 'in', 'سند الإيجار دخل');
+select pg_temp.ok((select count(*) from public.rent_schedule where lease_id = :'lease1' and status = 'paid') = 2, 'جدول الإيجار: قسطين مدفوعة');
+select pg_temp.ok((select count(*) from public.rent_schedule where lease_id = :'lease1' and status = 'late') = 10, 'وعشرة متأخرة');
+
+-- ===== إلغاء العقد =====
+insert into public.documents (workspace_id, kind, contract_no, cancel_date) values (:'w1', 'lease_cancel', '777', '2025-06-15') returning id as lc1 \gset
+select pg_temp.ok((select linked_id = :'lease1' and unit_id = :'u1' from public.documents where id = :'lc1'), 'الإلغاء انربط بالعقد والشقة');
+select pg_temp.ok((select link_note from public.documents where id = :'lc1') like '%انقضى: 5 شهر = 1,000.000%المتبقي: 7 شهر = 1,400.000%', 'ملاحظة الإلغاء فيها المنقضي والمتبقي');
+select pg_temp.ok((select count(*) from public.rent_schedule where lease_id = :'lease1' and status = 'late') = 4, 'بعد الإلغاء: المتأخر 4 أقساط فقط');
+select pg_temp.ok((select count(*) from public.rent_schedule where lease_id = :'lease1' and status = 'cancelled') = 6, 'و6 أقساط ملغاة');
+select pg_temp.ok((select n from public.alerts where alert = 'rent_late' and doc_id = :'lease1') = 4, 'تنبيه الإيجار المتأخر');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, contract_no, cancel_date) values (%L, 'lease_cancel', '0777', '2025-06-15')$q$, :'w1')) like 'PT409%إلغاء العقد%', 'يرفض تكرار الإلغاء');
+
+-- ===== تنبيه فاتورة غريبة وعقد ينتهي =====
+insert into public.documents (workspace_id, kind, account_no, bill_month, amount) values (:'w1', 'electricity', '12345', '2025-11-01'::date + interval '1 year', 35);
+select pg_temp.ok((select n from public.alerts where alert = 'bill_spike') = 71, 'تنبيه: كهرباء نوفمبر أعلى 71٪ من السنة الماضية');
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent)
+  values (:'w1', 'lease', '888', 'مكتب', current_date - 300, current_date + 20, 100);
+select pg_temp.ok((select n from public.alerts where alert = 'lease_ending') = 20, 'تنبيه: عقد ينتهي بعد 20 يوم');
+select pg_temp.ok((select lease_role from public.documents where contract_no = '888') = 'tenant', 'عقد بدون وحدة = المالك مستأجر');
+
+-- ===== الدفتر المالي =====
+select pg_temp.ok((select sum(amount) from public.ledger where direction = 'in') = 400, 'الدخل = سندات الإيجار 400');
+
+-- ===== الحماية من الربط بين المساحات =====
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, amount, unit_id) values (%L, 'invoice', 5, %L)$q$, :'w2', :'u1')) like 'PT403%وحدة غير صحيحة%', 'سارة ما تقدر تربط مستند بوحدة علي');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, amount, linked_id) values (%L, 'invoice', 6, %L)$q$, :'w2', :'bill1')) like 'PT403%', 'ولا بمستند علي');
+select pg_temp.ok((select count(*) from public.alerts) = 0, 'سارة ما تشوف تنبيهات علي');
+select pg_temp.ok((select count(*) from public.rent_schedule) = 0, 'ولا جدول إيجاراته');
+
+-- ===== الدعوات والصلاحيات =====
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into public.invites (workspace_id, email, role) values (:'w1', 'omar@test.om', 'viewer') returning token as tok \gset
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok(pg_temp.err(format('select public.accept_invite(%L)', :'tok')) like 'PT402%', 'الخطة المجانية تسمح بمستخدم واحد');
+reset role;
+update public.workspaces set plan = 'pro' where id = :'w1';
+set role authenticated;
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok(pg_temp.err(format('select public.accept_invite(%L)', :'tok')) like 'PT403%بريد ثاني%', 'الدعوة ما تنفع لبريد ثاني');
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok(public.accept_invite(:'tok') = :'w1', 'عمر قبل الدعوة بعد ترقية الخطة');
+select pg_temp.ok((select count(*) from public.documents) > 5, 'عمر يشوف المستندات');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, amount) values (%L, 'invoice', 1)$q$, :'w1')) like '42501%', 'المشاهد ما يقدر يضيف');
+select pg_temp.ok(pg_temp.err(format('select public.consume_scan(%L)', :'w1')) like 'PT403%', 'المشاهد ما يستخدم القراءة');
+select pg_temp.ok(pg_temp.err(format($q$update public.members set role = 'owner' where workspace_id = %L and user_id = %L$q$, :'w1', :'omar')) like 'PT403%للمالك فقط%', 'المشاهد ما يقدر يرقّي نفسه');
+update public.members set display_name = 'عمر' where workspace_id = :'w1' and user_id = :'omar';
+select pg_temp.ok((select display_name from public.members where workspace_id = :'w1' and user_id = :'omar') = 'عمر', 'لكن يقدر يغيّر اسمه');
+select pg_temp.ok(pg_temp.err(format($q$delete from public.documents where id = %L$q$, :'bill1')) is null and (select count(*) from public.documents where id = :'bill1') = 1, 'المشاهد ما يحذف');
+
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok(pg_temp.err(format($q$delete from public.members where workspace_id = %L and user_id = %L$q$, :'w1', :'ali')) like 'PT403%مالك%', 'آخر مالك ما ينحذف');
+update public.members set role = 'editor' where workspace_id = :'w1' and user_id = :'omar';
+select pg_temp.ok((select role from public.members where workspace_id = :'w1' and user_id = :'omar') = 'editor', 'المالك يغيّر صلاحية عمر');
+
+-- ===== حد القراءات =====
+select pg_temp.login(:'sara', 'sara@test.om');
+select count(public.consume_scan(:'w2')) from generate_series(1, 30);
+select pg_temp.ok(pg_temp.err(format('select public.consume_scan(%L)', :'w2')) like 'PT402%خلصت قراءات%30%', 'القراءة رقم 31 مرفوضة في الخطة المجانية');
+
+-- ===== التخزين =====
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into storage.objects (bucket_id, name) values ('docs', :'w1' || '/a.jpg');
+select pg_temp.ok(pg_temp.err(format($q$insert into storage.objects (bucket_id, name) values ('docs', %L)$q$, :'w2' || '/x.jpg')) like '42501%', 'علي ما يرفع صور في مساحة سارة');
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok((select count(*) from storage.objects) = 0, 'سارة ما تشوف صور علي');
+
+-- ===== التعديل =====
+select pg_temp.login(:'ali', 'ali@test.om');
+update public.documents set reviewed = true where id = :'rr2';
+select pg_temp.ok((select not needs_review from public.documents where id = :'rr2'), 'تمت المراجعة تشيل العلامة');
+update public.units set utilities_paid_by = 'tenant' where id = :'u1';
+select pg_temp.ok((select direction from public.documents where id = :'bill1') = 'none', 'لما المستأجر يدفع الكهرباء، فواتيرها ما تنحسب على المالك');
+
+reset role;
+\echo ALL_DB_TESTS_PASSED
