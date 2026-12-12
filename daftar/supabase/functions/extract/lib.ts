@@ -231,7 +231,7 @@ export function toDoc(x: Raw): Doc {
   return d;
 }
 
-// قراءة رمز QR في الفواتير الإلكترونية السعودية (صيغة TLV بترميز Base64)
+// قراءة رمز QR في الفواتير الإلكترونية (صيغة TLV بترميز Base64)
 export function parseZatcaQr(text: string): Doc | null {
   let bytes: Uint8Array;
   try {

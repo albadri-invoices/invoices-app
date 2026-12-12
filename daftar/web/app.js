@@ -638,7 +638,7 @@ VIEWS.upload = () => {
   <label class="btn primary">${I.cam}<span>صوّر الحين</span><input type="file" accept="image/*" capture="environment" data-up style="position:absolute;inset:0;opacity:0"></label>
   <div class="panel c3d usage"><div class="flex"><span class="grow">القراءات الذكية هذا الشهر</span><bdi class="num">${S.usage} / ${lim[1]}</bdi></div>
     <div class="progress"><i style="width:${Math.min(100, S.usage / lim[1] * 100)}%"></i></div>
-    <p class="meta">فواتير رمز QR السعودية تنقرأ بدون ما تنحسب من رصيدك.</p></div>
+    <p class="meta">الفواتير الإلكترونية اللي فيها رمز QR تنقرأ بدون ما تنحسب من رصيدك.</p></div>
   ${S.queue.length ? `<div class="q-sum">
       ${c.ok ? `<span class="chip ok">${c.ok} انحفظ</span>` : ''}${c.rev ? `<span class="chip warn">${c.rev} يحتاج مراجعة</span>` : ''}
       ${c.dup ? `<span class="chip dup">${c.dup} مكرر</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} تعذر</span>` : ''}${c.wait ? `<span class="chip">${c.wait} بالانتظار</span>` : ''}
@@ -776,7 +776,7 @@ async function processOne(q, ws) {
   qUpdate(q, { st: 'ok', title: d.description || q.name, msg, docId: d.id, rev: d.needs_review });
 }
 
-// رمز QR في الفواتير الإلكترونية السعودية (TLV بترميز Base64)
+// رمز QR في الفواتير الإلكترونية (TLV بترميز Base64)
 function parseZatcaQr(text) {
   let bytes;
   try { bytes = Uint8Array.from(atob(String(text).trim()), c => c.charCodeAt(0)); } catch (e) { return null; }
