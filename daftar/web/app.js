@@ -70,7 +70,7 @@ const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) retur
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
 
 const sb = (CFG.SUPABASE_URL && window.supabase)
-  ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
 
 /* ================= أدوات الواجهة ================= */
@@ -104,7 +104,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 /* ================= البداية والدخول ================= */
 async function boot() {
   const j = location.hash.match(/join=([a-f0-9]{32})/i);
-  if (j) { ssSet('join', j[1]); history.replaceState(null, '', location.pathname); }
+  if (j) { lsSet('join', j[1]); history.replaceState(null, '', location.pathname); }
   if (!sb) return renderSetup();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('online', () => { S.online = true; renderTop(); reload(); });
@@ -114,6 +114,11 @@ async function boot() {
     if (ev === 'SIGNED_OUT') { S.session = null; S.user = null; stopRealtime(); renderLogin(); }
     else if (session) { S.session = session; S.user = session.user; }
   });
+  if (/access_token=|error_description=/.test(location.hash)) {
+    const m = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
+    history.replaceState(null, '', location.pathname);
+    if (m && !data.session) { renderLogin(); $('#lerr').textContent = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة'; return; }
+  }
   if (data.session) { S.session = data.session; S.user = data.session.user; await afterLogin(); }
   else renderLogin();
 }
@@ -124,7 +129,7 @@ function renderSetup() {
 }
 
 function renderLogin(step = 'email', email = '') {
-  const join = ssGet('join');
+  const join = lsGet('join');
   $('#app').innerHTML = `<div class="login"><form class="login-card c3d" id="loginForm" novalidate>
     <img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:20px">
     <h1>دفتر</h1>
@@ -135,7 +140,8 @@ function renderLogin(step = 'email', email = '') {
       <button class="btn primary" style="width:100%" type="submit">أرسل لي رمز الدخول</button>
       <p class="meta">بنرسل لك رمز من 6 أرقام. ما تحتاج كلمة مرور.</p>`
     : `
-      <p style="margin:0">أرسلنا الرمز إلى <bdi dir="ltr">${esc(email)}</bdi></p>
+      <p style="margin:0">أرسلنا رسالة إلى <bdi dir="ltr">${esc(email)}</bdi></p>
+      <p class="meta" style="margin:0">اضغط رابط الدخول اللي في الرسالة، أو اكتب الرمز هنا إذا كانت الرسالة فيها رمز.</p>
       <div class="field" style="width:100%"><label for="code">رمز الدخول</label>
         <input id="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">دخول</button>
@@ -154,7 +160,7 @@ function renderLogin(step = 'email', email = '') {
       if (step === 'email') {
         const em = $('#em').value.trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('اكتب البريد بشكل صحيح');
-        const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } });
+        const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
         if (error) throw error.status === 429 ? new Error('انتظر شوي قبل ما تطلب رمز جديد') : error;
         renderLogin('code', em);
       } else {
@@ -171,10 +177,10 @@ function renderLogin(step = 'email', email = '') {
 
 async function afterLogin() {
   $('#app').innerHTML = '<div class="login"><div class="skeleton" style="width:min(420px,90vw)"></div></div>';
-  const join = ssGet('join');
+  const join = lsGet('join');
   if (join) {
     const { data, error } = await sb.rpc('accept_invite', { p_token: join });
-    ssSet('join', null);
+    lsSet('join', null);
     if (error) toast(errMsg(error), 6000);
     else { lsSet('ws', data); toast('تم انضمامك للمساحة ✓'); }
   }
