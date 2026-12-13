@@ -65,3 +65,10 @@ Deno.test("رقم غير مربوط وصورة مكررة وحد القراءا�
   await handle(post([{ id: "c", from: "96890000000", type: "image", image: { id: "x" } }]), r.d);
   assert(r.replies[0].includes("خلصت") && r.saved.length === 0);
 });
+
+Deno.test("النص مع الصورة ينحفظ ملاحظة عشان يتصنف للخدمة", async () => {
+  const { d, saved } = mk();
+  await handle(post([{ id: "cap1", from: "96890000000", type: "image", image: { id: "media9", caption: "  صيانة المكيف " } }]), d);
+  assertEquals(saved.length, 1);
+  assertEquals(saved[0].note, "صيانة المكيف");
+});

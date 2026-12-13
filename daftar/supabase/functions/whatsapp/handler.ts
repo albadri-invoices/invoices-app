@@ -32,7 +32,7 @@ function b64(b: Uint8Array) {
   return btoa(s);
 }
 
-type WaMsg = { id: string; from: string; type: string; text?: { body: string }; image?: { id: string; mime_type?: string }; document?: { id: string; mime_type?: string } };
+type WaMsg = { id: string; from: string; type: string; text?: { body: string }; image?: { id: string; mime_type?: string; caption?: string }; document?: { id: string; mime_type?: string; caption?: string } };
 
 export async function processMessage(m: WaMsg, d: Deps) {
   const phone = String(m.from || "").replace(/\D/g, "");
@@ -44,7 +44,7 @@ export async function processMessage(m: WaMsg, d: Deps) {
       return d.reply(phone, ws ? "تم ربط رقمك بدفتر ✓\nالحين أرسل صورة أي فاتورة أو عقد أو سند، وبنحفظها لك." : "الرمز غير صحيح أو انتهى. خذ رمز جديد من التطبيق: المزيد ← واتساب.");
     }
     const l = await d.link(phone);
-    return d.reply(phone, l ? "أرسل صورة الفاتورة أو ملف PDF، وبنقرأها ونحفظها في دفترك." : "أهلاً 👋 عشان تستخدم دفتر من واتساب، افتح التطبيق ← المزيد ← واتساب، وأرسل لي الرمز اللي يطلع لك.");
+    return d.reply(phone, l ? "أرسل صورة الفاتورة أو ملف PDF، وبنقرأها ونحفظها في دفترك.\nتقدر تكتب اسم الخدمة مع الصورة (مثل: صيانة) وتنحفظ تحتها." : "أهلاً 👋 عشان تستخدم دفتر من واتساب، افتح التطبيق ← المزيد ← واتساب، وأرسل لي الرمز اللي يطلع لك.");
   }
   const media = m.image || m.document;
   if (!media) return d.reply(phone, "أرسل صورة أو ملف PDF فقط.");
@@ -68,6 +68,9 @@ export async function processMessage(m: WaMsg, d: Deps) {
       } catch (_) { /* نكتفي بالأولى */ }
     }
     const row: Record<string, unknown> = { ...doc, img_hash: hash, source: "ai", extracted: { via: "whatsapp" } };
+    // النص المكتوب مع الصورة (مثل اسم الخدمة: «صيانة») ينحفظ كملاحظة، وقاعدة البيانات تصنّف المستند حسبه
+    const caption = String(media.caption || "").trim().slice(0, 500);
+    if (caption) row.note = caption;
     delete row.needs_review;
     const s = await d.save(l, row, f.bytes, type);
     if (s.error) return d.reply(phone, "⚠️ ما انحفظ: " + s.error);

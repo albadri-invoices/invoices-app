@@ -55,7 +55,21 @@ await page.waitForSelector('#wsn');
 ok(true, 'login by email code reached onboarding');
 await page.fill('#wsn', 'عقارات العائلة');
 await page.click('#ob button[type=submit]');
+await page.waitForSelector('.svc-grid');
+ok(await page.$eval('[data-svc=invoices]', (b) => b.getAttribute('aria-pressed') === 'true'), 'services step shown with defaults');
+for (const k of ['rentals', 'receipts', 'warranties']) await page.click(`[data-svc=${k}]`);
+await page.click('[data-idea="صيانة"]');
+await page.fill('#catn', 'سيارات');
+await page.click('[data-act=catadd]');
+await shot('01b-services');
+await page.click('#svf button[type=submit]');
 await page.waitForSelector('.hero');
+{
+  const w = await db.query("select services from workspaces where name = 'عقارات العائلة'");
+  ok(w.rows[0].services.length === 5, 'chosen services saved');
+  const c = await db.query('select name from categories order by created_at');
+  ok(c.rows.map((r) => r.name).join(',') === 'صيانة,سيارات', 'custom services added at signup');
+}
 ok((await page.textContent('.wsname')).includes('عقارات العائلة'), 'workspace created and opened');
 await shot('02-home-empty');
 
@@ -174,10 +188,13 @@ await page.click('[data-x]');
 // ---------- 10) الدعوة وصلاحية المشاهد ----------
 await db.query("update workspaces set plan = 'basic'");
 await page.click('[data-nav=more]');
-await page.waitForSelector('#invf');
-await page.fill('#invf [name=email]', 'sara@test.om');
-await page.selectOption('#invf [name=role]', 'viewer');
-await page.click('[data-act=invite]');
+await page.waitForSelector('[data-act=addstaff]');
+await page.click('[data-act=addstaff]');
+await page.fill('#stf [name=dname]', 'سارة');
+await page.fill('#stf [name=email]', 'sara@test.om');
+await page.click('[data-preset=viewer]');
+await shot('08a-staff');
+await page.click('[data-save]');
 await page.waitForSelector('.linkbox');
 const link = (await page.textContent('.linkbox')).trim();
 ok(/#join=[a-f0-9]{32}$/.test(link), 'invite link created');
@@ -269,6 +286,83 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
 const bj = JSON.parse(fs.readFileSync(bkp, 'utf8'));
 ok(bj.documents.length > 5 && bj.units.length >= 1, `full backup downloaded (${bj.documents.length} docs)`);
 await shot('14-more');
+
+// ---------- 14) 4.2: الخدمات، اللوحة المباشرة، صلاحيات الموظفين، رقم الواتساب ----------
+await page.click('[data-nav=home]');
+await page.waitForSelector('.tiles');
+ok((await page.$$('.tile[data-tile]')).length === 7, 'dashboard shows a tile per service (5 + 2 custom)');
+ok((await page.$$('.feed .row.act')).length > 0, 'live activity feed on dashboard');
+ok((await page.textContent('.feed')).includes('أنت'), 'activity shows who did it');
+await shot('14-dashboard');
+await page.click('[data-tile="svc:utilities"]');
+await page.waitForSelector('#q');
+ok((await page.$$('.row[data-doc]')).length > 0 && !(await page.textContent('#main')).includes('عقد إيجار ·'), 'service tile opens its documents');
+// خدمة خاصة: تصنيف تلقائي من اسم الجهة
+await page.click('[data-act=manual]');
+await page.fill('#df [name=party]', 'ورشة صيانة المكيفات');
+await page.fill('#df [name=amount]', '18');
+await page.click('[data-save]');
+await page.waitForTimeout(800);
+{
+  const r = await db.query("select c.name from documents d join categories c on c.id = d.category_id where d.party = 'ورشة صيانة المكيفات'");
+  ok(r.rows[0] && r.rows[0].name === 'صيانة', 'document auto-filed under custom service');
+}
+await page.click('[data-kind^="cat:"]');
+await page.waitForTimeout(300);
+{
+  const n = (await db.query("select count(*)::int n from documents d join categories c on c.id = d.category_id where c.name = 'صيانة'")).rows[0].n;
+  ok(n >= 1 && (await page.$$('.row[data-doc]')).length === n, `custom service filter chip works (${n})`);
+}
+// تشغيل وإطفاء خدمة
+await page.click('[data-nav=more]');
+await page.waitForSelector('[data-act=svcedit]');
+await page.click('[data-act=svcedit]');
+await page.waitForSelector('[data-svct=rentals]');
+await page.click('[data-svct=rentals]');
+await page.waitForTimeout(700);
+ok(!!(await page.$('.nav [data-nav=live]')) && !(await page.$('.nav [data-nav=props]')), 'turning off rentals hides properties tab');
+await page.fill('#catn2', 'مدارس');
+await page.click('[data-act=catadd2]');
+await page.waitForTimeout(700);
+ok((await db.query("select 1 from categories where name = 'مدارس'")).rows.length === 1, 'new custom service added instantly from settings');
+await page.click('[data-svct=rentals]');
+await page.waitForTimeout(700);
+await page.click('[data-x]');
+ok(!!(await page.$('.nav [data-nav=props]')), 'rentals back on');
+// صلاحيات موظف: سارة ترفع بس في الكهرباء والماء
+await page.waitForSelector('[data-perm]');
+await page.click('[data-perm]');
+await page.click('[data-preset=entry]');
+await page.check('#stf input[name=scope][value=some]');
+await page.check('#stf input[name=sv][value=utilities]');
+await shot('14b-perms');
+await page.click('[data-save]');
+await page.waitForTimeout(800);
+{
+  const r = await db.query("select m.role, m.perms from members m join auth.users u on u.id = m.user_id where u.email = 'sara@test.om'");
+  ok(r.rows[0].perms.upload === true && r.rows[0].perms.services.join() === 'utilities' && r.rows[0].role === 'editor', 'owner set employee permissions');
+}
+await p2.reload();
+await p2.waitForSelector('.hero');
+await p2.waitForTimeout(800);
+ok(!!(await p2.$('.nav .fab')), 'employee now has upload button');
+const kinds2 = await db.query("select count(*)::int n from documents where kind in ('electricity','water')");
+await p2.click('[data-nav=docs]');
+await p2.waitForSelector('#q');
+ok((await p2.$$('.row[data-doc]')).length === kinds2.rows[0].n, 'employee sees only allowed services');
+await p2.screenshot({ path: `${OUT}/14c-employee.png` });
+// رقم الواتساب
+await page.evaluate(() => { window.DAFTAR_CONFIG.WA_NUMBER = '96800000000'; });
+await page.click('[data-nav=more]');
+await page.waitForSelector('#waph');
+await page.fill('#waph', '٩١٢٣٤٥٦٧');
+await page.click('#waf button[type=submit]');
+await page.waitForSelector('#wabox .banner');
+{
+  const r = await db.query('select phone from wa_codes');
+  ok(r.rows.length === 1 && r.rows[0].phone === '96891234567', 'whatsapp number entered in app is saved with its code');
+}
+await shot('14d-whatsapp');
 
 // ---------- 12) الوضع الداكن والشاشة العريضة ----------
 await page.click('[data-nav=more]');

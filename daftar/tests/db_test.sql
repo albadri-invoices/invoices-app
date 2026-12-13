@@ -205,6 +205,68 @@ set role authenticated;
 select pg_temp.login(:'ali', 'ali@test.om');
 select pg_temp.ok((select count(*) from public.wa_links) = 1, 'علي يشوف رقمه المربوط');
 
+-- ===== 4.2: الخدمات =====
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok((select services from public.workspaces where id = :'w1') is null, 'المساحات القديمة: كل الخدمات مفعّلة');
+select pg_temp.ok(public.set_services(:'w1', array['invoices', 'utilities', 'rentals', 'receipts', 'warranties', 'hack']) = array['invoices', 'receipts', 'rentals', 'utilities', 'warranties'], 'المالك يختار الخدمات والقيم الغريبة تنشال');
+insert into public.categories (workspace_id, name, keywords) values (:'w1', 'صيانة', array['سباك', 'مكيف']) returning id as cat1 \gset
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w1', 'invoice', 'SB-1', current_date, 12, 'محل السباك الماهر') returning id as cd1 \gset
+select pg_temp.ok((select category_id from public.documents where id = :'cd1') = :'cat1', 'المستند ينضاف للخدمة الخاصة تلقائياً من كلماتها');
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party, note) values (:'w1', 'invoice', 'SB-2', current_date, 7, 'محل عام', 'صيانه') returning id as cd2 \gset
+select pg_temp.ok((select category_id from public.documents where id = :'cd2') = :'cat1', 'اسم الخدمة في الملاحظة (مثل رسالة الواتساب) يصنّفها');
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok(pg_temp.err(format('select public.set_services(%L, %L)', :'w1', '{invoices}')) like 'PT403%', 'غير المالك ما يغيّر الخدمات');
+select pg_temp.ok(pg_temp.err(format($q$delete from public.categories where id = %L$q$, :'cat1')) is null and exists (select 1 from public.categories where id = :'cat1'), 'المحرر ما يحذف خدمة');
+
+-- ===== 4.2: صلاحيات الموظفين =====
+select pg_temp.login(:'ali', 'ali@test.om');
+update public.members set perms = jsonb_build_object('upload', true, 'edit', false, 'delete', false, 'props', false, 'services', jsonb_build_array('utilities', 'c:' || :'cat1'))
+  where workspace_id = :'w1' and user_id = :'omar';
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok(pg_temp.err(format($q$update public.members set perms = '{"delete":true}' where workspace_id = %L and user_id = %L$q$, :'w1', :'omar')) like 'PT403%للمالك فقط%', 'الموظف ما يغيّر صلاحياته');
+select pg_temp.ok((select count(*) from public.documents where kind not in ('electricity', 'water') and category_id is distinct from :'cat1') = 0
+  and (select count(*) from public.documents) > 0, 'الموظف يشوف بس الخدمات المسموحة له');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, amount, party) values (%L, 'lease', 1, 'x')$q$, :'w1')) like '42501%', 'الموظف ما يضيف في خدمة مو له');
+insert into public.documents (workspace_id, kind, doc_no, account_no, bill_month, amount) values (:'w1', 'water', 'W-77', '777', '2026-01-01', 5) returning id as od \gset
+update public.documents set amount = 6 where id = :'od';
+select pg_temp.ok((select amount from public.documents where id = :'od') = 6, 'الموظف يعدّل اللي رفعه هو');
+update public.documents set amount = 99 where id = :'cd1';
+select pg_temp.ok((select amount from public.documents where id = :'cd1') = 12, 'لكن ما يعدّل مستندات غيره بدون صلاحية التعديل');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.properties (workspace_id, name) values (%L, 'x')$q$, :'w1')) like '42501%', 'بدون صلاحية العقارات ما يضيف عقار');
+delete from public.documents where id = :'od';
+select pg_temp.ok(exists (select 1 from public.documents where id = :'od'), 'بدون صلاحية الحذف ما يحذف');
+select pg_temp.ok((public.consume_scan(:'w1') ->> 'used') is not null, 'صلاحية الرفع تسمح بالقراءة');
+reset role;
+select pg_temp.ok(public.has_perm_for(:'omar', :'w1', 'upload') and not public.has_perm_for(:'omar', :'w1', 'delete'), 'صلاحيات الواتساب تمشي على نفس الإعدادات');
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into public.invites (workspace_id, email, role, display_name, perms) values (:'w1', 'sara@test.om', 'editor', 'سارة المحاسبة', '{"upload":false,"edit":false,"export":true}') returning token as tok2 \gset
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok(public.accept_invite(:'tok2') = :'w1', 'سارة تقبل دعوة الموظفين');
+select pg_temp.ok((select perms ->> 'export' from public.members where workspace_id = :'w1' and user_id = :'sara') = 'true'
+  and not public.can_edit(:'w1'), 'الموظفة تنضم بالصلاحيات اللي حددها المالك');
+select pg_temp.login(:'ali', 'ali@test.om');
+delete from public.members where workspace_id = :'w1' and user_id = :'sara';
+update public.members set perms = null where workspace_id = :'w1' and user_id = :'omar';
+
+-- ===== 4.2: سجل الحركات =====
+select pg_temp.ok((select count(*) from public.activity where workspace_id = :'w1' and action = 'add' and entity = 'document') >= 3, 'كل مستند ينضاف يتسجل في الحركات');
+select pg_temp.ok(exists (select 1 from public.activity where workspace_id = :'w1' and action = 'join' and actor_name = 'سارة المحاسبة'), 'انضمام الموظف يتسجل');
+select pg_temp.ok(exists (select 1 from public.activity where ref = :'od' and action = 'edit' and actor_name = 'عمر'), 'التعديل يتسجل باسم اللي سواه');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.activity (workspace_id, action, entity) values (%L, 'add', 'document')$q$, :'w1')) like '42501%', 'محد يكتب في السجل بيده');
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok((select count(*) from public.activity where workspace_id = :'w2') = 0, 'السجل معزول بين المساحات');
+
+-- ===== 4.2: ربط رقم الواتساب من التطبيق =====
+select pg_temp.login(:'ali', 'ali@test.om');
+select public.wa_link_code(:'w1', '٩١٢٣٤٥٦٧') as wcode2 \gset
+reset role;
+select pg_temp.ok(public.wa_claim('96899999999', :'wcode2') is null, 'الرمز ما يشتغل من رقم غير اللي كتبه المستخدم');
+select pg_temp.ok(public.wa_claim('96891234567', :'wcode2') = :'w1', 'الرقم العماني بدون مفتاح الدولة يتربط صح');
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok(pg_temp.err(format('select public.wa_link_code(%L, %L)', :'w1', '12')) like '22023%', 'رقم قصير مرفوض');
+
 -- ===== حذف الحساب =====
 select pg_temp.login(:'sara', 'sara@test.om');
 select pg_temp.ok(public.delete_my_account() = 1, 'سارة تحذف حسابها ومساحتها');

@@ -12,6 +12,31 @@ const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 const KIND = { invoice: 'فاتورة', electricity: 'كهرباء', water: 'ماء', receipt: 'سند / إيصال', lease: 'عقد إيجار', lease_cancel: 'إلغاء عقد', warranty: 'ضمان', other: 'أخرى' };
 const ROLE = { owner: 'مالك', editor: 'محرر', viewer: 'مشاهد', accountant: 'محاسب' };
 const ROLE_HINT = { editor: 'يرفع ويعدّل', viewer: 'يشوف بس', accountant: 'يشوف ويصدّر للمحاسبة' };
+// الخدمات: كل مستخدم يختار اللي تناسبه، ويقدر يضيف خدمات خاصة باسمه
+const SERVICES = {
+  invoices: { name: 'الفواتير والمشتريات', hint: 'فواتير المحلات والمصاريف اليومية', ico: 'invoice', kinds: ['invoice', 'other'] },
+  utilities: { name: 'الكهرباء والماء', hint: 'فواتير الخدمات الشهرية لكل حساب', ico: 'electricity', kinds: ['electricity', 'water'] },
+  rentals: { name: 'العقارات والإيجارات', hint: 'العقود والمستأجرين والإيجار المتأخر', ico: 'lease', kinds: ['lease', 'lease_cancel'] },
+  receipts: { name: 'السندات والإيصالات', hint: 'سندات القبض والصرف', ico: 'receipt', kinds: ['receipt'] },
+  warranties: { name: 'الضمانات', hint: 'تنبيه قبل ما ينتهي ضمان أي جهاز', ico: 'warranty', kinds: ['warranty'] }
+};
+const KIND_SVC = {}; for (const [k, v] of Object.entries(SERVICES)) for (const x of v.kinds) KIND_SVC[x] = k;
+const CAT_IDEAS = ['صيانة', 'سيارات', 'مدارس', 'علاج', 'اشتراكات', 'سفر', 'مقاولات', 'رواتب'];
+// صلاحيات الموظفين
+const PERMS = [
+  ['upload', 'يرفع مستندات', 'يصوّر ويرفع ويدخل الفواتير'],
+  ['edit', 'يعدّل كل المستندات', 'يعدّل ويراجع اللي رفعه غيره'],
+  ['delete', 'يحذف', 'حذف المستندات وصورها'],
+  ['props', 'يدير العقارات', 'إضافة وتعديل العقارات والوحدات'],
+  ['export', 'يصدّر التقارير', 'تنزيل Excel للمحاسب']
+];
+const PRESETS = {
+  entry: ['مدخل بيانات', { upload: true, edit: false, delete: false, props: false, export: false }],
+  accountant: ['محاسب', { upload: false, edit: false, delete: false, props: false, export: true }],
+  manager: ['مدير', { upload: true, edit: true, delete: true, props: true, export: true }],
+  viewer: ['مشاهد', { upload: false, edit: false, delete: false, props: false, export: false }]
+};
+const ROLE_P = { editor: ['upload', 'edit', 'props', 'export'], accountant: ['export'], viewer: [] };
 const PLAN = { free: ['مجانية', 30, 1], basic: ['أساسية', 300, 3], pro: ['احترافية', 2000, 10], office: ['مكاتب', 10000, 25] };
 const DIR = { out: 'مصروف', in: 'دخل', none: 'للعلم فقط' };
 const CUR_AR = { OMR: 'ر.ع', SAR: 'ر.س', AED: 'د.إ', BHD: 'د.ب', KWD: 'د.ك', QAR: 'ر.ق', USD: '$' };
@@ -36,7 +61,10 @@ const GLYPH = {
   water: '<path d="M12 2.5c3.6 4.6 6.5 8 6.5 11.7a6.5 6.5 0 0 1-13 0C5.5 10.5 8.4 7.1 12 2.5z" fill="#fff"/><path d="M9 14.5a3 3 0 0 0 3 3" stroke="#0A78C2" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   lease: '<path d="M3 11 12 3.5 21 11v10H3z" fill="#fff"/><rect x="10" y="14" width="4" height="7" rx="1" fill="#6A45E6"/>',
   lease_cancel: '<path d="M5 3h10l4 4v14H5z" fill="#fff"/><path d="m9 11 6 6m0-6-6 6" stroke="#D93A3A" stroke-width="2" stroke-linecap="round"/>',
-  receipt: '<rect x="2.5" y="6" width="19" height="12" rx="3" fill="#fff"/><circle cx="12" cy="12" r="3" fill="#11908A"/><path d="M5.5 9.5h1M17.5 14.5h1" stroke="#11908A" stroke-width="1.8" stroke-linecap="round"/>'
+  receipt: '<rect x="2.5" y="6" width="19" height="12" rx="3" fill="#fff"/><circle cx="12" cy="12" r="3" fill="#11908A"/><path d="M5.5 9.5h1M17.5 14.5h1" stroke="#11908A" stroke-width="1.8" stroke-linecap="round"/>',
+  warranty: '<path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="#fff"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke="#C2410C" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  custom: '<path d="M3 12.5V4a1 1 0 0 1 1-1h8.5L21 11.5 12.5 20z" fill="#fff"/><circle cx="8" cy="8" r="1.8" fill="#C026D3"/>',
+  live: '<circle cx="12" cy="12" r="9" fill="#fff"/><path d="M12 7v5l3.5 2" stroke="#2563EB" stroke-width="2" fill="none" stroke-linecap="round"/>'
 };
 const ico = (t, cls = '') => `<svg class="ico3d ${cls}" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="8" width="40" height="37" rx="13" fill="#000" fill-opacity=".16"/><rect x="4" y="3" width="40" height="38" rx="13" fill="url(#g-${t})"/><rect x="8" y="5" width="32" height="14" rx="8" fill="url(#g-gloss)"/><g transform="translate(12 10)">${GLYPH[t] || GLYPH.invoice}</g></svg>`;
 const coin = (cx, cy, s = 1) => `<g transform="translate(${cx} ${cy}) scale(${s})"><path d="M-28 0v10a28 10 0 0 0 56 0V0" fill="url(#g-coin-side)"/><ellipse rx="28" ry="10" fill="url(#g-coin)"/><ellipse rx="18" ry="6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/></g>`;
@@ -54,6 +82,7 @@ const I = {
 I.home2 = I.home;
 I.build = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5l8-2v18M12 8l8 3v10M3 21h18M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/></svg>';
 I.plus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+I.live = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>';
 I.users = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>';
 
 /* ================= الحالة ================= */
@@ -63,9 +92,23 @@ const S = {
   view: 'home', propId: null, unitId: null, membersFor: null,
   f: { q: '', kind: 'all', review: false, unit: '' },
   queue: [], qRunning: false, loading: false, online: navigator.onLine, chan: null,
-  chat: [], wsSum: null, waLinks: null, year: null, cb: { fails: 0, until: 0 }
+  chat: [], wsSum: null, waLinks: null, year: null, cb: { fails: 0, until: 0 },
+  cats: [], activity: [], fresh: new Set(), perms: null, v42: true, upCat: ''
 };
-const canEdit = () => S.role === 'owner' || S.role === 'editor';
+// الصلاحيات: المالك كل شي، والموظف حسب اللي حدده المالك (أو حسب دوره إذا ما تحدد)
+const can = p => S.role === 'owner' || (S.perms && typeof S.perms[p] === 'boolean' ? S.perms[p] : (ROLE_P[S.role] || []).includes(p));
+const canEdit = () => can('upload') || can('edit');
+const svcList = () => S.ws && Array.isArray(S.ws.services) ? S.ws.services : Object.keys(SERVICES);
+const svcOn = k => svcList().includes(k);
+const docSvc = d => d.category_id ? 'c:' + d.category_id : (KIND_SVC[d.kind] || 'invoices');
+const catName = id => (S.cats.find(c => c.id === id) || {}).name || '';
+const relTime = t => {
+  const m = Math.round((Date.now() - new Date(t).getTime()) / 6e4);
+  if (m < 1) return 'الحين'; if (m < 60) return `قبل ${m} د`;
+  const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
+  if (h < 48) return 'أمس'; return fmtD(new Date(t).toISOString().slice(0, 10));
+};
+const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
 const isOwner = () => S.role === 'owner';
 const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) return ''; const p = S.props.find(x => x.id === u.property_id); return (p ? p.name + ' – ' : '') + u.name; };
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
@@ -245,21 +288,24 @@ async function afterLogin() {
   if (!S.wss.length) return renderOnboard();
   const want = lsGet('ws');
   await openWorkspace((S.wss.find(w => w.id === want) || S.wss[0]).id);
-  if (S.startView && (S.startView !== 'upload' || canEdit())) { go(S.startView); S.startView = null; }
+  if (S.startView && (S.startView !== 'upload' || can('upload'))) { go(S.startView); S.startView = null; }
 }
 
 async function loadWorkspaces() {
-  const [w, m] = await Promise.all([
-    sb.from('workspaces').select('id,name,plan,created_at').order('created_at'),
-    sb.from('members').select('workspace_id,role').eq('user_id', S.user.id)
+  const q = v42 => Promise.all([
+    sb.from('workspaces').select('id,name,plan,created_at' + (v42 ? ',services' : '')).order('created_at'),
+    sb.from('members').select('workspace_id,role' + (v42 ? ',perms' : '')).eq('user_id', S.user.id)
   ]);
+  let [w, m] = await q(true);
+  if (missingCol(w.error) || missingCol(m.error)) { S.v42 = false; [w, m] = await q(false); }
   if (w.error || m.error) { toast(errMsg(w.error || m.error)); S.wss = []; return; }
-  const roles = new Map(m.data.map(x => [x.workspace_id, x.role]));
-  S.wss = w.data.filter(x => roles.has(x.id)).map(x => ({ ...x, role: roles.get(x.id) }));
+  const mine = new Map(m.data.map(x => [x.workspace_id, x]));
+  S.wss = w.data.filter(x => mine.has(x.id)).map(x => ({ ...x, role: mine.get(x.id).role, perms: mine.get(x.id).perms || null }));
 }
 
 function renderOnboard(again = false) {
   $('#app').innerHTML = `<div class="login"><form class="login-card c3d" id="ob">
+    <div class="steps" aria-label="الخطوة 1 من 2"><i class="on"></i><i></i></div>
     <h1>${again ? 'مساحة جديدة' : 'أهلاً فيك 👋'}</h1>
     <p class="muted" style="margin:0">${again ? 'كل مساحة لها مستنداتها وأعضاؤها الخاصين.' : 'خلنا نسوي مساحتك الخاصة. محد يشوفها غيرك إلا اللي تدعوهم.'}</p>
     <div class="field" style="width:100%"><label for="wsn">اسم المساحة</label>
@@ -275,15 +321,58 @@ function renderOnboard(again = false) {
     if (!name) return;
     const { data, error } = await sb.rpc('create_workspace', { p_name: name });
     if (error) { $('#oberr').textContent = errMsg(error); return; }
-    await loadWorkspaces();
-    await openWorkspace(data);
+    renderServicesSetup(data, name);
   };
+}
+
+/* اختيار الخدمات: أول ما يسجل المستخدم يختار اللي تناسبه، ويضيف خدماته الخاصة */
+function svcPicker(sel, cats) {
+  return `<div class="svc-grid">${Object.entries(SERVICES).map(([k, v]) => `<button type="button" class="svc-card c3d" data-svc="${k}" aria-pressed="${sel.includes(k)}">
+      ${ico(v.ico)}<span class="svc-txt"><strong>${v.name}</strong><span>${v.hint}</span></span><span class="tick" aria-hidden="true">✓</span></button>`).join('')}</div>
+    <div class="h-sec" style="margin:6px 0 0"><h2 style="font-size:16px">خدمة خاصة فيك؟</h2></div>
+    <div class="addcat"><input class="input" id="catn" maxlength="40" placeholder="اكتب اسمها، مثل: صيانة"><button type="button" class="btn" data-act="catadd">${I.plus}إضافة</button></div>
+    <div class="filters-row wrap" id="catl">${cats.map(c => `<button type="button" class="chip on" data-catrm="${esc(c)}">${esc(c)} ✕</button>`).join('')}
+      ${CAT_IDEAS.filter(x => !cats.includes(x)).slice(0, 6).map(x => `<button type="button" class="chip ghost" data-idea="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>`;
+}
+function bindSvcPicker(st, redraw) {
+  $$('[data-svc]').forEach(b => b.onclick = () => { const k = b.dataset.svc; st.sel = st.sel.includes(k) ? st.sel.filter(x => x !== k) : [...st.sel, k]; b.setAttribute('aria-pressed', st.sel.includes(k)); });
+  const add = name => { name = (name || '').trim().slice(0, 40); if (name && !st.cats.includes(name)) st.cats.push(name); redraw(); const i = $('#catn'); if (i) i.focus(); };
+  $('[data-act=catadd]').onclick = () => add($('#catn').value);
+  $('#catn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(e.target.value); } };
+  $$('[data-idea]').forEach(b => b.onclick = () => add(b.dataset.idea));
+  $$('[data-catrm]').forEach(b => b.onclick = () => { st.cats = st.cats.filter(x => x !== b.dataset.catrm); redraw(); });
+}
+function renderServicesSetup(wsId, wsName) {
+  const st = { sel: ['invoices', 'utilities'], cats: [] };
+  const draw = () => {
+    $('#app').innerHTML = `<div class="login"><form class="login-card c3d wide" id="svf">
+      <div class="steps" aria-label="الخطوة 2 من 2"><i class="on"></i><i class="on"></i></div>
+      <h1>وش تبغى ترتّب في «${esc(wsName)}»؟</h1>
+      <p class="muted" style="margin:0">اختر الخدمات اللي تناسبك، والباقي نخفيه عنك. تقدر تغيّرها أي وقت من الإعدادات.</p>
+      ${svcPicker(st.sel, st.cats)}
+      <button class="btn primary" style="width:100%" type="submit">يلا نبدأ</button>
+      <p class="err" id="sverr"></p></form></div>`;
+    bindSvcPicker(st, draw);
+    $('#svf').onsubmit = async e => {
+      e.preventDefault();
+      if (!st.sel.length && !st.cats.length) { $('#sverr').textContent = 'اختر خدمة وحدة على الأقل'; return; }
+      const btn = e.submitter || $('#svf button[type=submit]'); btn.disabled = true;
+      const r = await sb.rpc('set_services', { p_ws: wsId, p_services: st.sel });
+      if (!r.error && st.cats.length) await sb.from('categories').insert(st.cats.map(name => ({ workspace_id: wsId, name })));
+      await loadWorkspaces();
+      await openWorkspace(wsId);
+      toast('مساحتك جاهزة ✓ صوّر أول فاتورة');
+    };
+  };
+  draw();
 }
 
 /* ================= تحميل البيانات ================= */
 const DOC_COLS = 'id,workspace_id,kind,direction,direction_manual,doc_no,doc_date,bill_month,description,party,amount,currency,vat_amount,vat_no,' +
   'account_no,consumer_no,total_payable,ref_no,service,paid_amount,contract_no,landlord,tenant,property_text,start_date,end_date,monthly_rent,months,' +
-  'cancel_date,lease_role,warranty_until,property_id,unit_id,linked_id,link_note,link_issue,review_reasons,reviewed,needs_review,note,image_path,source,created_at,updated_at';
+  'cancel_date,lease_role,warranty_until,property_id,unit_id,linked_id,link_note,link_issue,review_reasons,reviewed,needs_review,note,image_path,source,created_at,updated_at,created_by';
+// قبل تحديث قاعدة البيانات لنسخة 4.2 ما فيه عمود الخدمة؛ نشتغل بدونه
+const docCols = () => S.v42 ? DOC_COLS + ',category_id' : DOC_COLS;
 
 async function fetchAll(build) {
   let out = [];
@@ -298,17 +387,18 @@ async function fetchAll(build) {
 async function openWorkspace(id) {
   const w = S.wss.find(x => x.id === id);
   if (!w) return;
-  S.ws = w; S.role = w.role; lsSet('ws', id);
+  S.ws = w; S.role = w.role; S.perms = w.perms || null; lsSet('ws', id);
   S.view = 'home'; S.propId = null; S.unitId = null;
-  S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null;
+  S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null; S.cats = []; S.activity = []; S.upCat = '';
   // نعرض آخر نسخة محفوظة في الجهاز فوراً، وبعدها نحدّث من الخادم
   const c = await IDB.get('cache', cacheKey(id));
   if (c && S.ws && S.ws.id === id) {
     S.docs = c.docs || []; S.byId = new Map(S.docs.map(d => [d.id, d])); S.props = c.props || []; S.units = c.units || [];
-    S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at;
+    S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at; S.cats = c.cats || []; S.activity = c.activity || [];
   }
   render();
   restoreQueue(id);
+  loadMembers();
   await reload();
   startRealtime();
 }
@@ -323,20 +413,28 @@ async function reload() {
   reloadP = (async () => {
     try {
       const month = today().slice(0, 7) + '-01';
-      const [docs, props, units, alerts, usage] = await Promise.all([
-        fetchAll(() => sb.from('documents').select(DOC_COLS).eq('workspace_id', ws).order('created_at', { ascending: false })),
+      const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }));
+      const extra = S.v42 ? Promise.all([
+        sb.from('categories').select('id,name,icon,keywords,created_at').eq('workspace_id', ws).order('created_at'),
+        sb.from('activity').select('*').eq('workspace_id', ws).order('at', { ascending: false }).limit(60)
+      ]) : Promise.resolve([{ data: [] }, { data: [] }]);
+      const [docs, props, units, alerts, usage, [cats, act]] = await Promise.all([
+        getDocs().catch(async e => { if (S.v42 && missingCol(e)) { S.v42 = false; return getDocs(); } throw e; }),
         sb.from('properties').select('*').eq('workspace_id', ws).order('name'),
         sb.from('units').select('*').eq('workspace_id', ws).order('name'),
         sb.from('alerts').select('*').eq('workspace_id', ws),
-        sb.from('usage_monthly').select('scans').eq('workspace_id', ws).eq('month', month).maybeSingle()
+        sb.from('usage_monthly').select('scans').eq('workspace_id', ws).eq('month', month).maybeSingle(),
+        extra
       ]);
       for (const r of [props, units, alerts, usage]) if (r.error) throw r.error;
       if (!S.ws || S.ws.id !== ws) return;
       S.docs = docs; S.byId = new Map(docs.map(d => [d.id, d]));
       S.props = props.data; S.units = units.data; S.alerts = alerts.data;
       S.usage = usage.data ? usage.data.scans : 0;
+      if (!cats.error) S.cats = cats.data || [];
+      if (!act.error) S.activity = act.data || [];
       S.cachedAt = Date.now();
-      IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage }, cacheKey(ws));
+      IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
     } catch (e) {
       if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
     }
@@ -354,11 +452,20 @@ function startRealtime() {
   const bump = () => { clearTimeout(rtT); rtT = setTimeout(() => { if (!S.qRunning) reload(); }, 900); };
   try {
     S.chan = sb.channel('ws-' + id);
-    for (const t of ['documents', 'properties', 'units'])
+    for (const t of ['documents', 'properties', 'units', 'categories'])
       S.chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: 'workspace_id=eq.' + id }, bump);
+    // كل حركة جديدة تظهر مباشرة في اللوحة عند كل الأعضاء
+    S.chan.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity', filter: 'workspace_id=eq.' + id }, p => {
+      const a = p.new; if (!a || S.activity.some(x => x.id === a.id)) return;
+      S.activity.unshift(a); S.activity = S.activity.slice(0, 100); S.fresh.add(a.id);
+      if (a.actor !== S.user.id && a.entity === 'document') toast(`${a.actor_name || 'عضو'} ${actVerb(a)}: ${a.title || ''}`);
+      if (S.view === 'home' || S.view === 'live') render(true);
+      setTimeout(() => S.fresh.delete(a.id), 4000);
+    });
     S.chan.subscribe();
   } catch (e) { S.chan = null; }
 }
+setInterval(() => { if (S.ws && (S.view === 'home' || S.view === 'live') && !$('#sheet') && document.visibilityState === 'visible') render(true); }, 60000);
 function stopRealtime() { if (S.chan) { try { sb.removeChannel(S.chan); } catch (e) {} S.chan = null; } }
 
 /* ================= الهيكل ================= */
@@ -373,7 +480,10 @@ function render(keep) {
   renderTop(); renderNav();
   const y = keep ? window.scrollY : 0;
   const v = VIEWS[S.view] || VIEWS.home;
+  // نحفظ اللي كتبه المستخدم لو انعادت الشاشة وهو يكتب (تحديث من الخادم)
+  const typed = keep ? $$('#main input[id]:not([type=file]):not([type=checkbox]):not([type=radio])').filter(i => i.value).map(i => [i.id, i.value, document.activeElement === i]) : [];
   $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${v()}</section>`;
+  for (const [id, val, foc] of typed) { const i = document.getElementById(id); if (i && !i.value) { i.value = val; if (foc) i.focus(); } }
   bindView();
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
 }
@@ -391,8 +501,8 @@ function renderNav() {
   const rev = S.docs.filter(d => d.needs_review).length;
   const b = (v, ic, l, badge) => `<button data-nav="${v}" ${S.view === v ? 'aria-current="page"' : ''}>${ic}<span>${l}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
   n.innerHTML = b('home', I.home, 'الرئيسية') + b('docs', I.docs, 'المستندات', rev || '') +
-    (canEdit() ? `<button class="fab" data-nav="upload" aria-label="رفع مستندات">${I.cam}</button>` : b('export', I.dl, 'تصدير')) +
-    b('props', I.build, 'عقاراتي') + b('more', I.more, 'المزيد');
+    (can('upload') ? `<button class="fab" data-nav="upload" aria-label="رفع مستندات">${I.cam}</button>` : b('export', I.dl, 'تصدير')) +
+    (svcOn('rentals') ? b('props', I.build, 'عقاراتي') : b('live', I.live, 'الحركات')) + b('more', I.more, 'الإعدادات');
   if (S.view === 'upload') { const f = n.querySelector('.fab'); if (f) f.setAttribute('aria-current', 'page'); }
 }
 document.addEventListener('click', e => {
@@ -433,7 +543,10 @@ VIEWS.home = () => {
   const mx = Math.max(1, ...months.map(m => (byMonth.get(m) || { out: 0 }).out));
   const rev = S.docs.filter(d => d.needs_review).length;
   const recent = S.docs.slice(0, 5);
+  const me = (S.members.find(m => m.user_id === S.user.id) || {}).display_name || '';
+  const hr = new Date().getHours();
   return `
+  <p class="greet">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${me ? '، ' + esc(me) : ''} 👋</p>
   <div class="hero">
     <div><div class="lbl">مصاريف ${MONTHS[now.getMonth()]}</div>
       <div class="total num">${fmtN(outM, cur)}<small>${CUR_AR[cur] || cur}</small></div>
@@ -445,18 +558,22 @@ VIEWS.home = () => {
       <span class="chip">${S.units.length} وحدة</span>
     </div>
   </div>
-  ${canEdit() ? `<div class="quick">
+  ${can('upload') ? `<div class="quick">
     <label class="btn primary">${I.cam}<span>صوّر مستند</span><input type="file" accept="image/*" capture="environment" data-up></label>
     <label class="btn">${I.img}<span>رفع عدة ملفات</span><input type="file" accept="image/*,application/pdf" multiple data-up></label>
   </div>` : ''}
   <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>اسأل دفترك</strong><span class="muted">«كم دفعت كهرباء على العمارة في 2025؟»</span></span></button>
+  <div class="h-sec"><h2>خدماتك</h2>${isOwner() ? '<button class="btn ghost small" data-act="svcedit">تعديل</button>' : ''}</div>
+  ${tilesHtml(m0)}
   <div class="h-sec"><h2>التنبيهات</h2>${S.alerts.length ? `<span class="chip bad">${S.alerts.length}</span>` : ''}</div>
   ${alertsHtml()}
+  ${S.v42 ? `<div class="h-sec"><h2><span class="live-dot" aria-hidden="true"></span>مباشر</h2><button class="btn ghost small" data-nav="live">كل الحركات</button></div>
+  ${S.activity.length ? `<div class="rows c3d feed">${S.activity.slice(0, 6).map(actHtml).join('')}</div>` : '<div class="empty c3d small">أي فاتورة تنضاف أو تتعدل من أي عضو أو من الواتساب، بتظهر هنا لحظتها.</div>'}` : ''}
   <div class="h-sec"><h2>آخر 6 شهور</h2><span class="muted" style="font-size:13px">المصاريف</span></div>
   <div class="panel c3d"><div class="bars">${months.map(m => { const v = (byMonth.get(m) || { out: 0 }).out; return `<div class="bar-row"><span>${MONTHS[+m.slice(5) - 1]}</span><div class="bar"><i style="width:${Math.round(v / mx * 100)}%"></i></div><bdi class="num">${fmtN(v, cur)}</bdi></div>`; }).join('')}</div></div>
-  ${recent.length ? `<div class="h-sec"><h2>آخر ما انرفع</h2><button class="btn ghost small" data-nav="docs">الكل</button></div>
-  <div class="rows c3d">${recent.map(rowHtml).join('')}</div>` : emptyStart()}
-  ${bind(bindRows)}${bind(bindUpInputs)}${bind(() => { const r = $('[data-act=rev]'); if (r) r.onclick = () => { S.f.review = true; go('docs'); }; })}${bind(bindAlerts)}`;
+  ${recent.length && !S.v42 ? `<div class="h-sec"><h2>آخر ما انرفع</h2><button class="btn ghost small" data-nav="docs">الكل</button></div>
+  <div class="rows c3d">${recent.map(rowHtml).join('')}</div>` : S.docs.length ? '' : emptyStart()}
+  ${bind(bindRows)}${bind(bindUpInputs)}${bind(bindTiles)}${bind(() => { const r = $('[data-act=rev]'); if (r) r.onclick = () => { S.f.review = true; go('docs'); }; })}${bind(bindAlerts)}`;
 };
 function emptyStart() {
   return `<div class="empty c3d"><strong>ابدأ بأول مستند</strong>صوّر فاتورة كهرباء أو عقد إيجار، والنظام يقرأه ويرتبه لك.
@@ -522,11 +639,115 @@ function rowHtml(d) {
 }
 function bindRows() { $$('.row[data-doc]').forEach(b => b.onclick = () => openDoc(b.dataset.doc)); }
 
+/* ---------- لوحة الخدمات والحركات المباشرة ---------- */
+function svcTiles() {
+  const t = svcList().filter(k => SERVICES[k]).map(k => ({ key: 'svc:' + k, name: SERVICES[k].name, ico: SERVICES[k].ico, test: d => !d.category_id && KIND_SVC[d.kind] === k }));
+  for (const c of S.cats) t.push({ key: 'cat:' + c.id, name: c.name, ico: 'custom', test: d => d.category_id === c.id });
+  return t;
+}
+function tilesHtml(m0) {
+  const cur = mainCurrency();
+  const tiles = svcTiles();
+  return `<div class="tiles">${tiles.map(t => {
+    let n = 0, sum = 0, all = 0;
+    for (const d of S.docs) {
+      if (!t.test(d)) continue; all++;
+      const dt = (d.bill_month || d.doc_date || d.created_at || '').slice(0, 7);
+      if (dt === m0) { n++; const a = docAmount(d); if (a != null && d.direction === 'out') sum += +a; }
+    }
+    return `<button class="tile c3d" data-tile="${t.key}">${ico(t.ico)}<span class="t-name">${esc(t.name)}</span>
+      <span class="t-num num">${sum ? fmtN(sum, cur) : all}</span><span class="t-sub">${sum ? `${n} هذا الشهر` : all === 1 ? 'مستند' : 'مستند'}</span></button>`;
+  }).join('')}${isOwner() || can('edit') ? `<button class="tile add c3d" data-act="svcedit"><span class="plus">${I.plus}</span><span class="t-name">أضف خدمة</span></button>` : ''}</div>`;
+}
+function bindTiles() {
+  $$('[data-tile]').forEach(b => b.onclick = () => { S.f.kind = b.dataset.tile; S.f.review = false; go('docs'); });
+  $$('[data-act=svcedit]').forEach(b => b.onclick = () => openServices());
+}
+const VIA = { whatsapp: 'واتساب', scan: 'قراءة ذكية', app: '' };
+function actVerb(a) {
+  if (a.action === 'join') return 'انضم للمساحة';
+  if (a.entity === 'property') return 'أضاف عقار';
+  if (a.entity === 'unit') return 'أضاف وحدة';
+  return ({ add: 'أضاف', edit: 'عدّل', review: 'راجع', delete: 'حذف' })[a.action] + ' ' + (KIND[a.kind] || 'مستند');
+}
+function actHtml(a) {
+  const who = a.actor && a.actor === S.user.id ? 'أنت' : (a.actor_name || (a.via === 'whatsapp' ? 'واتساب' : 'عضو'));
+  const k = a.entity === 'document' ? (GLYPH[a.kind] ? a.kind : 'invoice') : a.entity === 'member' ? 'live' : 'lease';
+  const open = a.entity === 'document' && a.action !== 'delete' && S.byId.has(a.ref);
+  return `<${open ? `button data-doc="${a.ref}"` : 'div'} class="row act ${S.fresh.has(a.id) ? 'fresh' : ''} ${a.action === 'delete' ? 'del' : ''}">${ico(k)}
+    <span class="r-main"><span class="r-desc"><strong>${esc(who)}</strong> ${esc(actVerb(a))}</span>
+    <span class="r-meta">${a.title && a.action !== 'join' ? `<bdi>${esc(a.title)}</bdi> · ` : ''}${a.category_id && catName(a.category_id) ? `<span class="tag t">${esc(catName(a.category_id))}</span> ` : ''}${VIA[a.via] ? `<span class="tag ${a.via === 'whatsapp' ? 'wa' : 't'}">${VIA[a.via]}</span> ` : ''}<span>${relTime(a.at)}</span></span></span>
+    ${a.amount != null ? `<span class="r-amt"><span class="a num">${fmtN(a.amount, a.currency || 'OMR')}</span><span class="c">${CUR_AR[a.currency] || a.currency || ''}</span></span>` : ''}</${open ? 'button' : 'div'}>`;
+}
+VIEWS.live = () => {
+  const groups = new Map();
+  for (const a of S.activity) { const k = new Date(a.at).toISOString().slice(0, 10); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+  const t = today();
+  return `<div class="h-sec"><h1><span class="live-dot" aria-hidden="true"></span>الحركات</h1></div>
+  <p class="meta" style="margin-top:0">كل اللي يصير في المساحة لحظة بلحظة: مين أضاف، مين عدّل، وش وصل من الواتساب.</p>
+  ${S.activity.length ? [...groups].map(([k, as]) => `<div class="month-h"><h3>${k === t ? 'اليوم' : bD(k)}</h3><span>${as.length}</span></div>
+    <div class="rows c3d feed">${as.map(actHtml).join('')}</div>`).join('') : '<div class="empty c3d"><strong>ما فيه حركات بعد</strong>أول ما تنضاف فاتورة بتظهر هنا.</div>'}
+  ${bind(bindRows)}`;
+};
+
+/* ---------- إعدادات الخدمات ---------- */
+function openServices() {
+  const own = isOwner();
+  const el = sheet(`<div class="flex"><h2 class="grow">خدماتك</h2><button class="btn small ghost" data-x>إغلاق</button></div>
+    <p class="meta" style="margin-top:0">${own ? 'شغّل الخدمات اللي تحتاجها. اللي تطفيها تختفي من الشاشات (المستندات تبقى محفوظة).' : 'الخدمات يغيرها مالك المساحة.'}</p>
+    <div class="list-tight">${Object.entries(SERVICES).map(([k, v]) => `<label class="switch-row">${ico(v.ico)}<span class="grow"><strong>${v.name}</strong><span class="meta">${v.hint}</span></span>
+      <input type="checkbox" class="switch" data-svct="${k}" ${svcOn(k) ? 'checked' : ''} ${own && S.v42 ? '' : 'disabled'}></label>`).join('')}</div>
+    <div class="h-sec" style="margin-top:8px"><h2>خدماتك الخاصة</h2></div>
+    <p class="meta" style="margin-top:0">أي فاتورة فيها اسم الخدمة أو كلمة من كلماتها تنضاف لها تلقائياً، حتى اللي توصل من الواتساب (اكتب اسم الخدمة مع الصورة).</p>
+    <div class="rows c3d">${S.cats.map(c => `<div class="user-row">${ico('custom')}<div class="grow"><div><strong>${esc(c.name)}</strong></div>
+      <div class="meta">${(c.keywords || []).length ? 'كلمات: ' + c.keywords.map(esc).join('، ') : 'بدون كلمات إضافية'}</div></div>
+      ${can('edit') ? `<button class="btn small" data-catkw="${c.id}">كلمات</button>` : ''}${own ? `<button class="btn small danger" data-catdel="${c.id}">حذف</button>` : ''}</div>`).join('') || '<div class="empty small">ما أضفت خدمة خاصة بعد.</div>'}</div>
+    ${can('edit') && S.v42 ? `<div class="addcat"><input class="input" id="catn2" maxlength="40" placeholder="اسم خدمة جديدة، مثل: سيارات"><button class="btn primary" data-act="catadd2">${I.plus}إضافة</button></div>
+    <div class="filters-row wrap">${CAT_IDEAS.filter(x => !S.cats.some(c => c.name === x)).map(x => `<button class="chip ghost" data-idea2="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` : ''}
+    ${S.v42 ? '' : '<div class="banner warn">هذي الميزة تحتاج تحديث قاعدة البيانات (نسخة 4.2).</div>'}
+    <p class="err" id="sverr2"></p>`);
+  el.querySelector('[data-x]').onclick = closeSheet;
+  $$('[data-svct]', el).forEach(c => c.onchange = async () => {
+    const on = $$('[data-svct]', el).filter(x => x.checked).map(x => x.dataset.svct);
+    const { data, error } = await sb.rpc('set_services', { p_ws: S.ws.id, p_services: on });
+    if (error) { c.checked = !c.checked; return toast(errMsg(error)); }
+    S.ws.services = data; const w = S.wss.find(x => x.id === S.ws.id); if (w) w.services = data;
+    toast('تم ✓'); render(true);
+  });
+  const addCat = async name => {
+    name = (name || '').trim().slice(0, 40); if (!name) return;
+    const { data, error } = await sb.from('categories').insert({ workspace_id: S.ws.id, name }).select('id,name,icon,keywords,created_at').single();
+    if (error) { $('#sverr2').textContent = error.code === '23505' ? 'هذي الخدمة موجودة' : errMsg(error); return; }
+    S.cats.push(data); toast(`انضافت «${name}» ✓`); render(true); openServices();
+  };
+  const a2 = $('[data-act=catadd2]', el);
+  if (a2) { a2.onclick = () => addCat($('#catn2').value); $('#catn2').onkeydown = e => { if (e.key === 'Enter') addCat(e.target.value); }; }
+  $$('[data-idea2]', el).forEach(b => b.onclick = () => addCat(b.dataset.idea2));
+  $$('[data-catdel]', el).forEach(b => b.onclick = async () => {
+    const c = S.cats.find(x => x.id === b.dataset.catdel);
+    if (!confirm(`حذف خدمة «${c.name}»؟ المستندات تبقى، بس ترجع لخدمتها الأصلية.`)) return;
+    const { error } = await sb.from('categories').delete().eq('id', c.id);
+    if (error) return toast(errMsg(error));
+    S.cats = S.cats.filter(x => x.id !== c.id); S.docs.forEach(d => { if (d.category_id === c.id) d.category_id = null; });
+    render(true); openServices();
+  });
+  $$('[data-catkw]', el).forEach(b => b.onclick = async () => {
+    const c = S.cats.find(x => x.id === b.dataset.catkw);
+    const v = prompt(`كلمات «${c.name}» (افصل بينها بفاصلة). أي فاتورة فيها وحدة منها تنضاف للخدمة تلقائياً:`, (c.keywords || []).join('، '));
+    if (v == null) return;
+    const kw = v.split(/[,،\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20);
+    const { error } = await sb.from('categories').update({ keywords: kw }).eq('id', c.id);
+    if (error) return toast(errMsg(error));
+    c.keywords = kw; openServices();
+  });
+}
+
 /* ---------- المستندات ---------- */
 VIEWS.docs = () => {
   const f = S.f;
   const q = toLatin(f.q).trim().toLowerCase();
-  let list = S.docs.filter(d => (f.kind === 'all' || (f.kind === 'warr' ? !!d.warranty_until : d.kind === f.kind)) && (!f.review || d.needs_review) && (!f.unit || d.unit_id === f.unit));
+  const tile = svcTiles().find(t => t.key === f.kind);
+  let list = S.docs.filter(d => (f.kind === 'all' || (tile ? tile.test(d) : f.kind === 'warr' ? !!d.warranty_until : d.kind === f.kind)) && (!f.review || d.needs_review) && (!f.unit || d.unit_id === f.unit));
   if (q) list = list.filter(d => [d.description, d.party, d.doc_no, d.account_no, d.contract_no, d.tenant, d.landlord, d.property_text, d.note, unitName(d.unit_id)]
     .some(x => x && toLatin(x).toLowerCase().includes(q)));
   if (f.kind === 'warr') list.sort((a, b) => String(a.warranty_until).localeCompare(String(b.warranty_until)));
@@ -534,12 +755,15 @@ VIEWS.docs = () => {
   const shown = list.slice(0, 300);
   const groups = new Map();
   for (const d of shown) { const k = (d.bill_month || d.doc_date || d.start_date || d.created_at || '').slice(0, 7) || 'بدون تاريخ'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
-  const kinds = ['all', 'invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel', 'warr'];
+  const kinds = ['all', ...['invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel'].filter(k => svcOn(KIND_SVC[k]) || S.docs.some(d => d.kind === k))];
+  if (svcOn('warranties') || S.docs.some(d => d.warranty_until)) kinds.push('warr');
   return `
-  <div class="h-sec"><h1>المستندات</h1>${canEdit() ? `<button class="btn small" data-act="manual">${I.plus}إدخال يدوي</button>` : ''}</div>
+  <div class="h-sec"><h1>المستندات</h1>${can('upload') ? `<button class="btn small" data-act="manual">${I.plus}إدخال يدوي</button>` : ''}</div>
   <div class="searchbar"><input class="input" type="search" id="q" placeholder="ابحث: رقم، اسم، حساب، مستأجر…" value="${esc(f.q)}"></div>
   <div class="filters-row">
     ${kinds.map(k => `<button class="chip" data-kind="${k}" aria-pressed="${f.kind === k}">${k === 'all' ? 'الكل' : k === 'warr' ? 'الضمانات' : KIND[k]}</button>`).join('')}
+    ${S.cats.map(c => `<button class="chip cat" data-kind="cat:${c.id}" aria-pressed="${f.kind === 'cat:' + c.id}">${esc(c.name)}</button>`).join('')}
+    ${f.kind.startsWith('svc:') && tile ? `<button class="chip" data-kind="${f.kind}" aria-pressed="true">${esc(tile.name)}</button>` : ''}
     <button class="chip warn" data-act="review" aria-pressed="${f.review}">تحتاج مراجعة</button>
     ${f.unit ? `<button class="chip" data-act="unitx" aria-pressed="true">${esc(unitName(f.unit))} ✕</button>` : ''}
   </div>
@@ -607,7 +831,8 @@ async function openDoc(id) {
 function editDoc(d0, draft) {
   const isNew = !d0;
   const d = Object.assign({ kind: 'invoice', currency: mainCurrency(), direction: 'out', review_reasons: [] }, d0 || {}, draft || {});
-  const ro = !canEdit();
+  // الموظف اللي صلاحيته رفع فقط يعدّل اللي رفعه هو
+  const ro = isNew ? !can('upload') : !(can('edit') || (can('upload') && d0.created_by === S.user.id));
   const kf = KF[d.kind] || KF.other;
   const reasons = (d0 && d0.review_reasons) || [];
   const linked = d0 && d0.linked_id ? S.byId.get(d0.linked_id) : null;
@@ -622,14 +847,15 @@ function editDoc(d0, draft) {
     ${children.length ? `<div class="list-tight"><p class="meta">مستندات مربوطة بهذا:</p>${children.map(c => `<button class="btn small" data-open="${c.id}">${esc(c.description || KIND[c.kind])} · ${fmtN(docAmount(c), c.currency)}</button>`).join('')}</div>` : ''}
     <form id="df" class="fields">
       <div class="field"><label>النوع</label><select name="kind" ${ro ? 'disabled' : ''}>${Object.keys(KIND).map(k => `<option value="${k}" ${k === d.kind ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select></div>
-      <div class="field"><label>الوحدة</label><select name="unit_id" ${ro ? 'disabled' : ''}>${unitOptions(d.unit_id)}</select></div>
+      ${svcOn('rentals') || d.unit_id ? `<div class="field"><label>الوحدة</label><select name="unit_id" ${ro ? 'disabled' : ''}>${unitOptions(d.unit_id)}</select></div>` : ''}
+      ${S.cats.length ? `<div class="field"><label>الخدمة</label><select name="category_id" ${ro ? 'disabled' : ''}><option value="">${esc((SERVICES[KIND_SVC[d.kind]] || {}).name || 'تلقائي')}</option>${S.cats.map(c => `<option value="${c.id}" ${c.id === d.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
       ${kf.map(k => fieldHtml(k, d, ro)).join('')}
       <div class="field"><label>يُحسب كـ</label><select name="direction" ${ro ? 'disabled' : ''}>${Object.keys(DIR).map(k => `<option value="${k}" ${k === d.direction ? 'selected' : ''}>${DIR[k]}</option>`).join('')}</select></div>
       <div class="field full"><label>ملاحظتك</label><textarea name="note" maxlength="500" ${ro ? 'disabled' : ''}>${esc(isNew ? '' : (d.note || ''))}</textarea></div>
       ${!ro && d0 && d0.needs_review ? `<label class="check full"><input type="checkbox" name="reviewed"> راجعت البيانات وهي صحيحة</label>` : ''}
     </form>
     ${!ro ? `<div class="actions-row"><button class="btn primary" data-save>${isNew ? 'حفظ' : 'حفظ التعديل'}</button>
-      ${d0 && isOwner() ? `<button class="btn danger" data-del>حذف</button>` : ''}</div>` : ''}
+      ${d0 && can('delete') ? `<button class="btn danger" data-del>حذف</button>` : ''}</div>` : ''}
     <p class="err" id="derr"></p>
     ${d0 ? `<p class="meta">المصدر: ${{ ai: 'قراءة ذكية', qr: 'رمز QR', manual: 'إدخال يدوي', import: 'استيراد' }[d0.source] || ''} · أُضيف ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
   el.querySelector('[data-x]').onclick = closeSheet;
@@ -657,11 +883,11 @@ function readForm(form, base) {
 }
 const UPD = ['kind', 'direction', 'doc_no', 'doc_date', 'bill_month', 'description', 'party', 'amount', 'currency', 'vat_amount', 'vat_no', 'account_no',
   'total_payable', 'ref_no', 'service', 'paid_amount', 'contract_no', 'landlord', 'tenant', 'property_text', 'start_date', 'end_date', 'monthly_rent',
-  'cancel_date', 'lease_role', 'warranty_until', 'unit_id', 'note'];
+  'cancel_date', 'lease_role', 'warranty_until', 'unit_id', 'note', 'category_id'];
 async function saveDoc(d0, v, btn) {
   const er = $('#derr'); er.textContent = '';
   const row = {};
-  for (const k of UPD) if (k in v) row[k] = v[k];
+  for (const k of UPD) if (k in v && (k !== 'category_id' || S.v42)) row[k] = v[k];
   if (!row.currency) row.currency = 'OMR';
   if ('lease_role' in v) row.lease_role_manual = !!v.lease_role;
   if (d0) {
@@ -676,8 +902,8 @@ async function saveDoc(d0, v, btn) {
   }
   if ('lease_role' in row && !row.lease_role) { delete row.lease_role; row.lease_role_manual = false; }
   btn.disabled = true;
-  const q = d0 ? sb.from('documents').update(row).eq('id', d0.id).select(DOC_COLS).single()
-               : sb.from('documents').insert(row).select(DOC_COLS).single();
+  const q = d0 ? sb.from('documents').update(row).eq('id', d0.id).select(docCols()).single()
+               : sb.from('documents').insert(row).select(docCols()).single();
   const { data, error } = await q;
   btn.disabled = false;
   if (error) { er.textContent = error.code === 'PT409' ? '⚠️ ' + error.message : errMsg(error); return; }
@@ -716,12 +942,15 @@ async function loadPhoto(path, box) {
 
 /* ---------- الرفع ---------- */
 VIEWS.upload = () => {
-  if (!canEdit()) return `<div class="empty c3d"><strong>ما عندك صلاحية الرفع</strong>صلاحيتك في هذي المساحة: ${ROLE[S.role]}.</div>`;
+  if (!can('upload')) return `<div class="empty c3d"><strong>ما عندك صلاحية الرفع</strong>اطلب من مالك المساحة يعطيك صلاحية «يرفع مستندات».</div>`;
   const lim = PLAN[S.ws.plan] || PLAN.free;
   const c = { ok: 0, dup: 0, bad: 0, rev: 0, wait: 0 };
   for (const q of S.queue) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
   return `
   <h1>رفع المستندات</h1>
+  ${S.cats.length ? `<div class="panel c3d list-tight"><strong>تحت أي خدمة؟</strong><div class="filters-row wrap">
+    <button class="chip" data-upcat="" aria-pressed="${!S.upCat}">تلقائي حسب النوع</button>
+    ${S.cats.map(c => `<button class="chip cat" data-upcat="${c.id}" aria-pressed="${S.upCat === c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : ''}
   <label class="drop c3d">${ico('invoice', 'lg')}<strong>اختر صور أو ملفات PDF</strong>
     <span class="muted">تقدر تختار عشرات الملفات مرة وحدة. المكرر يترفض تلقائياً مع ذكر السبب.</span>
     <input type="file" accept="image/*,application/pdf" multiple data-up></label>
@@ -734,7 +963,7 @@ VIEWS.upload = () => {
       ${c.dup ? `<span class="chip dup">${c.dup} مكرر</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} تعذر</span>` : ''}${c.wait ? `<span class="chip">${c.wait} بالانتظار</span>` : ''}
       ${!S.qRunning ? '<button class="chip" data-act="qclear">مسح القائمة</button>' : ''}</div>
     <div class="rows c3d">${S.queue.map(qHtml).join('')}</div>` : ''}
-  ${bind(bindUpInputs)}${bind(bindQueue)}`;
+  ${bind(bindUpInputs)}${bind(bindQueue)}${bind(() => $$('[data-upcat]').forEach(b => b.onclick = () => { S.upCat = b.dataset.upcat; render(true); }))}`;
 };
 function qHtml(q) {
   return `<div class="q-item ${q.st}" data-q="${q.id}">
@@ -755,9 +984,9 @@ function bindUpInputs() {
     const files = Array.from(inp.files || []); inp.value = '';
     if (!files.length) return;
     for (const f of files) {
-      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, file: f, name: f.name || 'صورة', st: 'wait', msg: navigator.onLine ? 'بالانتظار' : 'بانتظار الإنترنت — بينرفع تلقائياً', tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || 'صورة', st: 'wait', msg: navigator.onLine ? 'بالانتظار' : 'بانتظار الإنترنت — بينرفع تلقائياً', tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
-      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, name: q.name, type: f.type, blob: f, added: Date.now() });
+      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now() });
     }
     if (S.view !== 'upload') go('upload'); else render(true);
     runQueue();
@@ -776,7 +1005,7 @@ async function restoreQueue(ws) {
   for (const it of items) {
     if (it.ws !== ws || S.queue.some(q => q.id === it.id)) continue;
     const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
-    S.queue.push({ id: it.id, docId: it.docId, ws, file, name: it.name, st: 'wait', msg: 'بالانتظار', tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
+    S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: 'بالانتظار', tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
     n++;
   }
   if (n) { toast(`نكمل رفع ${n} ملف ما خلص من قبل`); runQueue(); }
@@ -893,8 +1122,9 @@ async function processOne(q, ws) {
   const id = q.docId || crypto.randomUUID();
   const path = `${ws}/${id}.${p.ext}`;
   const row = Object.assign({}, doc, { id, workspace_id: ws, img_hash: p.hash, image_path: path, source, extracted });
+  if (q.cat && S.v42) row.category_id = q.cat;
   delete row.needs_review;
-  const ins = await sb.from('documents').insert(row).select(DOC_COLS).single();
+  const ins = await sb.from('documents').insert(row).select(docCols()).single();
   if (ins.error) {
     // المحاولة السابقة انحفظت بس الرد ما وصل: نفس المعرّف موجود = نجاح
     if ((ins.error.code === 'PT409' && ins.error.details === id) || ins.error.code === '23505') return finishSaved(q, id, false);
@@ -904,14 +1134,14 @@ async function processOne(q, ws) {
   const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: false });
   let d = ins.data;
   if (up.error) {
-    const r = await sb.from('documents').update({ image_path: null }).eq('id', id).select(DOC_COLS).single();
+    const r = await sb.from('documents').update({ image_path: null }).eq('id', id).select(docCols()).single();
     if (r.data) d = r.data;
   }
   finishSaved(q, d, up.error);
 }
 async function finishSaved(q, d, upErr) {
   if (typeof d === 'string') {
-    const r = await sb.from('documents').select(DOC_COLS).eq('id', d).maybeSingle();
+    const r = await sb.from('documents').select(docCols()).eq('id', d).maybeSingle();
     if (!r.data) return qUpdate(q, { st: 'ok', msg: 'انحفظ ✓', docId: d });
     d = r.data;
   }
@@ -977,7 +1207,7 @@ VIEWS.props = () => {
   const all = S.props.map(p => ({ p, s: stats(p.id) }));
   const mx = Math.max(1, ...all.map(x => Math.abs(x.s.net.net)));
   return `
-  <div class="h-sec"><h1>عقاراتي</h1>${canEdit() ? `<button class="btn small primary" data-act="addp">${I.plus}عقار جديد</button>` : ''}</div>
+  <div class="h-sec"><h1>عقاراتي</h1>${can('props') ? `<button class="btn small primary" data-act="addp">${I.plus}عقار جديد</button>` : ''}</div>
   ${S.props.length ? yearChips() : ''}
   ${S.props.length ? `<div class="cards">${all.map(({ p, s }) => `<button class="pcard c3d" data-prop="${p.id}">
       <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} وحدة ${s.late ? `<span class="tag warn">${s.late} متأخر</span>` : ''}</span>
@@ -1001,7 +1231,7 @@ VIEWS.prop = () => {
   const cur0 = mainCurrency();
   return `
   <div class="crumbs"><button data-nav="props">عقاراتي</button><span>›</span><span>${esc(p.name)}</span></div>
-  <div class="h-sec"><h1>${esc(p.name)}</h1>${canEdit() ? `<div class="flex"><button class="btn small" data-act="editp">تعديل</button><button class="btn small primary" data-act="addu">${I.plus}وحدة</button></div>` : ''}</div>
+  <div class="h-sec"><h1>${esc(p.name)}</h1>${can('props') ? `<div class="flex"><button class="btn small" data-act="editp">تعديل</button><button class="btn small primary" data-act="addu">${I.plus}وحدة</button></div>` : ''}</div>
   ${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}
   ${yearChips()}
   ${netKpis(netOf(d => d.property_id === p.id, S.year), cur0)}
@@ -1045,7 +1275,7 @@ VIEWS.unit = () => {
   const sumY = k => bills.filter(d => d.kind === k && (d.bill_month || '').startsWith(y)).reduce((s, d) => s + (+d.amount || 0), 0);
   return `
   <div class="crumbs"><button data-nav="props">عقاراتي</button><span>›</span>${p ? `<button data-pp="${p.id}">${esc(p.name)}</button><span>›</span>` : ''}<span>${esc(u.name)}</span></div>
-  <div class="h-sec"><h1>${esc(u.name)}</h1>${canEdit() ? '<button class="btn small" data-act="editu">تعديل الوحدة</button>' : ''}</div>
+  <div class="h-sec"><h1>${esc(u.name)}</h1>${can('props') ? '<button class="btn small" data-act="editu">تعديل الوحدة</button>' : ''}</div>
   <div class="kpis">
     <div class="kpi c3d"><div class="v num">${lease ? fmtN(lease.monthly_rent, cur) : '—'}</div><div class="l">الإيجار الشهري</div></div>
     <div class="kpi c3d"><div class="v num">${fmtN(sumY('electricity'), cur)}</div><div class="l">كهرباء ${y}</div></div>
@@ -1241,18 +1471,21 @@ async function exportXlsx(year, btn) {
 async function loadMembers() {
   if (!S.ws) return;
   const ws = S.ws.id;
+  const x = S.v42 ? ',perms' : '';
   const [m, i, w] = await Promise.all([
-    sb.from('members').select('user_id,role,email,display_name,created_at').eq('workspace_id', ws).order('created_at'),
-    isOwner() ? sb.from('invites').select('id,email,role,token,created_at,accepted_at').eq('workspace_id', ws).is('accepted_at', null).order('created_at') : Promise.resolve({ data: [] }),
-    sb.from('workspaces').select('name,plan').eq('id', ws).maybeSingle()
+    sb.from('members').select('user_id,role,email,display_name,created_at' + x).eq('workspace_id', ws).order('created_at'),
+    isOwner() ? sb.from('invites').select('id,email,role,token,created_at,accepted_at' + (S.v42 ? ',perms,display_name' : '')).eq('workspace_id', ws).is('accepted_at', null).order('created_at') : Promise.resolve({ data: [] }),
+    sb.from('workspaces').select('name,plan' + (S.v42 ? ',services' : '')).eq('id', ws).maybeSingle()
   ]);
+  const me = (m.data || []).find(r => r.user_id === S.user.id);
+  if (me) { S.role = me.role; S.perms = me.perms || null; }
   if (!S.ws || S.ws.id !== ws) return;
   if (w.data) Object.assign(S.ws, w.data);
   S.members = m.data || []; S.invites = i.data || []; S.membersFor = ws;
-  if (S.view === 'more') render(true);
+  if (S.view === 'more' || S.view === 'home') render(true);
 }
 async function loadMoreExtras() {
-  const [s, w] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,created_at')]);
+  const [s, w] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,user_id,created_at')]);
   if (!s.error) S.wsSum = s.data;
   if (!w.error) S.waLinks = w.data;
   if (S.view === 'more') render(true);
@@ -1261,27 +1494,25 @@ VIEWS.more = () => {
   const plan = PLAN[S.ws.plan] || PLAN.free;
   const inviteUrl = t => location.origin + location.pathname + '#join=' + t;
   return `
-  <h1>المزيد</h1>
+  <h1>الإعدادات</h1>
   <div class="panel c3d list-tight">
-    <div class="flex"><div class="grow"><strong>${esc(S.ws.name)}</strong><div class="meta">صلاحيتك: ${ROLE[S.role]} · الخطة: ${plan[0]} (${plan[1]} قراءة شهرياً، حتى ${plan[2]} مستخدم)</div></div>
+    <div class="flex"><div class="grow"><strong>${esc(S.ws.name)}</strong><div class="meta">صلاحيتك: ${S.role === 'owner' ? 'مالك' : esc(permSummary({ role: S.role, perms: S.perms }))} · الخطة: ${plan[0]} (${plan[1]} قراءة شهرياً، حتى ${plan[2]} مستخدم)</div></div>
       ${isOwner() ? '<button class="btn small" data-act="rename">تغيير الاسم</button>' : ''}</div>
     <div class="usage"><div class="flex"><span class="grow">القراءات هذا الشهر</span><bdi class="num">${S.usage} / ${plan[1]}</bdi></div><div class="progress"><i style="width:${Math.min(100, S.usage / plan[1] * 100)}%"></i></div></div>
   </div>
-  <div class="h-sec"><h2>الأعضاء</h2></div>
-  <div class="rows c3d">${(S.membersFor === S.ws.id ? S.members : []).map(m => `<div class="user-row"><span class="avatar">${esc((m.email || '?')[0].toUpperCase())}</span>
-      <div class="grow"><div><bdi>${esc(m.display_name || m.email || '')}</bdi>${m.user_id === S.user.id ? ' <span class="tag t">أنت</span>' : ''}</div><div class="role">${ROLE[m.role]}</div></div>
-      ${isOwner() && m.user_id !== S.user.id ? `<select class="input" style="width:auto;min-height:40px" data-role="${m.user_id}">${Object.keys(ROLE).map(r => `<option value="${r}" ${r === m.role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>
-        <button class="btn small danger" data-rm="${m.user_id}">إزالة</button>` : ''}</div>`).join('') || '<div class="skeleton"></div>'}</div>
+  <div class="h-sec"><h2>الخدمات</h2><button class="btn small" data-act="svcedit">${isOwner() ? 'تعديل وإضافة' : 'عرض'}</button></div>
+  <div class="panel c3d"><div class="filters-row wrap" style="margin:0">${svcTiles().map(t => `<span class="chip ${t.key.startsWith('cat:') ? 'cat' : 'on'}">${esc(t.name)}</span>`).join('')}</div></div>
+  <div class="h-sec"><h2>الموظفين والصلاحيات</h2></div>
+  <div class="rows c3d">${(S.membersFor === S.ws.id ? S.members : []).map(m => `<div class="user-row"><span class="avatar">${esc((m.display_name || m.email || '?')[0].toUpperCase())}</span>
+      <div class="grow"><div><bdi>${esc(m.display_name || m.email || '')}</bdi>${m.user_id === S.user.id ? ' <span class="tag t">أنت</span>' : ''}</div>
+      <div class="role">${m.role === 'owner' ? 'مالك · كل الصلاحيات' : esc(permSummary(m))}</div></div>
+      ${isOwner() && m.user_id !== S.user.id ? `<button class="btn small" data-perm="${m.user_id}">الصلاحيات</button>` : ''}</div>`).join('') || '<div class="skeleton"></div>'}</div>
   ${isOwner() && S.membersFor === S.ws.id ? `
-  <div class="panel c3d list-tight"><strong>دعوة شخص</strong>
-    <form id="invf" class="fields">
-      <div class="field"><label>بريده الإلكتروني</label><input name="email" type="email" dir="ltr" required></div>
-      <div class="field"><label>الصلاحية</label><select name="role">${['editor', 'viewer', 'accountant'].map(r => `<option value="${r}">${ROLE[r]} — ${ROLE_HINT[r]}</option>`).join('')}</select></div>
-    </form>
-    <button class="btn primary" data-act="invite">${I.users}إنشاء رابط دعوة</button>
-    <p class="meta">خطتك تسمح بـ ${plan[2]} ${plan[2] === 1 ? 'مستخدم (أنت فقط). رقّي الخطة عشان تضيف عائلتك أو محاسبك.' : 'مستخدمين.'}</p>
-    <p class="err" id="ierr"></p>
-    ${S.invites.map(i => `<div class="list-tight" style="border-top:1px solid var(--line);padding-top:10px"><div class="flex"><span class="grow"><bdi>${esc(i.email)}</bdi> · ${ROLE[i.role]} · بانتظار القبول</span>
+  <div class="panel c3d list-tight"><strong>${I.users} أضف موظف</strong>
+    <p class="meta" style="margin:0">اكتب اسمه وبريده وحدد وش يقدر يسوي. بيوصله رابط، يفتحه ويدخل ببريده، ويشتغل على طول بالصلاحيات اللي حددتها.</p>
+    <button class="btn primary" data-act="addstaff">${I.plus}موظف جديد</button>
+    <p class="meta">خطتك تسمح بـ ${plan[2]} ${plan[2] === 1 ? 'مستخدم (أنت فقط). رقّي الخطة عشان تضيف موظفين.' : 'مستخدمين.'}</p>
+    ${S.invites.map(i => `<div class="list-tight" style="border-top:1px solid var(--line);padding-top:10px"><div class="flex"><span class="grow"><bdi>${esc(i.display_name || i.email)}</bdi> · ${esc(permSummary(i))} · بانتظار الدخول</span>
       <button class="btn small" data-share="${i.token}">مشاركة</button><button class="btn small ghost" data-unv="${i.id}">إلغاء</button></div>
       <div class="linkbox">${esc(inviteUrl(i.token))}</div></div>`).join('')}
   </div>` : ''}
@@ -1289,11 +1520,14 @@ VIEWS.more = () => {
   ${S.wss.some(w => w.plan === 'office') ? '<p class="meta" style="margin-top:0">خطة المكاتب: سوِّ مساحة لكل عميل، وادعه بصلاحية «محرر» عشان يرفع فواتيره من جواله. كل عميل منفصل عن الثاني.</p>' : ''}
   <div class="rows c3d">${S.wss.map(w => { const s = (S.wsSum || []).find(x => x.id === w.id); return `<button class="row" data-ws="${w.id}" style="min-height:56px"><span class="r-main"><span class="r-desc">${esc(w.name)}</span>
     <span class="r-meta">${ROLE[w.role]}${s ? ` · ${s.docs} مستند${s.review ? ` · <span class="tag warn">${s.review} مراجعة</span>` : ''}${s.alerts ? ` · <span class="tag warn">${s.alerts} تنبيه</span>` : ''}${s.last_at ? ` · آخر رفع ${fmtD(s.last_at.slice(0, 10))}` : ''}` : ''}</span></span>${w.id === S.ws.id ? '<span class="chip ok">مفتوحة</span>' : ''}</button>`; }).join('')}</div>
-  ${canEdit() ? `<div class="h-sec"><h2>واتساب</h2></div>
-  <div class="panel c3d list-tight">
-    <p style="margin:0">أرسل صورة الفاتورة لرقم دفتر في واتساب، وتنحفظ هنا تلقائياً.</p>
-    ${(S.waLinks || []).map(l => `<div class="flex"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi> ← ${esc((S.wss.find(w => w.id === l.workspace_id) || {}).name || '')}</span><button class="btn small ghost" data-wax="${esc(l.phone)}">فك الربط</button></div>`).join('')}
-    ${CFG.WA_NUMBER ? `<button class="btn" data-act="walink">ربط رقمي بهذي المساحة</button><div id="wabox"></div>` : '<p class="meta">قريباً: الرقم الرسمي لدفتر قيد التفعيل.</p>'}
+  ${can('upload') ? `<div class="h-sec"><h2>واتساب</h2></div>
+  <div class="panel c3d list-tight wa-panel">
+    <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم دفتر. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.</p></div>
+    ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">مربوط ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">فك الربط</button></div>`; }).join('')}
+    <form id="waf" class="addcat"><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="+968 9xxxxxxx" maxlength="20"><button class="btn primary" type="submit">ربط الرقم</button></form>
+    ${CFG.WA_NUMBER ? '' : '<p class="meta" style="margin:0">رقم دفتر الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.</p>'}
+    <div id="wabox"></div>
+    <p class="meta" style="margin:0">نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.</p>
   </div>` : ''}
   <div class="h-sec"><h2>بياناتك ملكك</h2></div>
   <div class="panel c3d list-tight">
@@ -1306,7 +1540,7 @@ VIEWS.more = () => {
     <button class="btn" data-act="theme">المظهر: ${({ light: 'فاتح', dark: 'داكن' })[lsGet('theme')] || 'تلقائي'}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">تسجيل خروج</button></div></div>
-  <p class="meta" style="text-align:center">دفتر 4.1 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
+  <p class="meta" style="text-align:center">دفتر 4.2 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
@@ -1323,36 +1557,23 @@ function bindMore() {
     if (error) return toast(errMsg(error));
     S.ws.name = name.slice(0, 80); render(true);
   };
-  $$('[data-role]').forEach(s => s.onchange = async () => {
-    const { error } = await sb.from('members').update({ role: s.value }).eq('workspace_id', S.ws.id).eq('user_id', s.dataset.role);
-    if (error) toast(errMsg(error)); else toast('تم تغيير الصلاحية');
-    loadMembers();
-  });
-  $$('[data-rm]').forEach(b => b.onclick = async () => {
-    if (!confirm('إزالة هذا العضو من المساحة؟')) return;
-    const { error } = await sb.from('members').delete().eq('workspace_id', S.ws.id).eq('user_id', b.dataset.rm);
-    if (error) toast(errMsg(error)); else toast('تمت الإزالة');
-    loadMembers();
-  });
-  const inv = a('invite');
-  if (inv) inv.onclick = async () => {
-    const f = $('#invf'); const email = f.email.value.trim().toLowerCase(); $('#ierr').textContent = '';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#ierr').textContent = 'اكتب البريد بشكل صحيح'; return; }
-    const plan = PLAN[S.ws.plan] || PLAN.free;
-    if (S.members.length + S.invites.length >= plan[2]) { $('#ierr').textContent = `خطتك تسمح بـ ${plan[2]} مستخدم فقط`; return; }
-    const { data, error } = await sb.from('invites').insert({ workspace_id: S.ws.id, email, role: f.role.value }).select('token').single();
-    if (error) { $('#ierr').textContent = errMsg(error); return; }
-    await loadMembers();
-    shareInvite(data.token, email);
-  };
+  $$('[data-perm]').forEach(b => b.onclick = () => staffSheet(S.members.find(m => m.user_id === b.dataset.perm)));
+  const st = a('addstaff'); if (st) st.onclick = () => staffSheet(null);
+  $$('[data-act=svcedit]').forEach(b => b.onclick = () => openServices());
   $$('[data-share]').forEach(b => b.onclick = () => shareInvite(b.dataset.share));
-  const wl = a('walink');
-  if (wl) wl.onclick = async () => {
-    const { data, error } = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
-    if (error) return toast(errMsg(error));
+  const waf = $('#waf');
+  if (waf) waf.onsubmit = async e => {
+    e.preventDefault();
+    let ph = toLatin($('#waph').value).replace(/\D/g, '').replace(/^00/, '');
+    if (ph.length === 8) ph = '968' + ph;
+    if (ph.length < 10 || ph.length > 15) return toast('اكتب رقم الواتساب صحيح، مثل 9xxxxxxx');
+    if (!CFG.WA_NUMBER) return toast('رقم دفتر على الواتساب قيد التفعيل، بنبلغك أول ما يجهز');
+    let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
+    if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
+    if (r.error) return toast(errMsg(r.error));
     const num = String(CFG.WA_NUMBER).replace(/\D/g, '');
-    $('#wabox').innerHTML = `<div class="banner">رمزك: <bdi class="num" style="font-size:22px;letter-spacing:4px">${esc(data)}</bdi><br>صالح 15 دقيقة. أرسله لرقم دفتر في واتساب.</div>
-      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent('ربط ' + data)}" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>`;
+    $('#wabox').innerHTML = `<div class="banner">آخر خطوة: أرسل هالرمز من رقمك <bdi dir="ltr">+${esc(ph)}</bdi> لرقم دفتر<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">صالح 15 دقيقة</span></div>
+      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent('ربط ' + r.data)}" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>`;
   };
   $$('[data-wax]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('wa_links').delete().eq('phone', b.dataset.wax);
@@ -1363,11 +1584,81 @@ function bindMore() {
   a('delacc').onclick = deleteAccount;
   $$('[data-unv]').forEach(b => b.onclick = async () => { await sb.from('invites').delete().eq('id', b.dataset.unv); loadMembers(); });
 }
+function permSummary(m) {
+  if (m.role === 'owner') return 'مالك';
+  const p = m.perms;
+  const has = k => p && typeof p[k] === 'boolean' ? p[k] : (ROLE_P[m.role] || []).includes(k);
+  const on = PERMS.filter(([k]) => has(k)).map(([, l]) => l);
+  const sv = p && Array.isArray(p.services) ? p.services.map(x => x.startsWith('c:') ? catName(x.slice(2)) : (SERVICES[x] || {}).name).filter(Boolean) : null;
+  return (on.length ? on.join('، ') : 'يشوف بس') + (sv ? ' · في: ' + sv.join('، ') : '');
+}
+function staffSheet(m) {
+  const isNew = !m;
+  const base = m ? (m.perms || Object.fromEntries(PERMS.map(([k]) => [k, (ROLE_P[m.role] || []).includes(k)]))) : PRESETS.entry[1];
+  const svcs = svcTiles().map(t => ({ key: t.key.startsWith('cat:') ? 'c:' + t.key.slice(4) : t.key.slice(4), name: t.name }));
+  const limited = Array.isArray(base.services);
+  const el = sheet(`<div class="flex"><h2 class="grow">${isNew ? 'موظف جديد' : 'صلاحيات ' + esc(m.display_name || m.email)}</h2><button class="btn small ghost" data-x>إغلاق</button></div>
+    <form id="stf" class="list-tight">
+      ${isNew ? `<div class="fields"><div class="field"><label>اسمه</label><input name="dname" maxlength="60" required placeholder="مثلاً: أحمد"></div>
+        <div class="field"><label>بريده الإلكتروني</label><input name="email" type="email" dir="ltr" required></div></div>` : ''}
+      <div><strong>جاهزة:</strong><div class="filters-row wrap">${Object.entries(PRESETS).map(([k, [l]]) => `<button type="button" class="chip" data-preset="${k}">${l}</button>`).join('')}</div></div>
+      ${PERMS.map(([k, l, h]) => `<label class="switch-row"><span class="grow"><strong>${l}</strong><span class="meta">${h}</span></span><input type="checkbox" class="switch" name="p_${k}" ${base[k] ? 'checked' : ''}></label>`).join('')}
+      <div class="panel" style="padding:12px"><strong>يشوف أي خدمات؟</strong>
+        <label class="check"><input type="radio" name="scope" value="all" ${limited ? '' : 'checked'}> كل الخدمات</label>
+        <label class="check"><input type="radio" name="scope" value="some" ${limited ? 'checked' : ''}> خدمات محددة فقط</label>
+        <div class="filters-row wrap" id="svsel" ${limited ? '' : 'hidden'}>${svcs.map(x => `<label class="chip"><input type="checkbox" name="sv" value="${esc(x.key)}" ${limited && base.services.includes(x.key) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></div>
+    </form>
+    <div class="actions-row"><button class="btn primary" data-save>${isNew ? 'إنشاء الحساب وإرسال الرابط' : 'حفظ الصلاحيات'}</button>
+      ${!isNew ? '<button class="btn danger" data-rm>إزالة من المساحة</button>' : ''}</div>
+    ${S.v42 ? '' : '<div class="banner warn">الصلاحيات المفصلة تحتاج تحديث قاعدة البيانات (نسخة 4.2). الحين بتنحفظ كصلاحية عامة.</div>'}
+    <p class="err" id="sterr"></p>`);
+  const f = $('#stf', el);
+  el.querySelector('[data-x]').onclick = closeSheet;
+  $$('[data-preset]', el).forEach(b => b.onclick = () => { const p = PRESETS[b.dataset.preset][1]; for (const [k] of PERMS) f['p_' + k].checked = !!p[k]; });
+  $$('input[name=scope]', el).forEach(r => r.onchange = () => { $('#svsel', el).hidden = f.scope.value !== 'some'; });
+  const read = () => {
+    const p = {}; for (const [k] of PERMS) p[k] = f['p_' + k].checked;
+    if (f.scope.value === 'some') p.services = $$('input[name=sv]:checked', el).map(x => x.value);
+    return p;
+  };
+  const roleOf = p => p.upload || p.edit ? 'editor' : p.export ? 'accountant' : 'viewer';
+  el.querySelector('[data-save]').onclick = async e => {
+    const btn = e.currentTarget; const er = $('#sterr', el); er.textContent = '';
+    const p = read();
+    if (p.services && !p.services.length) { er.textContent = 'اختر خدمة وحدة على الأقل'; return; }
+    btn.disabled = true;
+    try {
+      if (isNew) {
+        const email = f.email.value.trim().toLowerCase(); const dname = f.dname.value.trim();
+        if (!dname) throw new Error('اكتب اسم الموظف');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('اكتب البريد بشكل صحيح');
+        const plan = PLAN[S.ws.plan] || PLAN.free;
+        if (S.members.length + S.invites.length >= plan[2]) throw new Error(`خطتك تسمح بـ ${plan[2]} مستخدم فقط. رقّي الخطة عشان تضيف موظفين.`);
+        let r = await sb.from('invites').insert(Object.assign({ workspace_id: S.ws.id, email, role: roleOf(p) }, S.v42 ? { perms: p, display_name: dname } : {})).select('token').single();
+        if (r.error) throw r.error;
+        await loadMembers(); closeSheet();
+        shareInvite(r.data.token, email, dname);
+      } else {
+        const row = { role: roleOf(p) }; if (S.v42) row.perms = p;
+        const { error } = await sb.from('members').update(row).eq('workspace_id', S.ws.id).eq('user_id', m.user_id);
+        if (error) throw error;
+        toast('تم حفظ الصلاحيات ✓'); closeSheet(); loadMembers();
+      }
+    } catch (x) { er.textContent = errMsg(x); btn.disabled = false; }
+  };
+  const rm = el.querySelector('[data-rm]');
+  if (rm) rm.onclick = async () => {
+    if (!confirm('إزالة هذا الموظف من المساحة؟ ما بيقدر يدخلها بعدين.')) return;
+    const { error } = await sb.from('members').delete().eq('workspace_id', S.ws.id).eq('user_id', m.user_id);
+    if (error) return toast(errMsg(error));
+    toast('تمت الإزالة'); closeSheet(); loadMembers();
+  };
+}
 async function downloadBackup(btn) {
   btn.disabled = true;
   try {
-    const out = { app: 'daftar', version: '4.1', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
-      properties: S.props, units: S.units, documents: S.docs };
+    const out = { app: 'daftar', version: '4.2', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
+      services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `daftar-backup-${today()}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -1400,9 +1691,9 @@ async function deleteAccount() {
     renderLogin(); toast('انحذف حسابك وبياناتك. شكراً لاستخدامك دفتر', 6000);
   } catch (e) { toast(errMsg(e)); }
 }
-async function shareInvite(token, email) {
+async function shareInvite(token, email, name) {
   const url = location.origin + location.pathname + '#join=' + token;
-  const text = `أدعوك لمساحة «${S.ws.name}» في تطبيق دفتر. افتح الرابط وسجّل دخولك${email ? ' ببريدك ' + email : ''}:\n${url}`;
+  const text = `${name ? 'هلا ' + name + '، ' : ''}أضفتك في «${S.ws.name}» على تطبيق دفتر. افتح الرابط وسجّل دخولك${email ? ' ببريدك ' + email : ''}:\n${url}`;
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast('انسخ رابط الدعوة، أرسله له بالواتساب'); } catch (e) { toast('انسخ الرابط من المربع'); }
 }
