@@ -1,7 +1,6 @@
-// دالة القراءة في ملف واحد، جاهزة للصق في لوحة Supabase (يُولَّد من supabase/functions/extract)
-import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
-import { createClient } from "npm:@supabase/supabase-js@2.99.3";
+// ملف مجمّع تلقائياً من supabase/functions — لا تعدّله يدوياً
 
+// ===== supabase/functions/extract/lib.ts =====
 // منطق قراءة المستندات: التعليمات، شكل النتيجة، وتحويلها لحقول قاعدة البيانات.
 // بدون أي اعتماد على Deno أو الشبكة، عشان يسهل اختباره.
 
@@ -273,14 +272,25 @@ export function needsSecondPass(d: Doc): boolean {
   return d.review_reasons.length > 0;
 }
 
+// ===== supabase/functions/extract/handler.ts =====
 // معالج الطلب: يتحقق من المستخدم والحد الشهري، ثم يقرأ المستند بـ Claude
 
 export type Deps = {
   // يستدعي consume_scan بصلاحيات المستخدم نفسه؛ يرجع رسالة خطأ أو null
-  consumeScan: (auth: string, workspaceId: string) => Promise<{ error: string | null; status: number }>;
+  consumeScan: (auth: string, workspaceId: string, key: string | null) => Promise<{ error: string | null; status: number }>;
   // يرسل الطلب لـ Claude ويرجع النتيجة كنص JSON
   readDoc: (model: "fast" | "strong", media: { type: string; data: string }, prompt: string, schema: unknown) => Promise<string>;
+  now?: () => number;
 };
+
+// قاطع الدائرة (Circuit breaker): لو خدمة القراءة فشلت عدة مرات ورا بعض، نوقف الطلبات عليها شوي
+// بدل ما نكدّس طلبات فاشلة. الحالة تبقى داخل نسخة الدالة الشغالة.
+export const breaker = { fails: 0, openUntil: 0 };
+const BREAK_AFTER = 5, BREAK_MS = 30_000;
+
+export function log(ev: Record<string, unknown>) {
+  console.log(JSON.stringify({ fn: "extract", at: new Date().toISOString(), ...ev }));
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -301,7 +311,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const auth = req.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return json({ error: "سجّل دخولك أولاً" }, 401);
 
-  let body: { workspace_id?: string; data?: string; media_type?: string };
+  const now = deps.now || Date.now;
+  if (breaker.openUntil > now()) {
+    log({ ev: "breaker_open" });
+    return json({ error: "خدمة القراءة مشغولة الحين، بنعيد المحاولة تلقائياً بعد شوي" }, 503);
+  }
+  let body: { workspace_id?: string; data?: string; media_type?: string; key?: string };
   try {
     body = await req.json();
   } catch {
@@ -314,7 +329,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!MEDIA.includes(type)) return json({ error: "نوع الملف غير مدعوم" }, 400);
   if (!data || data.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) return json({ error: "الملف كبير جداً أو غير صالح" }, 413);
 
-  const q = await deps.consumeScan(auth, ws);
+  const key = /^img\|[0-9a-f]{64}$/.test(String(body.key || "")) ? String(body.key) : null;
+  const t0 = now();
+  const q = await deps.consumeScan(auth, ws, key);
   if (q.error) return json({ error: q.error }, q.status);
 
   const media = { type, data };
@@ -336,16 +353,27 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         // نكتفي بالقراءة الأولى
       }
     }
+    breaker.fails = 0;
+    log({ ev: "ok", ws, model, kind: doc.kind, ms: now() - t0, review: doc.review_reasons.length });
     return json({ doc, model });
   } catch (e) {
     const err = e as { status?: number; message?: string };
+    const upstream = !err.status || err.status === 429 || err.status >= 500;
+    if (upstream && err.message !== "refusal") {
+      breaker.fails++;
+      if (breaker.fails >= BREAK_AFTER) { breaker.openUntil = now() + BREAK_MS; breaker.fails = 0; log({ ev: "breaker_trip" }); }
+    }
+    log({ ev: "fail", ws, status: err.status || 0, msg: String(err.message || "").slice(0, 200), ms: now() - t0 });
     if (err.status === 429) return json({ error: "الضغط عالي الحين، جرّب بعد دقيقة" }, 429);
     if (err.message === "refusal") return json({ error: "ما قدرت أقرأ هذا المستند" }, 422);
-    console.error("extract failed", err.status, err.message);
     return json({ error: "صار خطأ في القراءة، جرّب مرة ثانية" }, 502);
   }
 }
 
+// ===== supabase/functions/extract/index.ts =====
+// دالة القراءة على Supabase Edge Functions
+import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
+import { createClient } from "npm:@supabase/supabase-js@2.99.3";
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -357,11 +385,11 @@ function textOf(content: Array<{ type: string; text?: string }>) {
 
 Deno.serve((req) =>
   handle(req, {
-    async consumeScan(auth, ws) {
+    async consumeScan(auth, ws, key) {
       const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-      const { error } = await sb.rpc("consume_scan", { p_ws: ws });
+      const { error } = await sb.rpc("consume_scan", { p_ws: ws, p_key: key });
       if (!error) return { error: null, status: 200 };
-      const status = error.code === "PT402" ? 402 : error.code === "PT403" || error.code === "42501" ? 403 : error.code === "PGRST301" ? 401 : 400;
+      const status = error.code === "PT402" ? 402 : error.code === "PT429" ? 429 : error.code === "PT403" || error.code === "42501" ? 403 : error.code === "PGRST301" ? 401 : 400;
       return { error: error.message, status };
     },
     async readDoc(model, media, prompt, schema) {

@@ -62,7 +62,8 @@ const S = {
   docs: [], byId: new Map(), props: [], units: [], alerts: [], usage: 0, members: [], invites: [],
   view: 'home', propId: null, unitId: null, membersFor: null,
   f: { q: '', kind: 'all', review: false, unit: '' },
-  queue: [], qRunning: false, loading: false, online: navigator.onLine, chan: null
+  queue: [], qRunning: false, loading: false, online: navigator.onLine, chan: null,
+  chat: [], wsSum: null, waLinks: null, year: null, cb: { fails: 0, until: 0 }
 };
 const canEdit = () => S.role === 'owner' || S.role === 'editor';
 const isOwner = () => S.role === 'owner';
@@ -72,6 +73,42 @@ const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
 const sb = (CFG.SUPABASE_URL && window.supabase)
   ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
+
+/* ================= التخزين المحلي (IndexedDB) =================
+   - cache: آخر نسخة من بيانات كل مساحة، تفتح فوراً وبعدها تتحدث من الخادم (Caching)
+   - queue: ملفات الرفع، تبقى حتى لو انقفل التطبيق أو انقطع الإنترنت (Message queue) */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no idb'));
+    const r = indexedDB.open('daftar', 1);
+    r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache'); if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = async (store, mode, fn) => {
+    try {
+      const db = await open();
+      return await new Promise((res, rej) => { const t = db.transaction(store, mode); const s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); });
+    } catch (e) { return undefined; }
+  };
+  return {
+    get: (s, k) => tx(s, 'readonly', st => st.get(k)),
+    put: (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
+    del: (s, k) => tx(s, 'readwrite', st => st.delete(k)),
+    all: s => tx(s, 'readonly', st => st.getAll()),
+    clear: s => tx(s, 'readwrite', st => st.clear())
+  };
+})();
+
+/* ================= سجل الأخطاء (Observability) ================= */
+let logN = 0;
+function logEvent(level, source, code, message, ctx) {
+  if (!sb || !S.user || logN++ > 40) return;
+  sb.rpc('log_event', { p_level: level, p_source: source, p_code: code ? String(code).slice(0, 60) : null, p_message: String(message || '').slice(0, 500),
+    p_ctx: Object.assign({ v: '4.1.0', ua: navigator.userAgent.slice(0, 120), view: S.view, online: navigator.onLine }, ctx || {}), p_ws: S.ws ? S.ws.id : null }).then(() => {}, () => {});
+}
+window.addEventListener('error', e => logEvent('error', 'js', 'onerror', (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => logEvent('error', 'js', 'promise', String(e.reason && (e.reason.message || e.reason)).slice(0, 300)));
 
 /* ================= أدوات الواجهة ================= */
 let toastT;
@@ -103,12 +140,27 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 
 /* ================= البداية والدخول ================= */
 async function boot() {
+  const sv = location.hash.match(/^#(upload|ask)$/);
+  if (sv) { S.startView = sv[1]; history.replaceState(null, '', location.pathname); }
   const j = location.hash.match(/join=([a-f0-9]{32})/i);
   if (j) { lsSet('join', j[1]); history.replaceState(null, '', location.pathname); }
   if (!sb) return renderSetup();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.addEventListener('online', () => { S.online = true; renderTop(); reload(); });
+  window.addEventListener('online', () => { S.online = true; renderTop(); reload(); if (S.queue.some(q => q.st === 'wait')) runQueue(); });
   window.addEventListener('offline', () => { S.online = false; renderTop(); });
+  // رابط الدخول من البريد: يدعم الشكلين (#access_token أو ?code / ?token_hash)
+  const qs = new URLSearchParams(location.search);
+  let linkErr = '';
+  if (qs.get('token_hash')) {
+    const { error } = await sb.auth.verifyOtp({ token_hash: qs.get('token_hash'), type: qs.get('type') || 'email' });
+    if (error) linkErr = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة';
+    history.replaceState(null, '', location.pathname);
+  } else if (qs.get('code')) {
+    const { error } = await sb.auth.exchangeCodeForSession(qs.get('code'));
+    if (error) linkErr = 'الرابط انفتح في متصفح غير اللي طلبت منه الدخول. اكتب بريدك هنا واطلب رسالة جديدة، وافتحها بنفس المتصفح.';
+    history.replaceState(null, '', location.pathname);
+  }
+  const fromLink = /access_token=/.test(location.hash);
   const { data } = await sb.auth.getSession();
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'SIGNED_OUT') { S.session = null; S.user = null; stopRealtime(); renderLogin(); }
@@ -117,10 +169,13 @@ async function boot() {
   if (/access_token=|error_description=/.test(location.hash)) {
     const m = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
     history.replaceState(null, '', location.pathname);
-    if (m && !data.session) { renderLogin(); $('#lerr').textContent = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة'; return; }
+    if (m && !data.session) linkErr = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة';
   }
-  if (data.session) { S.session = data.session; S.user = data.session.user; await afterLogin(); }
-  else renderLogin();
+  if (data.session) {
+    S.session = data.session; S.user = data.session.user;
+    if (fromLink || qs.get('code') || qs.get('token_hash')) toast('تم تسجيل دخولك ✓');
+    await afterLogin();
+  } else { renderLogin(); if (linkErr) $('#lerr').textContent = linkErr; }
 }
 
 function renderSetup() {
@@ -138,10 +193,12 @@ function renderLogin(step = 'email', email = '') {
       <div class="field" style="width:100%"><label for="em">بريدك الإلكتروني</label>
         <input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" required value="${esc(email)}" autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">أرسل لي رمز الدخول</button>
-      <p class="meta">بنرسل لك رمز من 6 أرقام. ما تحتاج كلمة مرور.</p>`
+      <p class="meta">بنرسل لك رسالة فيها رابط دخول (أو رمز من 6 أرقام). ما تحتاج كلمة مرور.</p>`
     : `
       <p style="margin:0">أرسلنا رسالة إلى <bdi dir="ltr">${esc(email)}</bdi></p>
-      <p class="meta" style="margin:0">اضغط رابط الدخول اللي في الرسالة، أو اكتب الرمز هنا إذا كانت الرسالة فيها رمز.</p>
+      <div class="banner" style="margin:0;text-align:start">افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك دفتر وأنت داخل مباشرة.<br>
+        إذا كانت الرسالة فيها رمز من 6 أرقام، اكتبه هنا.</div>
+      <p class="meta" style="margin:0">ما وصلت؟ شيّك على البريد غير المهم (Junk / Spam).</p>
       <div class="field" style="width:100%"><label for="code">رمز الدخول</label>
         <input id="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">دخول</button>
@@ -188,6 +245,7 @@ async function afterLogin() {
   if (!S.wss.length) return renderOnboard();
   const want = lsGet('ws');
   await openWorkspace((S.wss.find(w => w.id === want) || S.wss[0]).id);
+  if (S.startView && (S.startView !== 'upload' || canEdit())) { go(S.startView); S.startView = null; }
 }
 
 async function loadWorkspaces() {
@@ -242,11 +300,19 @@ async function openWorkspace(id) {
   if (!w) return;
   S.ws = w; S.role = w.role; lsSet('ws', id);
   S.view = 'home'; S.propId = null; S.unitId = null;
-  S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = [];
+  S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null;
+  // نعرض آخر نسخة محفوظة في الجهاز فوراً، وبعدها نحدّث من الخادم
+  const c = await IDB.get('cache', cacheKey(id));
+  if (c && S.ws && S.ws.id === id) {
+    S.docs = c.docs || []; S.byId = new Map(S.docs.map(d => [d.id, d])); S.props = c.props || []; S.units = c.units || [];
+    S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at;
+  }
   render();
+  restoreQueue(id);
   await reload();
   startRealtime();
 }
+const cacheKey = id => 'ws:' + id + ':' + (S.user ? S.user.id : '');
 
 let reloadP = null, reloadAgain = false;
 async function reload() {
@@ -269,7 +335,11 @@ async function reload() {
       S.docs = docs; S.byId = new Map(docs.map(d => [d.id, d]));
       S.props = props.data; S.units = units.data; S.alerts = alerts.data;
       S.usage = usage.data ? usage.data.scans : 0;
-    } catch (e) { toast(errMsg(e)); }
+      S.cachedAt = Date.now();
+      IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage }, cacheKey(ws));
+    } catch (e) {
+      if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
+    }
   })();
   await reloadP;
   reloadP = null; S.loading = false;
@@ -334,7 +404,7 @@ function go(v, opts = {}) {
   S.view = v;
   if ('prop' in opts) S.propId = opts.prop;
   if ('unit' in opts) S.unitId = opts.unit;
-  if (v === 'more') loadMembers();
+  if (v === 'more') { loadMembers(); loadMoreExtras(); }
   render();
 }
 
@@ -379,6 +449,7 @@ VIEWS.home = () => {
     <label class="btn primary">${I.cam}<span>صوّر مستند</span><input type="file" accept="image/*" capture="environment" data-up></label>
     <label class="btn">${I.img}<span>رفع عدة ملفات</span><input type="file" accept="image/*,application/pdf" multiple data-up></label>
   </div>` : ''}
+  <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>اسأل دفترك</strong><span class="muted">«كم دفعت كهرباء على العمارة في 2025؟»</span></span></button>
   <div class="h-sec"><h2>التنبيهات</h2>${S.alerts.length ? `<span class="chip bad">${S.alerts.length}</span>` : ''}</div>
   ${alertsHtml()}
   <div class="h-sec"><h2>آخر 6 شهور</h2><span class="muted" style="font-size:13px">المصاريف</span></div>
@@ -397,24 +468,35 @@ function mainCurrency() {
 }
 function alertsHtml() {
   if (!S.alerts.length) return `<div class="panel c3d muted" style="text-align:center">كل شي تمام، ما فيه تنبيهات ✓</div>`;
-  const order = { rent_late: 0, lease_ending: 1, bill_spike: 2, receipt_unlinked: 3 };
-  const list = S.alerts.slice().sort((a, b) => order[a.alert] - order[b.alert] || String(a.ref_date).localeCompare(String(b.ref_date)));
+  const order = { rent_late: 0, lease_ending: 1, bill_spike: 2, dup_amount: 3, warranty_ending: 4, receipt_unlinked: 5 };
+  const list = S.alerts.slice().sort((a, b) => (order[a.alert] ?? 9) - (order[b.alert] ?? 9) || String(a.ref_date).localeCompare(String(b.ref_date)));
   const cur = mainCurrency();
-  return `<div class="alerts c3d">${list.slice(0, 12).map(a => {
+  return `<div class="alerts c3d">${list.slice(0, 14).map(a => {
     const where = a.unit_id ? unitName(a.unit_id) : '';
     let cls, ic, t, s;
     if (a.alert === 'rent_late') { cls = 'late'; ic = '!'; t = `إيجار متأخر: ${esc(a.label || 'مستأجر')}`; s = `${a.n} ${a.n === 1 ? 'شهر' : 'شهور'} · المتبقي ${bN(a.amount, cur)} · من ${bD(a.ref_date)}`; }
     else if (a.alert === 'lease_ending') { cls = 'ending'; ic = '⏳'; t = `عقد ينتهي بعد ${a.n} يوم`; s = `${esc(a.label || '')} · ينتهي ${bD(a.ref_date)}`; }
     else if (a.alert === 'bill_spike') { cls = 'spike'; ic = '↑'; t = `فاتورة أعلى بـ ${a.n}% من نفس الشهر السنة الماضية`; s = `حساب ${esc(a.label || '')} · ${monthName(a.ref_date)} · ${bN(a.amount, cur)} مقابل ${bN(a.other_amount, cur)}`; }
+    else if (a.alert === 'dup_amount') { cls = 'spike'; ic = '×2'; t = `نفس المبلغ لنفس المورد مرتين`; s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · الفرق ${a.n} يوم — تأكد إنك ما دفعت مرتين`; }
+    else if (a.alert === 'warranty_ending') { cls = 'ending'; ic = '🛡'; t = `ضمان ينتهي بعد ${a.n} يوم`; s = `${esc(a.label || '')} · ينتهي ${bD(a.ref_date)}`; }
     else { cls = 'unlinked'; ic = '?'; t = 'سند غير مربوط'; s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · ${bD(a.ref_date)} — ما لقينا الفاتورة أو العقد حقه`; }
-    return `<button class="alert ${cls}" data-doc="${a.doc_id}"><span class="dot">${ic}</span><span class="r-main"><span class="a-t">${t}</span><span class="a-s">${s}${where ? ' · ' + esc(where) : ''}</span></span></button>`;
+    const canX = canEdit() && a.alert !== 'rent_late';
+    return `<div class="aw"><button class="alert ${cls}" data-doc="${a.doc_id}" data-al="${a.alert}"><span class="dot">${ic}</span><span class="r-main"><span class="a-t">${t}</span><span class="a-s">${s}${where ? ' · ' + esc(where) : ''}</span></span></button>
+      ${canX ? `<button class="a-x" data-dis="${a.alert}|${a.doc_id}" aria-label="إخفاء التنبيه" title="إخفاء">✕</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function bindAlerts() {
   $$('.alert[data-doc]').forEach(b => b.onclick = () => {
-    const a = S.alerts.find(x => x.doc_id === b.dataset.doc);
+    const a = S.alerts.find(x => x.doc_id === b.dataset.doc && x.alert === b.dataset.al);
     if (a && a.unit_id && (a.alert === 'rent_late' || a.alert === 'lease_ending')) go('unit', { unit: a.unit_id });
     else openDoc(b.dataset.doc);
+  });
+  $$('[data-dis]').forEach(b => b.onclick = async () => {
+    const [alert, doc] = b.dataset.dis.split('|');
+    const { error } = await sb.from('alert_dismissals').insert({ workspace_id: S.ws.id, alert, doc_id: doc });
+    if (error && error.code !== '23505') return toast(errMsg(error));
+    S.alerts = S.alerts.filter(x => !(x.alert === alert && x.doc_id === doc));
+    toast('انخفى التنبيه'); render(true);
   });
 }
 
@@ -430,6 +512,7 @@ function rowHtml(d) {
   if (d.needs_review) tags.push('<span class="tag warn">مراجعة</span>');
   if (d.direction === 'in') tags.push('<span class="tag t">دخل</span>');
   if (d.source === 'qr') tags.push('<span class="tag t">QR</span>');
+  if (d.warranty_until) { const left = Math.round((new Date(d.warranty_until) - new Date(today())) / 864e5); tags.push(left >= 0 ? `<span class="tag ${left <= 45 ? 'warn' : 't'}">ضمان ${left} يوم</span>` : '<span class="tag">ضمان منتهي</span>'); }
   const k = KIND[d.kind] ? d.kind : 'invoice';
   return `<button class="row" data-doc="${d.id}">${ico(GLYPH[k] ? k : 'invoice')}
     <span class="r-main"><span class="r-desc">${esc(d.description || KIND[d.kind])}</span>
@@ -443,19 +526,20 @@ function bindRows() { $$('.row[data-doc]').forEach(b => b.onclick = () => openDo
 VIEWS.docs = () => {
   const f = S.f;
   const q = toLatin(f.q).trim().toLowerCase();
-  let list = S.docs.filter(d => (f.kind === 'all' || d.kind === f.kind) && (!f.review || d.needs_review) && (!f.unit || d.unit_id === f.unit));
+  let list = S.docs.filter(d => (f.kind === 'all' || (f.kind === 'warr' ? !!d.warranty_until : d.kind === f.kind)) && (!f.review || d.needs_review) && (!f.unit || d.unit_id === f.unit));
   if (q) list = list.filter(d => [d.description, d.party, d.doc_no, d.account_no, d.contract_no, d.tenant, d.landlord, d.property_text, d.note, unitName(d.unit_id)]
     .some(x => x && toLatin(x).toLowerCase().includes(q)));
-  list.sort((a, b) => String(b.bill_month || b.doc_date || b.start_date || b.created_at).localeCompare(String(a.bill_month || a.doc_date || a.start_date || a.created_at)));
+  if (f.kind === 'warr') list.sort((a, b) => String(a.warranty_until).localeCompare(String(b.warranty_until)));
+  else list.sort((a, b) => String(b.bill_month || b.doc_date || b.start_date || b.created_at).localeCompare(String(a.bill_month || a.doc_date || a.start_date || a.created_at)));
   const shown = list.slice(0, 300);
   const groups = new Map();
   for (const d of shown) { const k = (d.bill_month || d.doc_date || d.start_date || d.created_at || '').slice(0, 7) || 'بدون تاريخ'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
-  const kinds = ['all', 'invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel'];
+  const kinds = ['all', 'invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel', 'warr'];
   return `
   <div class="h-sec"><h1>المستندات</h1>${canEdit() ? `<button class="btn small" data-act="manual">${I.plus}إدخال يدوي</button>` : ''}</div>
   <div class="searchbar"><input class="input" type="search" id="q" placeholder="ابحث: رقم، اسم، حساب، مستأجر…" value="${esc(f.q)}"></div>
   <div class="filters-row">
-    ${kinds.map(k => `<button class="chip" data-kind="${k}" aria-pressed="${f.kind === k}">${k === 'all' ? 'الكل' : KIND[k]}</button>`).join('')}
+    ${kinds.map(k => `<button class="chip" data-kind="${k}" aria-pressed="${f.kind === k}">${k === 'all' ? 'الكل' : k === 'warr' ? 'الضمانات' : KIND[k]}</button>`).join('')}
     <button class="chip warn" data-act="review" aria-pressed="${f.review}">تحتاج مراجعة</button>
     ${f.unit ? `<button class="chip" data-act="unitx" aria-pressed="true">${esc(unitName(f.unit))} ✕</button>` : ''}
   </div>
@@ -663,14 +747,18 @@ function qHtml(q) {
 }
 function bindQueue() {
   $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
-  $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = 'بالانتظار'; runQueue(); render(true); } });
-  const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { S.queue.forEach(q => q.thumb && URL.revokeObjectURL(q.thumb)); S.queue = []; render(true); };
+  $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = 'بالانتظار'; q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
+  const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { S.queue.forEach(q => { if (q.thumb) URL.revokeObjectURL(q.thumb); IDB.del('queue', q.id); }); S.queue = []; render(true); };
 }
 function bindUpInputs() {
   $$('input[data-up]').forEach(inp => inp.onchange = () => {
     const files = Array.from(inp.files || []); inp.value = '';
     if (!files.length) return;
-    for (const f of files) S.queue.push({ id: Math.random().toString(36).slice(2), file: f, name: f.name || 'صورة', st: 'wait', msg: 'بالانتظار', thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null });
+    for (const f of files) {
+      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, file: f, name: f.name || 'صورة', st: 'wait', msg: navigator.onLine ? 'بالانتظار' : 'بانتظار الإنترنت — بينرفع تلقائياً', tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      S.queue.push(q);
+      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, name: q.name, type: f.type, blob: f, added: Date.now() });
+    }
     if (S.view !== 'upload') go('upload'); else render(true);
     runQueue();
   });
@@ -680,16 +768,51 @@ function qUpdate(q, patch) {
   const el = $(`[data-q="${q.id}"]`);
   if (el && S.view === 'upload') { el.outerHTML = qHtml(q); bindQueue(); }
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// يرجّع الملفات اللي ما انرفعت (انقفل التطبيق أو انقطع الإنترنت) ويكمل رفعها
+async function restoreQueue(ws) {
+  const items = (await IDB.all('queue')) || [];
+  let n = 0;
+  for (const it of items) {
+    if (it.ws !== ws || S.queue.some(q => q.id === it.id)) continue;
+    const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
+    S.queue.push({ id: it.id, docId: it.docId, ws, file, name: it.name, st: 'wait', msg: 'بالانتظار', tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
+    n++;
+  }
+  if (n) { toast(`نكمل رفع ${n} ملف ما خلص من قبل`); runQueue(); }
+}
 async function runQueue() {
-  if (S.qRunning) return;
+  if (S.qRunning || !S.ws) return;
   S.qRunning = true; renderTop();
   const ws = S.ws.id;
   const worker = async () => {
     for (;;) {
-      const q = S.queue.find(x => x.st === 'wait');
-      if (!q || !S.ws || S.ws.id !== ws) return;
+      if (!S.ws || S.ws.id !== ws) return;
+      const waiting = S.queue.filter(x => x.st === 'wait' && x.ws === ws);
+      if (!waiting.length) return;
+      if (!navigator.onLine) { waiting.forEach(x => qUpdate(x, { msg: 'بانتظار الإنترنت — بينرفع تلقائياً' })); return; }
+      const now = Date.now();
+      // قاطع الدائرة: الخدمة فشلت عدة مرات ورا بعض، نوقف شوي بدل ما نضغط عليها
+      if (S.cb.until > now) { await sleep(Math.min(S.cb.until - now, 60000)); continue; }
+      const q = waiting.find(x => !x.nextAt || x.nextAt <= now);
+      if (!q) { await sleep(Math.max(300, Math.min(...waiting.map(x => x.nextAt)) - now)); continue; }
       q.st = 'work';
-      try { await processOne(q, ws); } catch (e) { qUpdate(q, { st: 'bad', msg: errMsg(e), retry: true }); }
+      try {
+        await processOne(q, ws);
+        S.cb.fails = 0;
+        if (q.st === 'ok' || q.st === 'dup') IDB.del('queue', q.id);
+      } catch (e) {
+        if (e.transient && q.tries < 4) {
+          q.tries++; S.cb.fails++;
+          if (S.cb.fails >= 3) { S.cb.until = Date.now() + 60000; S.cb.fails = 0; logEvent('warn', 'upload', 'breaker', errMsg(e)); }
+          const wait = [5, 15, 45, 90][q.tries - 1] * 1000;
+          qUpdate(q, { st: 'wait', nextAt: Date.now() + wait, msg: S.cb.until > Date.now() ? 'الخدمة مشغولة — بنكمل تلقائياً بعد دقيقة' : `تعذر مؤقتاً — بنعيد المحاولة بعد ${wait / 1000} ثانية` });
+        } else {
+          qUpdate(q, { st: 'bad', msg: errMsg(e), retry: !e.permanent });
+          logEvent('error', 'upload', e.st || e.code || 'fail', errMsg(e), { tries: q.tries });
+          if (e.permanent) IDB.del('queue', q.id);
+        }
+      }
     }
   };
   await Promise.all([worker(), worker()]);
@@ -741,9 +864,13 @@ async function prepFile(file) {
 
 async function processOne(q, ws) {
   qUpdate(q, { st: 'work', msg: 'تجهيز الملف…' });
-  const p = await prepFile(q.file);
+  let p;
+  try { p = await prepFile(q.file); } catch (e) { throw Object.assign(e, { permanent: true }); }
+  const transient = (e, st) => Object.assign(e instanceof Error ? e : new Error(errMsg(e)), { st, transient: !st || st === 429 || st >= 500 || /fetch|network|timeout/i.test(String(e && e.message)) });
   // نفس الملف انرفع قبل؟ نوقف قبل ما نصرف قراءة
   const ex = await sb.from('doc_keys').select('document_id').eq('workspace_id', ws).eq('key', 'img|' + p.hash).maybeSingle();
+  if (ex.error) throw transient(ex.error, 0);
+  if (ex.data && ex.data.document_id === q.docId) return finishSaved(q, ex.data.document_id, false);
   if (ex.data) return qUpdate(q, { st: 'dup', msg: 'مكرر — ما انحفظ', dupMsg: 'نفس الصورة انرفعت قبل', dupId: ex.data.document_id });
   let doc = null, source = 'ai', extracted = null;
   const z = p.qr ? parseZatcaQr(p.qr) : null;
@@ -751,24 +878,28 @@ async function processOne(q, ws) {
   else {
     qUpdate(q, { msg: 'جاري القراءة الذكية…' });
     const b64 = await blobToB64(p.blob);
-    const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64 } });
+    // المفتاح يمنع الخصم مرتين لو أعدنا نفس الملف (Idempotency)
+    const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64, key: 'img|' + p.hash } });
     if (error) {
       let m = 'تعذرت القراءة', st = 0;
-      try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = errMsg(error); }
+      try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = st ? errMsg(error) : 'ما فيه اتصال بالخادم'; }
       if (st === 402 || st === 403) S.queue.filter(x => x.st === 'wait').forEach(x => { x.st = 'bad'; x.msg = m; x.retry = true; });
-      throw Object.assign(new Error(m), { st });
+      if (st === 422) throw Object.assign(new Error(m), { st, permanent: true });
+      throw transient(new Error(m), st);
     }
     doc = data.doc; extracted = { model: data.model };
     S.usage++;
   }
-  const id = crypto.randomUUID();
+  const id = q.docId || crypto.randomUUID();
   const path = `${ws}/${id}.${p.ext}`;
   const row = Object.assign({}, doc, { id, workspace_id: ws, img_hash: p.hash, image_path: path, source, extracted });
   delete row.needs_review;
   const ins = await sb.from('documents').insert(row).select(DOC_COLS).single();
   if (ins.error) {
+    // المحاولة السابقة انحفظت بس الرد ما وصل: نفس المعرّف موجود = نجاح
+    if ((ins.error.code === 'PT409' && ins.error.details === id) || ins.error.code === '23505') return finishSaved(q, id, false);
     if (ins.error.code === 'PT409') return qUpdate(q, { st: 'dup', title: doc.description, msg: 'مكرر — ما انحفظ', dupMsg: ins.error.message, dupId: ins.error.details || null });
-    throw ins.error;
+    throw transient(ins.error, /^PT4|^42|^23|^22/.test(ins.error.code || '') ? 400 : 0);
   }
   const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: false });
   let d = ins.data;
@@ -776,6 +907,15 @@ async function processOne(q, ws) {
     const r = await sb.from('documents').update({ image_path: null }).eq('id', id).select(DOC_COLS).single();
     if (r.data) d = r.data;
   }
+  finishSaved(q, d, up.error);
+}
+async function finishSaved(q, d, upErr) {
+  if (typeof d === 'string') {
+    const r = await sb.from('documents').select(DOC_COLS).eq('id', d).maybeSingle();
+    if (!r.data) return qUpdate(q, { st: 'ok', msg: 'انحفظ ✓', docId: d });
+    d = r.data;
+  }
+  const up = { error: upErr };
   S.byId.set(d.id, d); if (!S.docs.some(x => x.id === d.id)) S.docs.unshift(d);
   const msg = [KIND[d.kind], d.unit_id ? 'انربط بـ ' + unitName(d.unit_id) : '', d.needs_review ? 'يحتاج مراجعة' : 'انحفظ ✓', up.error ? '(الصورة ما انرفعت)' : '']
     .filter(Boolean).join(' · ');
@@ -804,19 +944,50 @@ function parseZatcaQr(text) {
 }
 
 /* ---------- العقارات والوحدات ---------- */
+// صافي الدخل: الإيجار والدخل ناقص المصاريف، لسنة معيّنة
+function netOf(pred, year) {
+  let inc = 0, exp = 0;
+  for (const d of S.docs) {
+    if ((d.direction !== 'in' && d.direction !== 'out') || !pred(d)) continue;
+    const dt = d.bill_month || d.doc_date; const a = docAmount(d);
+    if (!dt || a == null || (year !== 'all' && !dt.startsWith(year))) continue;
+    if (d.direction === 'in') inc += +a; else exp += +a;
+  }
+  return { inc, exp, net: inc - exp };
+}
+function yearsList() {
+  const ys = new Set([today().slice(0, 4)]);
+  for (const d of S.docs) { const y = (d.bill_month || d.doc_date || '').slice(0, 4); if (/^\d{4}$/.test(y)) ys.add(y); }
+  return [...ys].sort().reverse().slice(0, 8);
+}
+const yearChips = () => `<div class="filters-row">${yearsList().map(y => `<button class="chip" data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}<button class="chip" data-year="all" aria-pressed="${S.year === 'all'}">كل السنوات</button></div>`;
+const bindYears = () => $$('[data-year]').forEach(b => b.onclick = () => { S.year = b.dataset.year; render(true); });
+const netKpis = (n, cur) => `<div class="kpis">
+    <div class="kpi c3d"><div class="v num">${fmtN(n.inc, cur)}</div><div class="l">الدخل</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(n.exp, cur)}</div><div class="l">المصاريف</div></div>
+    <div class="kpi c3d"><div class="v num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, cur)}</div><div class="l">الصافي</div></div></div>`;
 VIEWS.props = () => {
+  if (!S.year) S.year = today().slice(0, 4);
+  const cur = mainCurrency();
   const stats = id => {
     const us = S.units.filter(u => u.property_id === id).map(u => u.id);
     const late = S.alerts.filter(a => a.alert === 'rent_late' && us.includes(a.unit_id)).length;
-    return { n: us.length, late };
+    return { n: us.length, late, net: netOf(d => d.property_id === id, S.year) };
   };
+  const all = S.props.map(p => ({ p, s: stats(p.id) }));
+  const mx = Math.max(1, ...all.map(x => Math.abs(x.s.net.net)));
   return `
   <div class="h-sec"><h1>عقاراتي</h1>${canEdit() ? `<button class="btn small primary" data-act="addp">${I.plus}عقار جديد</button>` : ''}</div>
-  ${S.props.length ? `<div class="cards">${S.props.map(p => { const s = stats(p.id); return `<button class="pcard c3d" data-prop="${p.id}">
-      <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} وحدة ${s.late ? `<span class="tag warn">${s.late} متأخر</span>` : ''}</span></button>`; }).join('')}</div>`
+  ${S.props.length ? yearChips() : ''}
+  ${S.props.length ? `<div class="cards">${all.map(({ p, s }) => `<button class="pcard c3d" data-prop="${p.id}">
+      <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} وحدة ${s.late ? `<span class="tag warn">${s.late} متأخر</span>` : ''}</span>
+      <span class="s">صافي ${S.year === 'all' ? 'كل السنوات' : S.year}: <bdi class="num ${s.net.net < 0 ? 'neg' : 'pos'}">${fmtN(s.net.net, cur)}</bdi></span></button>`).join('')}</div>
+    ${all.length > 1 ? `<div class="h-sec"><h2>مقارنة العقارات</h2><span class="muted" style="font-size:13px">الصافي</span></div>
+    <div class="panel c3d"><div class="bars">${all.sort((a, b) => b.s.net.net - a.s.net.net).map(({ p, s }) => `<div class="bar-row"><span>${esc(p.name)}</span><div class="bar ${s.net.net < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(s.net.net) / mx * 100)}%"></i></div><bdi class="num">${fmtN(s.net.net, cur)}</bdi></div>`).join('')}</div></div>` : ''}`
     : `<div class="empty c3d"><strong>ما أضفت عقارات بعد</strong>أضف العمارة أو البيت، وبعدين الوحدات (شقق، محلات) مع رقم حساب الكهرباء والماء لكل وحدة.
       الفواتير والعقود اللي فيها نفس رقم الحساب تنربط فيها تلقائياً.</div>`}
   ${bind(() => {
+    bindYears();
     $$('[data-prop]').forEach(b => b.onclick = () => go('prop', { prop: b.dataset.prop }));
     const a = $('[data-act=addp]'); if (a) a.onclick = () => editProp(null);
   })}`;
@@ -826,20 +997,27 @@ VIEWS.prop = () => {
   if (!p) return VIEWS.props();
   const us = S.units.filter(u => u.property_id === p.id);
   const y = today().slice(0, 4);
+  if (!S.year) S.year = y;
+  const cur0 = mainCurrency();
   return `
   <div class="crumbs"><button data-nav="props">عقاراتي</button><span>›</span><span>${esc(p.name)}</span></div>
   <div class="h-sec"><h1>${esc(p.name)}</h1>${canEdit() ? `<div class="flex"><button class="btn small" data-act="editp">تعديل</button><button class="btn small primary" data-act="addu">${I.plus}وحدة</button></div>` : ''}</div>
   ${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}
+  ${yearChips()}
+  ${netKpis(netOf(d => d.property_id === p.id, S.year), cur0)}
   ${us.length ? `<div class="cards">${us.map(u => {
+      const un = netOf(d => d.unit_id === u.id, S.year);
       const lease = currentLease(u.id);
       const late = S.alerts.find(a => a.alert === 'rent_late' && a.unit_id === u.id);
       const bills = S.docs.filter(d => d.unit_id === u.id && (d.kind === 'electricity' || d.kind === 'water') && (d.bill_month || '').startsWith(y));
       const sum = bills.reduce((s, d) => s + (+d.amount || 0), 0);
       return `<button class="pcard c3d" data-unit="${u.id}"><span class="n">${esc(u.name)}</span>
         <span class="s">${lease ? 'المستأجر: ' + esc(lease.tenant || '—') : 'بدون عقد حالي'}${late ? ` <span class="tag warn">متأخر ${late.n}</span>` : ''}</span>
-        <span class="s">فواتير ${y}: <bdi class="num">${fmtN(sum, mainCurrency())}</bdi>${u.utilities_paid_by === 'tenant' ? ' (على المستأجر)' : ''}</span></button>`;
+        <span class="s">فواتير ${y}: <bdi class="num">${fmtN(sum, mainCurrency())}</bdi>${u.utilities_paid_by === 'tenant' ? ' (على المستأجر)' : ''}</span>
+        <span class="s">صافي الوحدة: <bdi class="num ${un.net < 0 ? 'neg' : 'pos'}">${fmtN(un.net, cur0)}</bdi></span></button>`;
     }).join('')}</div>` : `<div class="empty c3d"><strong>ما فيه وحدات</strong>أضف أول وحدة (شقة، محل، فيلا).</div>`}
   ${bind(() => {
+    bindYears();
     $$('[data-unit]').forEach(b => b.onclick = () => go('unit', { unit: b.dataset.unit }));
     const e = $('[data-act=editp]'); if (e) e.onclick = () => editProp(p);
     const a = $('[data-act=addu]'); if (a) a.onclick = () => editUnit(null, p.id);
@@ -963,6 +1141,45 @@ function editUnit(u, propId) {
   };
 }
 
+/* ---------- اسأل دفترك ---------- */
+const ASK_EX = ['كم صرفت على الكهرباء هذي السنة؟', 'مين متأخر بالإيجار؟', 'كم دخل الإيجار في 2025 لكل عقار؟', 'أكثر مورد صرفت عنده؟', 'أي ضمانات بتنتهي قريب؟'];
+VIEWS.ask = () => {
+  const lim = PLAN[S.ws.plan] || PLAN.free;
+  return `
+  <div class="h-sec"><h1>اسأل دفترك</h1>${S.chat.length ? '<button class="btn ghost small" data-act="askclr">محادثة جديدة</button>' : ''}</div>
+  <p class="muted" style="margin-top:0">اسأل بالعربي عن فواتيرك وعقودك ومصاريفك. الأرقام تنحسب بدقة من مستنداتك، مع روابط للمستندات.</p>
+  <div class="chat">
+    ${S.chat.map((c, i) => `<div class="msg me">${esc(c.q)}</div>
+      <div class="msg bot ${c.err ? 'err' : ''}">${c.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : esc(c.a).replace(/\n/g, '<br>')}
+        ${c.refs && c.refs.length ? `<div class="refs">${c.refs.map(id => S.byId.get(id)).filter(Boolean).slice(0, 6).map(d => `<button class="chip" data-open="${d.id}">${esc((d.description || KIND[d.kind]).slice(0, 40))} · <bdi class="num">${fmtN(docAmount(d), d.currency)}</bdi></button>`).join('')}</div>` : ''}</div>`).join('')}
+  </div>
+  ${!S.chat.length ? `<div class="filters-row wrap">${ASK_EX.map(q => `<button class="chip" data-ex="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+  <form id="askf" class="askbar c3d"><input class="input" id="askq" maxlength="500" placeholder="اكتب سؤالك…" autocomplete="off" ${!S.online ? 'disabled' : ''}>
+    <button class="btn primary" type="submit" ${!S.online ? 'disabled' : ''}>اسأل</button></form>
+  <p class="meta">كل سؤال ينحسب من رصيد القراءات (${S.usage} / ${lim[1]} هذا الشهر).${!S.online ? ' · يحتاج إنترنت' : ''}</p>
+  ${bind(() => {
+    $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
+    $$('[data-ex]').forEach(b => b.onclick = () => askNow(b.dataset.ex));
+    const c = $('[data-act=askclr]'); if (c) c.onclick = () => { S.chat = []; render(true); };
+    $('#askf').onsubmit = e => { e.preventDefault(); const v = $('#askq').value.trim(); if (v) askNow(v); };
+    const last = $('.chat .msg:last-child'); if (last) last.scrollIntoView({ block: 'nearest' });
+  })}`;
+};
+async function askNow(q) {
+  if (S.chat.some(c => c.pending)) return;
+  const item = { q, pending: true };
+  S.chat.push(item); render(true);
+  const history = S.chat.filter(c => !c.pending && !c.err).slice(-3).map(c => ({ q: c.q, a: c.a }));
+  const { data, error } = await sb.functions.invoke('ask', { body: { workspace_id: S.ws.id, question: q, history } });
+  item.pending = false;
+  if (error) {
+    let m = 'تعذر الحصول على جواب، جرّب مرة ثانية';
+    try { const j = await error.context.json(); m = j.error || m; } catch (e) {}
+    item.a = m; item.err = true; logEvent('warn', 'ask', error.context && error.context.status, m);
+  } else { item.a = data.answer; item.refs = data.refs || []; S.usage++; }
+  if (S.view === 'ask') render(true);
+}
+
 /* ---------- التصدير للمحاسب ---------- */
 VIEWS.export = () => {
   const years = [...new Set(S.docs.map(d => (d.bill_month || d.doc_date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
@@ -1034,6 +1251,12 @@ async function loadMembers() {
   S.members = m.data || []; S.invites = i.data || []; S.membersFor = ws;
   if (S.view === 'more') render(true);
 }
+async function loadMoreExtras() {
+  const [s, w] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,created_at')]);
+  if (!s.error) S.wsSum = s.data;
+  if (!w.error) S.waLinks = w.data;
+  if (S.view === 'more') render(true);
+}
 VIEWS.more = () => {
   const plan = PLAN[S.ws.plan] || PLAN.free;
   const inviteUrl = t => location.origin + location.pathname + '#join=' + t;
@@ -1062,19 +1285,33 @@ VIEWS.more = () => {
       <button class="btn small" data-share="${i.token}">مشاركة</button><button class="btn small ghost" data-unv="${i.id}">إلغاء</button></div>
       <div class="linkbox">${esc(inviteUrl(i.token))}</div></div>`).join('')}
   </div>` : ''}
-  <div class="h-sec"><h2>مساحاتي</h2><button class="btn small" data-act="newws">${I.plus}مساحة جديدة</button></div>
-  <div class="rows c3d">${S.wss.map(w => `<button class="row" data-ws="${w.id}" style="min-height:56px"><span class="r-main"><span class="r-desc">${esc(w.name)}</span><span class="r-meta">${ROLE[w.role]}</span></span>${w.id === S.ws.id ? '<span class="chip ok">مفتوحة</span>' : ''}</button>`).join('')}</div>
+  <div class="h-sec"><h2>${S.wss.some(w => w.plan === 'office') ? 'عملائي ومساحاتي' : 'مساحاتي'}</h2><button class="btn small" data-act="newws">${I.plus}مساحة جديدة</button></div>
+  ${S.wss.some(w => w.plan === 'office') ? '<p class="meta" style="margin-top:0">خطة المكاتب: سوِّ مساحة لكل عميل، وادعه بصلاحية «محرر» عشان يرفع فواتيره من جواله. كل عميل منفصل عن الثاني.</p>' : ''}
+  <div class="rows c3d">${S.wss.map(w => { const s = (S.wsSum || []).find(x => x.id === w.id); return `<button class="row" data-ws="${w.id}" style="min-height:56px"><span class="r-main"><span class="r-desc">${esc(w.name)}</span>
+    <span class="r-meta">${ROLE[w.role]}${s ? ` · ${s.docs} مستند${s.review ? ` · <span class="tag warn">${s.review} مراجعة</span>` : ''}${s.alerts ? ` · <span class="tag warn">${s.alerts} تنبيه</span>` : ''}${s.last_at ? ` · آخر رفع ${fmtD(s.last_at.slice(0, 10))}` : ''}` : ''}</span></span>${w.id === S.ws.id ? '<span class="chip ok">مفتوحة</span>' : ''}</button>`; }).join('')}</div>
+  ${canEdit() ? `<div class="h-sec"><h2>واتساب</h2></div>
+  <div class="panel c3d list-tight">
+    <p style="margin:0">أرسل صورة الفاتورة لرقم دفتر في واتساب، وتنحفظ هنا تلقائياً.</p>
+    ${(S.waLinks || []).map(l => `<div class="flex"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi> ← ${esc((S.wss.find(w => w.id === l.workspace_id) || {}).name || '')}</span><button class="btn small ghost" data-wax="${esc(l.phone)}">فك الربط</button></div>`).join('')}
+    ${CFG.WA_NUMBER ? `<button class="btn" data-act="walink">ربط رقمي بهذي المساحة</button><div id="wabox"></div>` : '<p class="meta">قريباً: الرقم الرسمي لدفتر قيد التفعيل.</p>'}
+  </div>` : ''}
+  <div class="h-sec"><h2>بياناتك ملكك</h2></div>
+  <div class="panel c3d list-tight">
+    <div class="actions-row" style="margin:0"><button class="btn" data-act="backup">${I.dl}تنزيل نسخة كاملة</button><button class="btn" data-nav="export">${I.dl}Excel للمحاسب</button></div>
+    <p class="meta">النسخة الكاملة ملف فيه كل المستندات والعقارات والوحدات. تقدر تنزّلها في أي وقت، حتى لو ألغيت الاشتراك.</p>
+    <button class="btn small danger" data-act="delacc" style="align-self:flex-start">حذف حسابي نهائياً</button>
+  </div>
   <div class="actions-row">
     <button class="btn" data-nav="export">${I.dl}تصدير للمحاسب</button>
     <button class="btn" data-act="theme">المظهر: ${({ light: 'فاتح', dark: 'داكن' })[lsGet('theme')] || 'تلقائي'}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">تسجيل خروج</button></div></div>
-  <p class="meta" style="text-align:center">دفتر 4.0 · بياناتك خاصة بمساحتك ومحمية</p>
+  <p class="meta" style="text-align:center">دفتر 4.1 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
   const a = s => $(`[data-act=${s}]`);
-  a('logout').onclick = async () => { stopRealtime(); await sb.auth.signOut(); S.ws = null; lsSet('ws', null); renderLogin(); };
+  a('logout').onclick = async () => { stopRealtime(); await sb.auth.signOut(); S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); };
   a('newws').onclick = () => renderOnboard(true);
   a('theme').onclick = () => { const t = lsGet('theme'); const n = !t ? 'light' : t === 'light' ? 'dark' : null; lsSet('theme', n); applyTheme(); render(true); };
   $$('[data-ws]').forEach(b => b.onclick = () => { if (b.dataset.ws !== S.ws.id) openWorkspace(b.dataset.ws); });
@@ -1109,7 +1346,59 @@ function bindMore() {
     shareInvite(data.token, email);
   };
   $$('[data-share]').forEach(b => b.onclick = () => shareInvite(b.dataset.share));
+  const wl = a('walink');
+  if (wl) wl.onclick = async () => {
+    const { data, error } = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
+    if (error) return toast(errMsg(error));
+    const num = String(CFG.WA_NUMBER).replace(/\D/g, '');
+    $('#wabox').innerHTML = `<div class="banner">رمزك: <bdi class="num" style="font-size:22px;letter-spacing:4px">${esc(data)}</bdi><br>صالح 15 دقيقة. أرسله لرقم دفتر في واتساب.</div>
+      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent('ربط ' + data)}" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>`;
+  };
+  $$('[data-wax]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.from('wa_links').delete().eq('phone', b.dataset.wax);
+    if (error) return toast(errMsg(error));
+    toast('انفك الربط'); loadMoreExtras();
+  });
+  a('backup').onclick = e => downloadBackup(e.currentTarget);
+  a('delacc').onclick = deleteAccount;
   $$('[data-unv]').forEach(b => b.onclick = async () => { await sb.from('invites').delete().eq('id', b.dataset.unv); loadMembers(); });
+}
+async function downloadBackup(btn) {
+  btn.disabled = true;
+  try {
+    const out = { app: 'daftar', version: '4.1', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
+      properties: S.props, units: S.units, documents: S.docs };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = `daftar-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('تم تنزيل النسخة ✓');
+  } catch (e) { toast(errMsg(e)); }
+  btn.disabled = false;
+}
+async function deleteAccount() {
+  const solo = [];
+  for (const w of S.wss.filter(x => x.role === 'owner')) {
+    const { data } = await sb.from('members').select('user_id').eq('workspace_id', w.id).eq('role', 'owner');
+    if ((data || []).length <= 1) solo.push(w);
+  }
+  const v = prompt(`حذف الحساب نهائياً${solo.length ? `، ومعه ${solo.length === 1 ? 'مساحة' : 'مساحات'}: ${solo.map(w => w.name).join('، ')} بكل مستنداتها وصورها` : ''}.\nما يمكن التراجع. نزّل نسخة قبل إذا تحتاجها.\n\nاكتب كلمة: حذف`);
+  if ((v || '').trim() !== 'حذف') return;
+  toast('جاري الحذف…', 20000);
+  try {
+    for (const w of solo) {
+      for (let i = 0; i < 50; i++) {
+        const { data } = await sb.storage.from('docs').list(w.id, { limit: 1000 });
+        if (!data || !data.length) break;
+        await sb.storage.from('docs').remove(data.map(f => w.id + '/' + f.name));
+      }
+    }
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) throw error;
+    await IDB.clear('cache'); await IDB.clear('queue');
+    await sb.auth.signOut().catch(() => {});
+    S.ws = null; lsSet('ws', null);
+    renderLogin(); toast('انحذف حسابك وبياناتك. شكراً لاستخدامك دفتر', 6000);
+  } catch (e) { toast(errMsg(e)); }
 }
 async function shareInvite(token, email) {
   const url = location.origin + location.pathname + '#join=' + token;

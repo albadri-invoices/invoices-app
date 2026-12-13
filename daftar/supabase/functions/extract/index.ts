@@ -13,11 +13,11 @@ function textOf(content: Array<{ type: string; text?: string }>) {
 
 Deno.serve((req) =>
   handle(req, {
-    async consumeScan(auth, ws) {
+    async consumeScan(auth, ws, key) {
       const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-      const { error } = await sb.rpc("consume_scan", { p_ws: ws });
+      const { error } = await sb.rpc("consume_scan", { p_ws: ws, p_key: key });
       if (!error) return { error: null, status: 200 };
-      const status = error.code === "PT402" ? 402 : error.code === "PT403" || error.code === "42501" ? 403 : error.code === "PGRST301" ? 401 : 400;
+      const status = error.code === "PT402" ? 402 : error.code === "PT429" ? 429 : error.code === "PT403" || error.code === "42501" ? 403 : error.code === "PGRST301" ? 401 : 400;
       return { error: error.message, status };
     },
     async readDoc(model, media, prompt, schema) {

@@ -185,6 +185,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- Functions ----
+    if (p.startsWith('/functions/v1/ask')) { req.url = req.url.replace('/functions/v1/ask', '/'); return proxy(req, res, FN.replace('8000', '8001'), body); }
     if (p.startsWith('/functions/v1/')) { req.url = req.url.replace('/functions/v1/extract', '/'); return proxy(req, res, FN, body); }
 
     // ---- Anthropic (وهمي) ----
@@ -194,6 +195,7 @@ const server = http.createServer(async (req, res) => {
       const next = aiQueue.shift();
       if (!next) return send(res, 500, { type: 'error', error: { type: 'api_error', message: 'mock queue empty' } });
       if (next.status) return send(res, next.status, { type: 'error', error: { type: 'rate_limit_error', message: 'busy' } });
+      if (next.raw) return send(res, 200, { id: 'msg_x', type: 'message', role: 'assistant', model: reqj.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 }, ...next.raw });
       return send(res, 200, {
         id: 'msg_' + crypto.randomBytes(6).toString('hex'), type: 'message', role: 'assistant', model: reqj.model,
         content: [{ type: 'text', text: JSON.stringify(next) }], stop_reason: 'end_turn', stop_sequence: null,

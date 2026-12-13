@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.8";
-import { handle, type Deps } from "../supabase/functions/extract/handler.ts";
+import { breaker, handle, type Deps } from "../supabase/functions/extract/handler.ts";
 import { cleanMonth, num, parseZatcaQr, toDoc } from "../supabase/functions/extract/lib.ts";
 
 const WS = "11111111-1111-1111-1111-111111111111";
@@ -103,4 +103,28 @@ Deno.test("ضغط على Claude", async () => {
   const e = Object.assign(new Error("rate"), { status: 429 });
   const { d } = deps({ fast: e });
   assertEquals((await handle(req({ workspace_id: WS, data: "aGVsbG8=" }), d)).status, 429);
+});
+
+Deno.test("مفتاح الملف يوصل لعداد القراءات (عدم الخصم مرتين)", async () => {
+  let got: string | null = "none";
+  const d: Deps = { consumeScan: async (_a, _w, k) => { got = k; return { error: null, status: 200 }; }, readDoc: async () => JSON.stringify({ ...base, ...empty, doc_type: "invoice", invoice_no: "1", date: "2026-01-01", vendor: "x", amount: "1", currency: "OMR" }) };
+  const h = "a".repeat(64);
+  await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "img|" + h }), d);
+  assertEquals(got, "img|" + h);
+  await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "bad" }), d);
+  assertEquals(got, null);
+});
+
+Deno.test("قاطع الدائرة: بعد 5 أخطاء ورا بعض يوقف 30 ثانية", async () => {
+  breaker.fails = 0; breaker.openUntil = 0;
+  let t = 1000, calls = 0;
+  const d: Deps = { now: () => t, consumeScan: async () => ({ error: null, status: 200 }), readDoc: async () => { calls++; throw Object.assign(new Error("x"), { status: 529 }); } };
+  for (let i = 0; i < 5; i++) assertEquals((await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg" }), d)).status, 502);
+  const n = calls;
+  const r = await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg" }), d);
+  assertEquals(r.status, 503);
+  assertEquals(calls, n);
+  t += 31_000;
+  assertEquals((await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg" }), d)).status, 502);
+  breaker.fails = 0; breaker.openUntil = 0;
 });

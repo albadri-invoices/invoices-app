@@ -1,0 +1,70 @@
+import { assert, assertEquals } from "jsr:@std/assert@1.0.8";
+import { handle } from "../supabase/functions/ask/handler.ts";
+import { norm, type Row, runQuery } from "../supabase/functions/ask/lib.ts";
+
+const WS = "11111111-1111-1111-1111-111111111111";
+const R = (o: Partial<Row>): Row => ({ id: crypto.randomUUID(), kind: "invoice", direction: "out", date: "2025-03-01", party: null, description: null, amount: 10, currency: "OMR",
+  unit: null, property: null, tenant: null, contract_no: null, account_no: null, warranty_until: null, vat_amount: null, ...o });
+const rows = [
+  R({ kind: "electricity", date: "2025-01-01", amount: 20.5, unit: "شقة 1", property: "عمارة الخوض" }),
+  R({ kind: "electricity", date: "2025-02-01", amount: 30.25, unit: "شقة 2", property: "عمارة الخوض" }),
+  R({ kind: "electricity", date: "2024-02-01", amount: 99, unit: "شقة 2", property: "عمارة الخوض" }),
+  R({ kind: "invoice", date: "2025-05-10", amount: 45, party: "مؤسسة الصيانة", description: "صيانة مكيفات", property: "عمارة الخوض", vat_amount: 2.25 }),
+  R({ kind: "receipt", direction: "in", date: "2025-02-03", amount: 180, tenant: "أحمد", unit: "شقة 1", property: "عمارة الخوض" }),
+  R({ kind: "invoice", date: "2025-06-01", amount: 12, currency: "SAR", party: "بنده" }),
+];
+
+Deno.test("تطبيع النص العربي", () => {
+  assertEquals(norm("مؤسسة  الصيانه"), norm("مؤسسة الصيانة"));
+  assertEquals(norm("أحمد ١٢"), "احمد 12");
+});
+
+Deno.test("المجموع دقيق حسب النوع والفترة", () => {
+  const r = runQuery(rows, { kinds: ["electricity"], date_from: "2025-01-01", date_to: "2025-12-31" });
+  assertEquals(r.count, 2);
+  assertEquals(r.totals, { OMR: 50.75 });
+});
+
+Deno.test("تجميع حسب الوحدة والبحث بدون همزات", () => {
+  const r = runQuery(rows, { direction: "out", property: "عماره الخوض", group_by: "unit" });
+  assertEquals(r.totals.OMR, 194.75);
+  assert(r.groups!.some((g) => g.key === "شقة 2" && g.totals.OMR === 129.25));
+  const s = runQuery(rows, { text: "الصيانه" });
+  assertEquals(s.count, 1);
+  assertEquals(s.vat_total, 2.25);
+});
+
+Deno.test("العملات ما تنجمع مع بعض", () => {
+  const r = runQuery(rows, { kinds: ["invoice"] });
+  assertEquals(r.totals, { OMR: 45, SAR: 12 });
+});
+
+Deno.test("حلقة الأداة: Claude يطلب بحث ثم يجاوب", async () => {
+  let n = 0; const seen: unknown[] = [];
+  const res = await handle(new Request("http://x", { method: "POST", headers: { Authorization: "Bearer x" }, body: JSON.stringify({ workspace_id: WS, question: "كم دفعت كهرباء 2025؟" }) }), {
+    consumeAsk: async () => ({ error: null, status: 200 }),
+    loadData: async () => ({ name: "عمارة", rows, units: ["شقة 1"] }),
+    callClaude: async (r) => {
+      n++;
+      if (n === 1) return { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "query_documents", input: { kinds: ["electricity"], date_from: "2025-01-01", date_to: "2025-12-31" } }] };
+      seen.push(r.messages[r.messages.length - 1].content);
+      return { stop_reason: "end_turn", content: [{ type: "text", text: "دفعت 50.750 ر.ع" }] };
+    },
+  });
+  const j = await res.json();
+  assertEquals(res.status, 200);
+  assertEquals(j.answer, "دفعت 50.750 ر.ع");
+  assertEquals(j.refs.length, 2);
+  assert(JSON.stringify(seen).includes("50.75"));
+});
+
+Deno.test("الحد الشهري وتحديد الطلبات يوقف قبل Claude", async () => {
+  let called = false;
+  const res = await handle(new Request("http://x", { method: "POST", headers: { Authorization: "Bearer x" }, body: JSON.stringify({ workspace_id: WS, question: "كم؟؟" }) }), {
+    consumeAsk: async () => ({ error: "طلبات كثيرة", status: 429 }),
+    loadData: async () => { called = true; return { name: "", rows: [], units: [] }; },
+    callClaude: async () => { called = true; return { stop_reason: "end_turn", content: [] }; },
+  });
+  assertEquals(res.status, 429);
+  assert(!called);
+});

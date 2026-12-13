@@ -22,7 +22,7 @@ const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|ERR_INTERNET_DISCONNECTED|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
 page.on('response', (r) => { if (r.status() >= 500) console.log('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + r.url().slice(0, 140)); });
 const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: false });
 
@@ -70,7 +70,7 @@ await page.click('[data-act=addu]');
 await page.fill('#uf [name=name]', 'شقة 1');
 await page.fill('#uf [name=elec_account]', '١٢٣٤٥٦٧٨');
 await page.click('[data-s]');
-await page.waitForSelector('.kpis');
+await page.waitForFunction(() => (document.querySelector('h1') || {}).textContent?.includes('شقة 1'), null, { timeout: 10000 }).catch(() => {});
 ok((await page.textContent('h1')).includes('شقة 1'), 'property + unit created (Arabic digits accepted)');
 
 // ---------- 3) رفع: فاتورة كهرباء ثم عقد ثم سند إيجار ----------
@@ -213,6 +213,62 @@ const fp = `${OUT}/${dl.suggestedFilename()}`;
 await dl.saveAs(fp);
 ok(fs.statSync(fp).size > 3000 && /\.xlsx$/.test(fp), 'excel export downloaded: ' + dl.suggestedFilename());
 globalThis.XLSXFILE = fp;
+
+// ---------- 13) 4.1: اسأل دفترك، صافي الدخل، الضمان، طابور الرفع بدون إنترنت، النسخة الكاملة ----------
+const W1 = (await db.query("select id from public.workspaces where name = 'عقارات العائلة'")).rows[0].id;
+await page.click('[data-nav=home]');
+await ai([{ raw: { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu1', name: 'query_documents', input: { kinds: ['electricity'] } }] } },
+          { raw: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'دفعت كهرباء 20.500 ر.ع' }] } }]);
+await page.click('.askcard');
+await page.fill('#askq', 'كم دفعت كهرباء؟');
+await page.click('#askf button[type=submit]');
+await page.waitForFunction(() => { const m = [...document.querySelectorAll('.msg.bot')].pop(); return m && !m.querySelector('.typing'); }, null, { timeout: 20000 });
+const ans = await page.textContent('.chat');
+ok(ans.includes('20.500') && (await page.$$('.refs .chip')).length >= 1, 'ask answers with tool result and document links: ' + ans.slice(0, 80));
+await shot('12-ask');
+
+await page.click('[data-nav=props]');
+ok((await page.textContent('.cards')).includes('صافي'), 'property card shows net income');
+await page.click('[data-prop]');
+ok((await page.textContent('.kpis')).includes('الصافي'), 'property file shows income / expenses / net');
+await shot('13-net');
+
+const wd = (await db.query(`insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party, description, warranty_until)
+  values ($1, 'invoice', 'W-9', current_date - 300, 210, 'شرف', 'مكيف سبليت', current_date + 12) returning id`, [W1])).rows[0].id;
+await page.click('[data-nav=home]');
+await page.evaluate(() => window.dispatchEvent(new Event('online')));
+try { await page.waitForFunction(() => document.body.textContent.includes('ضمان ينتهي'), null, { timeout: 15000 }); }
+catch (e) { await shot('fail-warranty'); console.log((await page.textContent('#main')).slice(0, 600)); throw e; }
+ok(true, 'warranty ending alert shown');
+await page.click(`[data-dis="warranty_ending|${wd}"]`);
+await page.waitForFunction(() => !document.body.textContent.includes('ضمان ينتهي'), null, { timeout: 5000 });
+const dis = await db.query('select 1 from public.alert_dismissals where doc_id = $1', [wd]);
+ok(dis.rows.length === 1, 'alert dismissed and remembered');
+
+await ctx.setOffline(true);
+await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+await page.click('.fab');
+await page.setInputFiles('.drop input[data-up]', [await img('OFFLINE-1', '#e8f0ff')]);
+await page.waitForFunction(() => document.body.textContent.includes('بانتظار الإنترنت'), null, { timeout: 5000 });
+ok(true, 'upload waits while offline');
+await ai([R({ invoice_no: 'OFF-1', date: '2026-11-02', vendor: 'لولو', description: 'لولو مشتريات', amount: '7.250' })]);
+await ctx.setOffline(false);
+await page.reload();
+await page.waitForFunction(() => document.body.textContent.includes('نكمل رفع'), null, { timeout: 15000 });
+for (let i = 0; i < 40; i++) { const r = await db.query("select 1 from public.documents where doc_no = 'OFF-1'"); if (r.rows.length) break; await page.waitForTimeout(500); }
+const off = await db.query("select id, img_hash from public.documents where doc_no = 'OFF-1'");
+ok(off.rows.length === 1, 'queued offline file survived reload and was saved');
+const sk = await db.query('select 1 from public.scan_keys where key = $1', ['img|' + (off.rows[0] || {}).img_hash]);
+ok(sk.rows.length === 1, 'scan recorded with idempotency key');
+
+await page.click('[data-nav=more]');
+await page.waitForFunction(() => document.body.textContent.includes('مستند ·') || /\d+ مستند/.test(document.querySelector('[data-ws]')?.textContent || ''), null, { timeout: 10000 });
+ok(true, 'workspaces summary shows document counts');
+const [bk] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=backup]')]);
+const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
+const bj = JSON.parse(fs.readFileSync(bkp, 'utf8'));
+ok(bj.documents.length > 5 && bj.units.length >= 1, `full backup downloaded (${bj.documents.length} docs)`);
+await shot('14-more');
 
 // ---------- 12) الوضع الداكن والشاشة العريضة ----------
 await page.click('[data-nav=more]');

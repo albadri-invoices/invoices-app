@@ -165,5 +165,53 @@ select pg_temp.ok((select not needs_review from public.documents where id = :'rr
 update public.units set utilities_paid_by = 'tenant' where id = :'u1';
 select pg_temp.ok((select direction from public.documents where id = :'bill1') = 'none', 'لما المستأجر يدفع الكهرباء، فواتيرها ما تنحسب على المالك');
 
+-- ===== 4.1: عدم الخصم مرتين + تحديد الطلبات =====
+select pg_temp.login(:'ali', 'ali@test.om');
+select (public.consume_scan(:'w1', 1, 'img|k1') ->> 'used')::int as u1 \gset
+select pg_temp.ok((public.consume_scan(:'w1', 1, 'img|k1') ->> 'repeat')::boolean and (select scans from public.usage_monthly where workspace_id = :'w1' order by month desc limit 1) = :u1, 'نفس الملف ما ينخصم مرتين');
+select count(public.consume_ask(:'w1')) from generate_series(1, 8);
+select pg_temp.ok(pg_temp.err(format('select public.consume_ask(%L)', :'w1')) like 'PT429%', 'السؤال التاسع بالدقيقة مرفوض (تحديد الطلبات)');
+select pg_temp.ok(pg_temp.err('select public.hit_rate(''x'', 1, 60)') like '42501%', 'المستخدم ما يستدعي عداد الطلبات مباشرة');
+
+-- ===== سجل الأحداث =====
+select public.log_event('error', 'upload', 'E1', 'test', '{"a":1}', :'w1');
+select pg_temp.ok(pg_temp.err('select * from public.app_events') like '42501%', 'المستخدم ما يقرأ سجل الأحداث');
+reset role;
+select pg_temp.ok((select count(*) from public.app_events where code = 'E1' and workspace_id = :'w1') = 1, 'الحدث انسجل');
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+
+-- ===== تنبيه الضمان والمبلغ المكرر وإخفاء التنبيه =====
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party, description, warranty_until)
+  values (:'w1', 'invoice', 'W-1', current_date - 300, 120, 'شرف دي جي', 'مكيف', current_date + 20) returning id as wd \gset
+select pg_temp.ok(exists (select 1 from public.alerts where alert = 'warranty_ending' and doc_id = :'wd' and n = 20), 'تنبيه الضمان قبل ما ينتهي');
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w1', 'invoice', 'M-1', current_date - 10, 45, 'مؤسسة الصيانة');
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w1', 'invoice', 'M-2', current_date - 2, 45, 'مؤسسة  الصيانه') returning id as md \gset
+select pg_temp.ok(exists (select 1 from public.alerts where alert = 'dup_amount' and doc_id = :'md' and n = 8), 'تنبيه مبلغ مكرر لنفس المورد');
+insert into public.alert_dismissals (workspace_id, alert, doc_id) values (:'w1', 'dup_amount', :'md');
+select pg_temp.ok(not exists (select 1 from public.alerts where alert = 'dup_amount' and doc_id = :'md'), 'إخفاء التنبيه يشيله');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.alert_dismissals (workspace_id, alert, doc_id) values (%L, 'x', %L)$q$, :'w2', :'md')) like '42501%', 'ما يقدر يخفي تنبيه في مساحة غيره');
+
+-- ===== ملخص المساحات =====
+select pg_temp.ok((select count(*) from public.my_workspaces_summary()) = 1 and (select docs from public.my_workspaces_summary()) > 0, 'ملخص المساحات يرجع مساحاتي فقط');
+
+-- ===== واتساب =====
+select public.wa_link_code(:'w1') as wcode \gset
+select pg_temp.ok(:'wcode' ~ '^\d{6}$', 'رمز ربط واتساب 6 أرقام');
+select pg_temp.ok(pg_temp.err(format('select public.wa_claim(%L, %L)', '96890000000', :'wcode')) like '42501%', 'المستخدم ما يقدر يربط رقم بنفسه');
+reset role;
+select pg_temp.ok(public.wa_claim('96890000000', :'wcode') = :'w1' and public.wa_claim('96890000000', :'wcode') is null, 'الرمز يربط الرقم مرة وحدة');
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok((select count(*) from public.wa_links) = 1, 'علي يشوف رقمه المربوط');
+
+-- ===== حذف الحساب =====
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok(public.delete_my_account() = 1, 'سارة تحذف حسابها ومساحتها');
+reset role;
+select pg_temp.ok(not exists (select 1 from auth.users where email = 'sara@test.om') and not exists (select 1 from public.workspaces where id = :'w2')
+  and (select count(*) from public.documents where workspace_id = :'w1') > 0, 'حساب سارة انحذف وبيانات علي باقية');
+set role authenticated;
+
 reset role;
 \echo ALL_DB_TESTS_PASSED
