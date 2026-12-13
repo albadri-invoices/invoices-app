@@ -37,7 +37,13 @@ const PRESETS = {
   viewer: ['مشاهد', { upload: false, edit: false, delete: false, props: false, export: false }]
 };
 const ROLE_P = { editor: ['upload', 'edit', 'props', 'export'], accountant: ['export'], viewer: [] };
-const PLAN = { free: ['مجانية', 30, 1], basic: ['أساسية', 300, 3], pro: ['احترافية', 2000, 10], office: ['مكاتب', 10000, 25] };
+const PLANS = window.DAFTAR_PLANS || [];
+const PLAN = Object.fromEntries(PLANS.map(p => [p.id, [p.name, p.scans, p.users, p.price]]));
+if (!PLAN.free) Object.assign(PLAN, { free: ['مجانية', 30, 1, 0], basic: ['أساسية', 300, 3], pro: ['احترافية', 2000, 10], office: ['مكاتب', 10000, 25] });
+const FAQ = window.DAFTAR_FAQ || [];
+// أثناء التجربة المجانية تشتغل المساحة كأنها احترافية
+const trialDays = w => w && w.plan === 'free' && w.trial_until ? Math.ceil((new Date(w.trial_until) - Date.now()) / 864e5) : 0;
+const effPlan = w => trialDays(w) > 0 ? 'pro' : (w && w.plan) || 'free';
 const DIR = { out: 'مصروف', in: 'دخل', none: 'للعلم فقط' };
 const CUR_AR = { OMR: 'ر.ع', SAR: 'ر.س', AED: 'د.إ', BHD: 'د.ب', KWD: 'د.ك', QAR: 'ر.ق', USD: '$' };
 const DEC = c => (c === 'OMR' || c === 'BHD' || c === 'KWD') ? 3 : 2;
@@ -236,7 +242,7 @@ function renderLogin(step = 'email', email = '') {
       <div class="field" style="width:100%"><label for="em">بريدك الإلكتروني</label>
         <input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" required value="${esc(email)}" autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">أرسل لي رمز الدخول</button>
-      <p class="meta">بنرسل لك رسالة فيها رابط دخول (أو رمز من 6 أرقام). ما تحتاج كلمة مرور.</p>`
+      <p class="meta">بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.${window.DAFTAR_TRIAL_DAYS ? `<br><strong>أول ${window.DAFTAR_TRIAL_DAYS} يوم مجاناً بكل الميزات.</strong>` : ''}</p>`
     : `
       <p style="margin:0">أرسلنا رسالة إلى <bdi dir="ltr">${esc(email)}</bdi></p>
       <div class="banner" style="margin:0;text-align:start">افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك دفتر وأنت داخل مباشرة.<br>
@@ -246,7 +252,8 @@ function renderLogin(step = 'email', email = '') {
         <input id="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">دخول</button>
       <button class="btn ghost small" type="button" id="back">غيّر البريد أو أعد الإرسال</button>`}
-    <p class="err" id="lerr"></p></form></div>`;
+    <p class="err" id="lerr"></p>
+    <p class="meta login-links"><a href="about.html">وش هو دفتر؟</a> · <a href="about.html#pricing">الأسعار</a> · <a href="about.html#faq">أسئلة شائعة</a> · <a href="privacy.html">الخصوصية</a></p></form></div>`;
   const form = $('#loginForm');
   if (step === 'code') {
     $('#back').onclick = () => renderLogin('email', email);
@@ -293,7 +300,7 @@ async function afterLogin() {
 
 async function loadWorkspaces() {
   const q = v42 => Promise.all([
-    sb.from('workspaces').select('id,name,plan,created_at' + (v42 ? ',services' : '')).order('created_at'),
+    sb.from('workspaces').select('*').order('created_at'),
     sb.from('members').select('workspace_id,role' + (v42 ? ',perms' : '')).eq('user_id', S.user.id)
   ]);
   let [w, m] = await q(true);
@@ -943,7 +950,7 @@ async function loadPhoto(path, box) {
 /* ---------- الرفع ---------- */
 VIEWS.upload = () => {
   if (!can('upload')) return `<div class="empty c3d"><strong>ما عندك صلاحية الرفع</strong>اطلب من مالك المساحة يعطيك صلاحية «يرفع مستندات».</div>`;
-  const lim = PLAN[S.ws.plan] || PLAN.free;
+  const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   const c = { ok: 0, dup: 0, bad: 0, rev: 0, wait: 0 };
   for (const q of S.queue) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
   return `
@@ -1374,7 +1381,7 @@ function editUnit(u, propId) {
 /* ---------- اسأل دفترك ---------- */
 const ASK_EX = ['كم صرفت على الكهرباء هذي السنة؟', 'مين متأخر بالإيجار؟', 'كم دخل الإيجار في 2025 لكل عقار؟', 'أكثر مورد صرفت عنده؟', 'أي ضمانات بتنتهي قريب؟'];
 VIEWS.ask = () => {
-  const lim = PLAN[S.ws.plan] || PLAN.free;
+  const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   return `
   <div class="h-sec"><h1>اسأل دفترك</h1>${S.chat.length ? '<button class="btn ghost small" data-act="askclr">محادثة جديدة</button>' : ''}</div>
   <p class="muted" style="margin-top:0">اسأل بالعربي عن فواتيرك وعقودك ومصاريفك. الأرقام تنحسب بدقة من مستنداتك، مع روابط للمستندات.</p>
@@ -1420,10 +1427,27 @@ VIEWS.export = () => {
     <p style="margin:0">ملف Excel فيه: كل المستندات بتفاصيلها، ملخص شهري للدخل والمصاريف والضريبة، وجدول الإيجارات.</p>
     <div class="field"><label>السنة</label><select id="ey">${years.map(y => `<option>${y}</option>`).join('')}<option value="all">كل السنوات</option></select></div>
     <button class="btn primary" data-act="xlsx">${I.dl}تنزيل ملف Excel</button>
-    <p class="meta">تقدر تدعو محاسبك بصلاحية «محاسب»: يشوف ويصدّر بدون ما يقدر يعدّل شي. من «المزيد» ← الأعضاء.</p>
+    <p class="meta">فيه بعد تقرير ضريبة المشتريات لكل ربع سنة، والفواتير اللي فيها ضريبة بدون رقم ضريبي.</p>
   </div>
-  ${bind(() => { $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); })}`;
+  <div class="panel c3d list-tight">
+    <strong>لبرامج المحاسبة</strong>
+    <p style="margin:0">ملف CSV جاهز للاستيراد في QuickBooks وZoho Books وXero وأغلب البرامج.</p>
+    <button class="btn" data-act="csv">${I.dl}تنزيل CSV</button>
+  </div>
+  <p class="meta">تقدر تضيف محاسبك كموظف بصلاحية «محاسب»: يشوف ويصدّر بدون ما يعدّل شي. من الإعدادات ← الموظفين.</p>
+  ${bind(() => { $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); $('[data-act=csv]').onclick = () => exportCsv($('#ey').value); })}`;
 };
+function exportCsv(year) {
+  const inY = d => year === 'all' || (d.bill_month || d.doc_date || d.start_date || '').startsWith(year);
+  const docs = S.docs.filter(d => inY(d) && (d.direction === 'in' || d.direction === 'out') && docAmount(d) != null)
+    .sort((a, b) => String(a.doc_date || a.bill_month || '').localeCompare(String(b.doc_date || b.bill_month || '')));
+  const rows = [['Date', 'Type', 'Contact', 'Description', 'Reference', 'Category', 'Amount', 'Tax', 'Net', 'Currency', 'Tax Number']]
+    .concat(docs.map(d => { const a = +docAmount(d); const t = d.vat_amount != null ? +d.vat_amount : 0; const dec = DEC(d.currency);
+      return [d.doc_date || d.bill_month || '', d.direction === 'in' ? 'Income' : 'Expense', d.party || d.tenant || '', d.description || KIND[d.kind], d.doc_no || d.contract_no || '',
+        docSvcName(d), a.toFixed(dec), t.toFixed(dec), (a - t).toFixed(dec), d.currency, d.vat_no || '']; }));
+  saveBlob(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `daftar-${year}.csv`);
+  toast(`انحفظ ${docs.length} سطر ✓`);
+}
 async function exportXlsx(year, btn) {
   if (!window.XLSX) { toast('مكتبة Excel ما تحملت، حدّث الصفحة'); return; }
   btn.disabled = true;
@@ -1450,12 +1474,23 @@ async function exportXlsx(year, btn) {
     const rent = (sch.data || []).filter(r => year === 'all' || r.due_date.startsWith(year)).map(r => ({
       'المستأجر': r.tenant || '', 'رقم العقد': r.contract_no || '', 'الوحدة': unitName(r.unit_id), 'القسط': r.installment, 'الاستحقاق': r.due_date,
       'الإيجار': n(r.monthly_rent), 'المدفوع': n(r.paid_amount), 'الحالة': ST[r.status] }));
+    const qm = new Map();
+    for (const d of docs) {
+      if (d.direction !== 'out') continue; const dt = d.doc_date || d.bill_month; const a = docAmount(d); if (!dt || a == null) continue;
+      const k = dt.slice(0, 4) + ' - الربع ' + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1);
+      const r = qm.get(k) || { n: 0, tot: 0, vat: 0, nv: 0, miss: 0 };
+      r.n++; r.tot += +a; if (d.vat_amount) { r.vat += +d.vat_amount; r.nv++; if (!d.vat_no) r.miss++; } qm.set(k, r);
+    }
+    const vatQ = [...qm].sort().map(([k, r]) => ({ 'الفترة': k, 'عدد المشتريات': r.n, 'إجمالي المشتريات': +r.tot.toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3), 'فواتير فيها ضريبة': r.nv, 'ضريبة بدون رقم ضريبي': r.miss }));
+    const vatMiss = docs.filter(d => d.vat_amount && !d.vat_no).map(d => ({ 'التاريخ': d.doc_date || '', 'الجهة': d.party || '', 'الوصف': d.description || '', 'المبلغ': n(docAmount(d)), 'الضريبة': n(d.vat_amount) }));
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
     const add = (data, name, empty) => { const sh = XLSX.utils.json_to_sheet(data.length ? data : [{ '': empty }]); XLSX.utils.book_append_sheet(wb, sh, name); };
     add(sum, 'الملخص الشهري', 'لا يوجد');
     add(rows, 'المستندات', 'لا يوجد');
     add(rent, 'الإيجارات', 'لا توجد عقود');
+    add(vatQ, 'الضريبة ربع سنوي', 'لا يوجد');
+    add(vatMiss, 'ضريبة بدون رقم ضريبي', 'كل الفواتير سليمة ✓');
     const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const a = document.createElement('a');
@@ -1475,7 +1510,7 @@ async function loadMembers() {
   const [m, i, w] = await Promise.all([
     sb.from('members').select('user_id,role,email,display_name,created_at' + x).eq('workspace_id', ws).order('created_at'),
     isOwner() ? sb.from('invites').select('id,email,role,token,created_at,accepted_at' + (S.v42 ? ',perms,display_name' : '')).eq('workspace_id', ws).is('accepted_at', null).order('created_at') : Promise.resolve({ data: [] }),
-    sb.from('workspaces').select('name,plan' + (S.v42 ? ',services' : '')).eq('id', ws).maybeSingle()
+    sb.from('workspaces').select('*').eq('id', ws).maybeSingle()
   ]);
   const me = (m.data || []).find(r => r.user_id === S.user.id);
   if (me) { S.role = me.role; S.perms = me.perms || null; }
@@ -1491,7 +1526,7 @@ async function loadMoreExtras() {
   if (S.view === 'more') render(true);
 }
 VIEWS.more = () => {
-  const plan = PLAN[S.ws.plan] || PLAN.free;
+  const plan = PLAN[effPlan(S.ws)] || PLAN.free;
   const inviteUrl = t => location.origin + location.pathname + '#join=' + t;
   return `
   <h1>الإعدادات</h1>
@@ -1500,6 +1535,7 @@ VIEWS.more = () => {
       ${isOwner() ? '<button class="btn small" data-act="rename">تغيير الاسم</button>' : ''}</div>
     <div class="usage"><div class="flex"><span class="grow">القراءات هذا الشهر</span><bdi class="num">${S.usage} / ${plan[1]}</bdi></div><div class="progress"><i style="width:${Math.min(100, S.usage / plan[1] * 100)}%"></i></div></div>
   </div>
+  ${trialDays(S.ws) > 0 ? `<div class="banner ok-b">🎁 تجربتك المجانية شغالة: باقي <strong>${trialDays(S.ws)} يوم</strong> بكل ميزات الخطة الاحترافية.</div>` : ''}
   <div class="h-sec"><h2>الخدمات</h2><button class="btn small" data-act="svcedit">${isOwner() ? 'تعديل وإضافة' : 'عرض'}</button></div>
   <div class="panel c3d"><div class="filters-row wrap" style="margin:0">${svcTiles().map(t => `<span class="chip ${t.key.startsWith('cat:') ? 'cat' : 'on'}">${esc(t.name)}</span>`).join('')}</div></div>
   <div class="h-sec"><h2>الموظفين والصلاحيات</h2></div>
@@ -1529,18 +1565,32 @@ VIEWS.more = () => {
     <div id="wabox"></div>
     <p class="meta" style="margin:0">نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.</p>
   </div>` : ''}
-  <div class="h-sec"><h2>بياناتك ملكك</h2></div>
+  <div class="h-sec"><h2>الخطط والأسعار</h2></div>
+  ${plansHtml()}
+  <div class="h-sec"><h2>🔒 خصوصيتك وبياناتك</h2></div>
   <div class="panel c3d list-tight">
-    <div class="actions-row" style="margin:0"><button class="btn" data-act="backup">${I.dl}تنزيل نسخة كاملة</button><button class="btn" data-nav="export">${I.dl}Excel للمحاسب</button></div>
-    <p class="meta">النسخة الكاملة ملف فيه كل المستندات والعقارات والوحدات. تقدر تنزّلها في أي وقت، حتى لو ألغيت الاشتراك.</p>
-    <button class="btn small danger" data-act="delacc" style="align-self:flex-start">حذف حسابي نهائياً</button>
+    <div><strong>مين يقدر يشوف «${esc(S.ws.name)}»؟</strong>
+      <p class="meta" style="margin:2px 0 0">${(S.membersFor === S.ws.id ? S.members : []).map(m => `${esc(m.display_name || m.email || '')} (${m.role === 'owner' ? 'مالك' : esc(permSummary(m))})`).join('، ') || '…'}. ما فيه أي أحد ثاني.</p></div>
+    ${(S.waLinks || []).some(l => l.workspace_id === S.ws.id) ? `<div><strong>أرقام واتساب ترسل لهذي المساحة</strong><p class="meta" style="margin:2px 0 0" dir="ltr">${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => '+' + esc(l.phone)).join('، ')}</p></div>` : ''}
+    <ul class="priv-list">
+      <li>كل مساحة معزولة داخل قاعدة البيانات نفسها، والصلاحيات محمية هناك، مو بس في الشاشة.</li>
+      <li>صور الفواتير خاصة، وتنفتح برابط مؤقت يخلص بعد 15 دقيقة.</li>
+      <li>الخوادم: Supabase على Amazon (مومباي)، والبيانات مشفرة وهي محفوظة وهي تنتقل.</li>
+      <li>القراءة الذكية عن طريق Anthropic، وبياناتك ما تُستخدم في تدريب النماذج.</li>
+    </ul>
+    <div class="actions-row" style="margin:0"><button class="btn" data-act="backup">${I.dl}نسخة كاملة مع الصور</button><button class="btn" data-act="signoutall">تسجيل خروج من كل الأجهزة</button></div>
+    <p class="meta">النسخة الكاملة ملف ZIP فيه كل الفواتير بصورها، وجدول بكل البيانات، ونسخة للاسترجاع. تقدر تنزّلها في أي وقت، حتى لو ألغيت الاشتراك.</p>
+    <div class="flex"><a class="btn small ghost" href="privacy.html">سياسة الخصوصية كاملة</a><span class="grow"></span><button class="btn small danger" data-act="delacc">حذف حسابي نهائياً</button></div>
   </div>
+  <div class="h-sec"><h2>أسئلة شائعة</h2><button class="btn small ghost" data-nav="faq">الكل</button></div>
+  <div class="rows c3d">${FAQ.slice(0, 4).map(faqItem).join('')}</div>
+  <div class="panel c3d list-tight"><div class="flex"><span class="wa-ic" aria-hidden="true">📲</span><span class="grow"><strong>ثبّت دفتر على جوالك</strong><span class="meta" style="display:block">يفتح مثل التطبيق، على الآيفون والأندرويد.</span></span><button class="btn small primary" data-act="install">طريقة التثبيت</button></div></div>
   <div class="actions-row">
     <button class="btn" data-nav="export">${I.dl}تصدير للمحاسب</button>
     <button class="btn" data-act="theme">المظهر: ${({ light: 'فاتح', dark: 'داكن' })[lsGet('theme')] || 'تلقائي'}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">تسجيل خروج</button></div></div>
-  <p class="meta" style="text-align:center">دفتر 4.2 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
+  <p class="meta" style="text-align:center">دفتر 4.3 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
@@ -1581,8 +1631,95 @@ function bindMore() {
     toast('انفك الربط'); loadMoreExtras();
   });
   a('backup').onclick = e => downloadBackup(e.currentTarget);
+  a('signoutall').onclick = async () => {
+    if (!confirm('بيطلع حسابك من كل الأجهزة (الجوالات والكمبيوترات)، وتحتاج تدخل من جديد برمز البريد. متأكد؟')) return;
+    await sb.auth.signOut({ scope: 'global' }).catch(() => {});
+    S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); toast('طلعت من كل الأجهزة ✓');
+  };
+  a('install').onclick = installApp;
+  $$('[data-upg]').forEach(b => b.onclick = () => upgrade(b.dataset.upg));
+  bindFaq();
   a('delacc').onclick = deleteAccount;
   $$('[data-unv]').forEach(b => b.onclick = async () => { await sb.from('invites').delete().eq('id', b.dataset.unv); loadMembers(); });
+}
+function plansHtml() {
+  const cur = effPlan(S.ws);
+  return `<div class="plans">${PLANS.map(p => `<div class="plan c3d ${p.id === cur ? 'cur' : ''} ${p.best ? 'best' : ''}">
+    ${p.best ? '<span class="plan-badge">الأكثر طلباً</span>' : ''}
+    <strong>${esc(p.name)}</strong>
+    <div class="plan-price"><bdi class="num">${p.price ? fmtN(p.price, 'OMR') : '0'}</bdi> <small>${p.price ? 'ر.ع / شهر' : 'مجاناً'}</small></div>
+    <span class="meta">${esc(p.note)}</span>
+    <ul><li>${p.scans.toLocaleString('en-US')} قراءة ذكية بالشهر</li><li>${p.users === 1 ? 'مستخدم واحد' : 'حتى ' + p.users + ' مستخدمين'}</li></ul>
+    ${p.id === cur ? `<span class="chip ok">${trialDays(S.ws) > 0 ? 'تجربتك الحالية' : 'خطتك الحالية'}</span>` : p.price && isOwner() ? `<button class="btn small ${p.best ? 'primary' : ''}" data-upg="${p.id}">اختر ${esc(p.name)}</button>` : ''}
+  </div>`).join('')}</div>`;
+}
+function upgrade(id) {
+  const p = PLANS.find(x => x.id === id); if (!p) return;
+  const msg = `أبغى أرقّي مساحة «${S.ws.name}» في دفتر للخطة ${p.name} (${fmtN(p.price, 'OMR')} ر.ع شهرياً).`;
+  if (CFG.SUPPORT_WA) { window.open(`https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); return; }
+  toast('الدفع من داخل التطبيق قريباً. نبلغك أول ما يجهز.', 5000);
+}
+const faqItem = (f, i) => `<details class="faq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`;
+function bindFaq() { $$('details.faq').forEach(d => d.ontoggle = () => { if (d.open) $$('details.faq').forEach(o => { if (o !== d) o.open = false; }); }); }
+VIEWS.faq = () => {
+  const groups = [...new Set(FAQ.map(f => f.g))];
+  return `<h1>أسئلة شائعة</h1>
+  ${groups.map(g => `<div class="h-sec"><h2>${esc(g)}</h2></div><div class="rows c3d">${FAQ.filter(f => f.g === g).map(faqItem).join('')}</div>`).join('')}
+  <div class="panel c3d list-tight"><strong>سؤالك مو موجود؟</strong><p class="meta" style="margin:0">اسأل «دفترك» عن بياناتك، أو تواصل معنا.</p>
+    ${CFG.SUPPORT_WA ? `<a class="btn primary" href="https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}" target="_blank" rel="noopener">راسلنا على واتساب</a>` : ''}</div>
+  ${bind(bindFaq)}`;
+};
+// التثبيت: الأندرويد يطلع نافذة التثبيت، والآيفون نعرض له الخطوات
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r && r.outcome === 'accepted') toast('انثبت ✓ تلقاه في شاشة جوالك'); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const el = sheet(`<div class="flex"><h2 class="grow">ثبّت دفتر على جوالك</h2><button class="btn small ghost" data-x>إغلاق</button></div>
+    ${matchMedia('(display-mode: standalone)').matches ? '<div class="banner ok-b">دفتر مثبت عندك ✓</div>' : ''}
+    <div class="panel ${ios ? 'hl' : ''}"><strong>الآيفون والآيباد</strong><ol><li>افتح الموقع في <b>Safari</b>.</li><li>اضغط زر المشاركة <b>⬆︎</b> تحت.</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم «إضافة».</li></ol></div>
+    <div class="panel ${ios ? '' : 'hl'}"><strong>الأندرويد</strong><ol><li>افتح الموقع في <b>Chrome</b> أو <b>Edge</b>.</li><li>اضغط النقاط الثلاث <b>⋮</b>.</li><li>اختر <b>«تثبيت التطبيق»</b> أو «إضافة إلى الشاشة الرئيسية».</li></ol></div>
+    <p class="meta">بعد التثبيت يفتح بدون شريط المتصفح، مثل أي تطبيق.</p>`);
+  el.querySelector('[data-x]').onclick = closeSheet;
+}
+
+/* نسخة كاملة: ZIP بدون ضغط (الصور أصلاً مضغوطة) فيه الصور وجدول CSV ونسخة JSON */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(); const parts = []; const cent = []; let off = 0;
+  const d = new Date(); const dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(); const tm = (d.getHours() << 11) | (d.getMinutes() << 5);
+  for (const f of files) {
+    const name = enc.encode(f.name); const data = f.data; const crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+    h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(h, name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    cent.push(c, name);
+    off += 30 + name.length + data.length;
+  }
+  const csize = cent.reduce((a, x) => a + x.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cent, e], { type: 'application/zip' });
+}
+const csvCell = v => { const x = v == null ? '' : String(v); return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+const toCsv = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const docSvcName = d => d.category_id ? catName(d.category_id) : (SERVICES[KIND_SVC[d.kind]] || {}).name || '';
+function docsCsvRows(docs) {
+  return [['التاريخ', 'الشهر', 'النوع', 'الخدمة', 'يُحسب كـ', 'الجهة', 'الوصف', 'رقم المستند', 'المبلغ', 'الضريبة', 'الرقم الضريبي', 'العملة', 'رقم الحساب', 'رقم العقد', 'المستأجر', 'العقار / الوحدة', 'ملاحظة', 'الصورة']]
+    .concat(docs.map(d => [d.doc_date || '', d.bill_month ? d.bill_month.slice(0, 7) : '', KIND[d.kind] || d.kind, docSvcName(d), DIR[d.direction], d.party || '', d.description || '', d.doc_no || '',
+      docAmount(d) ?? '', d.vat_amount ?? '', d.vat_no || '', d.currency, d.account_no || '', d.contract_no || '', d.tenant || '', unitName(d.unit_id) || d.property_text || '', d.note || '', d._file || '']));
 }
 function permSummary(m) {
   if (m.role === 'owner') return 'مالك';
@@ -1632,7 +1769,7 @@ function staffSheet(m) {
         const email = f.email.value.trim().toLowerCase(); const dname = f.dname.value.trim();
         if (!dname) throw new Error('اكتب اسم الموظف');
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('اكتب البريد بشكل صحيح');
-        const plan = PLAN[S.ws.plan] || PLAN.free;
+        const plan = PLAN[effPlan(S.ws)] || PLAN.free;
         if (S.members.length + S.invites.length >= plan[2]) throw new Error(`خطتك تسمح بـ ${plan[2]} مستخدم فقط. رقّي الخطة عشان تضيف موظفين.`);
         let r = await sb.from('invites').insert(Object.assign({ workspace_id: S.ws.id, email, role: roleOf(p) }, S.v42 ? { perms: p, display_name: dname } : {})).select('token').single();
         if (r.error) throw r.error;
@@ -1657,12 +1794,26 @@ function staffSheet(m) {
 async function downloadBackup(btn) {
   btn.disabled = true;
   try {
-    const out = { app: 'daftar', version: '4.2', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
+    const files = []; const enc = new TextEncoder();
+    const docs = S.docs.map(d => ({ ...d }));
+    const withImg = docs.filter(d => d.image_path);
+    let n = 0, failed = 0;
+    for (const d of withImg) {
+      n++; if (n % 5 === 1) toast(`نجهز النسخة… الصورة ${n} من ${withImg.length}`, 60000);
+      const r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true }));
+      if (r.error || !r.data) { failed++; continue; }
+      const ext = d.image_path.split('.').pop();
+      const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || 'بدون-تاريخ'}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id.slice(0, 8)}.${ext}`;
+      d._file = name;
+      files.push({ name, data: new Uint8Array(await r.data.arrayBuffer()) });
+    }
+    files.push({ name: 'المستندات.csv', data: enc.encode(toCsv(docsCsvRows(docs))) });
+    const out = { app: 'daftar', version: '4.3', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
       services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
-    const a = document.createElement('a'); a.href = url; a.download = `daftar-backup-${today()}.json`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast('تم تنزيل النسخة ✓');
+    files.push({ name: 'backup.json', data: enc.encode(JSON.stringify(out, null, 1)) });
+    files.push({ name: 'اقرأني.txt', data: enc.encode(`نسخة كاملة من مساحة «${S.ws.name}» في دفتر\nتاريخ النسخة: ${today()}\n\n- photos: صور كل الفواتير والمستندات\n- المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند\n- backup.json: نسخة كاملة للاسترجاع\n`) });
+    saveBlob(makeZip(files), `daftar-${today()}.zip`);
+    toast(failed ? `تم تنزيل النسخة ✓ (${failed} صورة ما انحملت)` : 'تم تنزيل النسخة ✓', 5000);
   } catch (e) { toast(errMsg(e)); }
   btn.disabled = false;
 }

@@ -167,6 +167,14 @@ const server = http.createServer(async (req, res) => {
       const t = sign({ url: m[1] + '/' + name, exp: Math.floor(Date.now() / 1000) + 900 });
       return send(res, 200, { signedURL: `/object/sign/${m[1]}/${name}?token=${t}` });
     }
+    m = p.match(/^\/storage\/v1\/object\/(?:authenticated\/)?([^/]+)\/(.+)$/);
+    if (m && req.method === 'GET' && m[1] !== 'sign' && m[1] !== 'public') {
+      const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });
+      const name = decodeURIComponent(m[2]);
+      const f = files.get(m[1] + '/' + name);
+      if (!f || !(await storageCheck(c, 'select', m[1], name))) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+      res.writeHead(200, { 'content-type': f.type || 'image/jpeg' }); return res.end(f.data);
+    }
     m = p.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
     if (m && req.method === 'POST') {
       const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });

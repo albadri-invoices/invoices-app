@@ -5,7 +5,7 @@ export const KINDS = ["invoice", "electricity", "water", "receipt", "lease", "le
 
 export const PROMPT = [
   "You are reading a phone photo (or PDF) of ONE financial document, usually from Oman, Saudi Arabia or the UAE. First decide doc_type:",
-  '- "electricity": an electricity bill (فاتورة كهرباء; e.g. Nama / MEDC, Mazoon, Majan in Oman; SEC in Saudi; DEWA, ADDC, SEWA in the UAE).',
+  '- "electricity": an electricity bill (فاتورة كهرباء; e.g. Nama / MEDC, Mazoon, Majan, Tanweer, Dhofar Power in Oman; SEC in Saudi; DEWA, ADDC, SEWA in the UAE).',
   '- "water": a water bill (فاتورة مياه; e.g. Nama Water / Diam, Haya, PAEW; NWC in Saudi).',
   '- "receipt": a payment receipt. Either for a utility bill (Account No, Bill Number, Paid Amount) or a rent receipt (سند قبض إيجار: tenant name, amount, period).',
   '- "lease": a tenancy / rent agreement (عقد إيجار, Tenancy Agreement, Ejar contract).',

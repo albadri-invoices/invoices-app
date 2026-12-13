@@ -283,8 +283,39 @@ await page.waitForFunction(() => document.body.textContent.includes('مستند 
 ok(true, 'workspaces summary shows document counts');
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=backup]')]);
 const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
-const bj = JSON.parse(fs.readFileSync(bkp, 'utf8'));
-ok(bj.documents.length > 5 && bj.units.length >= 1, `full backup downloaded (${bj.documents.length} docs)`);
+{
+  const { execFileSync } = await import('node:child_process');
+  const z = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json; z=zipfile.ZipFile(sys.argv[1]); z.testzip(); n=z.namelist(); b=json.loads(z.read("backup.json")); print(json.dumps({"photos":len([x for x in n if x.startswith("photos/")]),"csv":"المستندات.csv" in n,"docs":len(b["documents"]),"units":len(b["units"]),"withImg":len([d for d in b["documents"] if d.get("image_path")])}))', bkp]).toString());
+  ok(/\.zip$/.test(bkp) && z.docs > 5 && z.units >= 1 && z.csv, `full backup ZIP with table (${z.docs} docs)`);
+  ok(z.photos > 0 && z.photos === z.withImg, `backup contains every photo (${z.photos}/${z.withImg})`);
+}
+// ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
+ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days'")).rows.length === 1, 'new account got a 14-day trial');
+ok((await page.$$('.plan')).length === 4, 'pricing plans shown in settings');
+ok((await page.textContent('#main')).includes('مين يقدر يشوف'), 'privacy panel lists who can see the workspace');
+ok(!!(await page.$('[data-act=signoutall]')), 'sign out of all devices available');
+await page.click('[data-nav=faq]');
+await page.waitForSelector('details.faq');
+ok((await page.$$('details.faq')).length >= 12, 'FAQ page answers all questions');
+await page.click('details.faq summary');
+ok(await page.$eval('details.faq', (d) => d.open), 'FAQ item opens');
+await shot('15-faq');
+await page.click('[data-nav=more]');
+await page.click('.actions-row [data-nav=export]');
+const [cv] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=csv]')]);
+const cvp = `${OUT}/${cv.suggestedFilename()}`; await cv.saveAs(cvp);
+const csvTxt = fs.readFileSync(cvp, 'utf8');
+ok(csvTxt.startsWith('\ufeffDate,Type,Contact') && csvTxt.split('\n').length > 3, 'CSV for accounting software downloaded');
+{
+  const ap = await ctx.newPage();
+  await ap.goto(BASE + 'about.html');
+  await ap.waitForSelector('#plans .plan');
+  ok((await ap.$$('#plans .plan')).length === 4 && (await ap.$$('#faqList details')).length >= 12, 'public about page shows pricing and FAQ');
+  await ap.screenshot({ path: `${OUT}/16-about.png` });
+  await ap.close();
+}
+await page.click('[data-nav=more]');
+await page.waitForSelector('[data-act=backup]');
 await shot('14-more');
 
 // ---------- 14) 4.2: الخدمات، اللوحة المباشرة، صلاحيات الموظفين، رقم الواتساب ----------

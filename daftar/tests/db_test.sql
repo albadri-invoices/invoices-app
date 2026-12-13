@@ -42,6 +42,17 @@ select public.create_workspace('بيت سارة') as w2 \gset
 insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party) values (:'w2', 'invoice', 'S-1', '2026-10-01', 15, 'لولو');
 select pg_temp.ok((select count(*) from public.workspaces) = 1, 'سارة تشوف مساحة وحدة فقط');
 
+-- ===== 4.3: التجربة المجانية =====
+select pg_temp.ok((select trial_until > now() + interval '13 days' from public.workspaces where id = :'w2') and public.ws_plan(:'w2') = 'pro', 'أول مساحة تاخذ تجربة 14 يوم بالخطة الاحترافية');
+select public.create_workspace('مساحة ثانية لسارة') as w2b \gset
+select pg_temp.ok((select trial_until from public.workspaces where id = :'w2b') is null and public.ws_plan(:'w2b') = 'free', 'المساحة الثانية ما تاخذ تجربة');
+reset role;
+delete from public.workspaces where id = :'w2b';
+update public.workspaces set trial_until = now() - interval '1 day';
+select pg_temp.ok(public.ws_plan(:'w2') = 'free', 'بعد التجربة ترجع مجانية');
+set role authenticated;
+select pg_temp.login(:'sara', 'sara@test.om');
+
 -- ===== العزل بين المستخدمين =====
 select pg_temp.login(:'ali', 'ali@test.om');
 select pg_temp.ok((select count(*) from public.documents) = 0, 'علي ما يشوف مستندات سارة');
