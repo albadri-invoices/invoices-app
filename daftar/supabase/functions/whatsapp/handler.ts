@@ -1,4 +1,4 @@
-// واتساب: المستخدم يرسل صورة الفاتورة لرقم Kaydly، وتنحفظ في مساحته.
+// واتساب: المستخدم يرسل صورة الفاتورة لرقم Bills Center، وتنحفظ في مساحته.
 // الربط: من التطبيق ياخذ رمز من 6 أرقام ويرسله للرقم.
 import { PROMPT, SCHEMA, type Raw, needsSecondPass, toDoc } from "../extract/lib.ts";
 
@@ -41,10 +41,10 @@ export async function processMessage(m: WaMsg, d: Deps) {
     const code = (String(m.text?.body || "").replace(/[٠-٩]/g, (x) => String("٠١٢٣٤٥٦٧٨٩".indexOf(x))).match(/\b(\d{6})\b/) || [])[1];
     if (code) {
       const ws = await d.claim(phone, code);
-      return d.reply(phone, ws ? "تم ربط رقمك بـ Kaydly ✓\nالحين أرسل صورة أي فاتورة أو عقد أو سند، وبنحفظها لك." : "الرمز غير صحيح أو انتهى. خذ رمز جديد من التطبيق: المزيد ← واتساب.");
+      return d.reply(phone, ws ? "تم ربط رقمك بـ Bills Center ✓\nالحين أرسل صورة أي فاتورة أو عقد أو سند، وبنحفظها لك." : "الرمز غير صحيح أو انتهى. خذ رمز جديد من التطبيق: المزيد ← واتساب.");
     }
     const l = await d.link(phone);
-    return d.reply(phone, l ? "أرسل صورة الفاتورة أو ملف PDF، وبنقرأها ونحفظها في Kaydly.\nتقدر تكتب اسم الخدمة مع الصورة (مثل: صيانة) وتنحفظ تحتها." : "أهلاً 👋 عشان تستخدم Kaydly من واتساب، افتح التطبيق ← المزيد ← واتساب، وأرسل لي الرمز اللي يطلع لك.");
+    return d.reply(phone, l ? "أرسل صورة الفاتورة أو ملف PDF، وبنقرأها ونحفظها في Bills Center.\nتقدر تكتب اسم الخدمة مع الصورة (مثل: صيانة) وتنحفظ تحتها." : "أهلاً 👋 عشان تستخدم Bills Center من واتساب، افتح التطبيق ← المزيد ← واتساب، وأرسل لي الرمز اللي يطلع لك.");
   }
   const media = m.image || m.document;
   if (!media) return d.reply(phone, "أرسل صورة أو ملف PDF فقط.");

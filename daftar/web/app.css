@@ -448,3 +448,4 @@ html:not([lang=ar]):not([lang=fa]):not([lang=ur]):not([lang=en]):not([lang=fr]):
 .spark{display:flex;align-items:flex-end;gap:4px;height:90px}
 .spark i{flex:1;background:linear-gradient(180deg,#3EE0B4,#0B8F6E);border-radius:6px 6px 2px 2px;min-height:3px}
 .hijri{color:var(--muted);font-size:.85em;white-space:nowrap}
+.login-card .tagline{margin:-12px 0 0;color:var(--brand2);font-weight:700;font-size:15px}

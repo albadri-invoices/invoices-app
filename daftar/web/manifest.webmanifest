@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Kaydly — Receipts, bills & rentals",
-  "short_name": "Kaydly",
-  "description": "صوّر فواتيرك وعقود الإيجار، وKaydly يرتبها حسب العقار والوحدة، وينبّهك على الإيجار المتأخر والعقود والضمانات.",
+  "name": "Bills Center — Bills Management Center",
+  "short_name": "Bills Center",
+  "description": "صوّر فواتيرك وعقود الإيجار، وBills Center يرتبها حسب العقار والوحدة، وينبّهك على الإيجار المتأخر والعقود والضمانات.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
@@ -19,6 +19,6 @@
   ],
   "shortcuts": [
     { "name": "رفع مستند", "url": "/#upload", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "اسأل Kaydly", "url": "/#ask", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "اسأل Bills Center", "url": "/#ask", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

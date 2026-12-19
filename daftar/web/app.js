@@ -252,7 +252,7 @@ async function boot() {
 }
 
 function renderSetup() {
-  $('#app').innerHTML = `<div class="setup c3d"><h1>Kaydly</h1><p>${T("التطبيق جاهز، بس ما تم ربطه بالخادم بعد.")}</p>
+  $('#app').innerHTML = `<div class="setup c3d"><h1>Bills Center</h1><p>${T("التطبيق جاهز، بس ما تم ربطه بالخادم بعد.")}</p>
     <p class="muted">${T("املأ رابط المشروع والمفتاح العام في ملف")} <bdi>config.js</bdi>.</p></div>`;
 }
 
@@ -260,7 +260,7 @@ function renderLogin(step = 'email', email = '') {
   const join = lsGet('join');
   $('#app').innerHTML = `<div class="login"><form class="login-card c3d" id="loginForm" novalidate>
     <img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:20px">
-    <h1>Kaydly</h1>
+    <h1>Bills Center</h1><p class="tagline">${T("نظام إدارة الفواتير")}</p>
     <p class="muted" style="margin:0">${join ? T("وصلتك دعوة للانضمام. سجّل دخولك بنفس البريد اللي وصلته الدعوة.") : T("فواتيرك وعقود الإيجار في مكان واحد، مرتبة حسب كل عقار.")}</p>
     ${step === 'email' ? `
       <div class="field" style="width:100%"><label for="em">${T("بريدك الإلكتروني")}</label>
@@ -269,7 +269,7 @@ function renderLogin(step = 'email', email = '') {
       <p class="meta">${T("بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.")}${window.DAFTAR_TRIAL_DAYS ? `<br><strong>${T("أول {n} يوم مجاناً بكل الميزات.", { n: window.DAFTAR_TRIAL_DAYS })}</strong>` : ''}</p>`
     : `
       <p style="margin:0">${T("أرسلنا رسالة إلى")} <bdi dir="ltr">${esc(email)}</bdi></p>
-      <div class="banner" style="margin:0;text-align:start">${T("افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك Kaydly وأنت داخل مباشرة.")}<br>
+      <div class="banner" style="margin:0;text-align:start">${T("افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك Bills Center وأنت داخل مباشرة.")}<br>
         ${T("إذا كانت الرسالة فيها رمز من 6 أرقام، اكتبه هنا.")}</div>
       <p class="meta" style="margin:0">${T("ما وصلت؟ شيّك على البريد غير المهم (Junk / Spam).")}</p>
       <div class="field" style="width:100%"><label for="code">${T("رمز الدخول")}</label>
@@ -277,7 +277,7 @@ function renderLogin(step = 'email', email = '') {
       <button class="btn primary" style="width:100%" type="submit">${T("دخول")}</button>
       <button class="btn ghost small" type="button" id="back">${T("غيّر البريد أو أعد الإرسال")}</button>`}
     <p class="err" id="lerr"></p>
-    <p class="meta login-links"><a href="about.html">${T("وش هو Kaydly؟")}</a> · <a href="about.html#pricing">${T("الأسعار")}</a> · <a href="about.html#faq">${T("أسئلة شائعة")}</a> · <a href="privacy.html">${T("الخصوصية")}</a> · <a href="#" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</a></p></form></div>`;
+    <p class="meta login-links"><a href="about.html">${T("وش هو Bills Center؟")}</a> · <a href="about.html#pricing">${T("الأسعار")}</a> · <a href="about.html#faq">${T("أسئلة شائعة")}</a> · <a href="privacy.html">${T("الخصوصية")}</a> · <a href="#" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</a></p></form></div>`;
   const form = $('#loginForm');
   if (step === 'code') {
     $('#back').onclick = () => renderLogin('email', email);
@@ -522,7 +522,7 @@ function renderTop() {
   const t = $('#top'); if (!t || !S.ws) return;
   const initial = (S.user.email || '?').trim()[0].toUpperCase();
   const st = !S.online ? 'off' : (S.loading || S.qRunning) ? 'busy' : '';
-  t.innerHTML = `<div class="brandmark"><img src="icons/icon-192.png" alt=""><div><div>Kaydly</div><div class="wsname">${esc(S.ws.name)}</div></div></div>
+  t.innerHTML = `<div class="brandmark"><img src="icons/icon-192.png" alt=""><div><div>Bills Center</div><div class="wsname">${esc(S.ws.name)}</div></div></div>
     <span class="sp"></span>
     <span class="sync ${st}"><i></i><span>${!S.online ? T("بدون إنترنت") : st ? T("جاري التحديث") : T("محدّث")}</span></span>
     <button class="avatar" data-nav="more" aria-label="${T("الحساب")}">${esc(initial)}</button>`;
@@ -593,7 +593,7 @@ VIEWS.home = () => {
     <label class="btn primary">${I.cam}<span>${T("صوّر مستند")}</span><input type="file" accept="image/*" capture="environment" data-up></label>
     <label class="btn">${I.img}<span>${T("رفع عدة ملفات")}</span><input type="file" accept="image/*,application/pdf,.xml,text/xml,application/xml" multiple data-up></label>
   </div>` : ''}
-  <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>${T("اسأل")} Kaydly</strong><span class="muted">${T("«كم دفعت كهرباء على العمارة في 2025؟»")}</span></span></button>
+  <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>${T("اسأل")} Bills Center</strong><span class="muted">${T("«كم دفعت كهرباء على العمارة في 2025؟»")}</span></span></button>
   <div class="h-sec"><h2>${T("خدماتك")}</h2>${isOwner() ? `<button class="btn ghost small" data-act="svcedit">${T("تعديل")}</button>` : ''}</div>
   ${tilesHtml(m0)}
   <div class="h-sec"><h2>${T("التنبيهات")}</h2>${S.alerts.length ? `<span class="chip bad">${S.alerts.length}</span>` : ''}</div>
@@ -1452,12 +1452,12 @@ function editUnit(u, propId) {
   };
 }
 
-/* ---------- اسأل Kaydly ---------- */
+/* ---------- اسأل Bills Center ---------- */
 const ASK_EX = [T("كم صرفت على الكهرباء هذي السنة؟"), T("مين متأخر بالإيجار؟"), T("كم دخل الإيجار في 2025 لكل عقار؟"), T("أكثر مورد صرفت عنده؟"), T("أي ضمانات بتنتهي قريب؟")];
 VIEWS.ask = () => {
   const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   return `
-  <div class="h-sec"><h1>${T("اسأل")} Kaydly</h1>${S.chat.length ? `<button class="btn ghost small" data-act="askclr">${T("محادثة جديدة")}</button>` : ''}</div>
+  <div class="h-sec"><h1>${T("اسأل")} Bills Center</h1>${S.chat.length ? `<button class="btn ghost small" data-act="askclr">${T("محادثة جديدة")}</button>` : ''}</div>
   <p class="muted" style="margin-top:0">${T("اسأل بالعربي عن فواتيرك وعقودك ومصاريفك. الأرقام تنحسب بدقة من مستنداتك، مع روابط للمستندات.")}</p>
   <div class="chat">
     ${S.chat.map((c, i) => `<div class="msg me">${esc(c.q)}</div>
@@ -1633,10 +1633,10 @@ VIEWS.more = () => {
     <span class="r-meta">${ROLE[w.role]}${s ? ` · ${s.docs} ${T("مستند")}${s.review ? ` · <span class="tag warn">${s.review} ${T("مراجعة")}</span>` : ''}${s.alerts ? ` · <span class="tag warn">${s.alerts} ${T("تنبيه")}</span>` : ''}${s.last_at ? ` · ${T("آخر رفع")} ${fmtD(s.last_at.slice(0, 10))}` : ''}` : ''}</span></span>${w.id === S.ws.id ? `<span class="chip ok">${T("مفتوحة")}</span>` : ''}</button>`; }).join('')}</div>
   ${can('upload') ? `<div class="h-sec"><h2>${T("واتساب")}</h2></div>
   <div class="panel c3d list-tight wa-panel">
-    <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">${T("أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم Kaydly. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.")}</p></div>
+    <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">${T("أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم Bills Center. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.")}</p></div>
     ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">${T("مربوط")} ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">${T("فك الربط")}</button></div>`; }).join('')}
     <form id="waf" class="addcat"><select class="input" id="wacc" dir="ltr" aria-label="${T("مفتاح الدولة")}" style="flex:0 0 auto;width:auto">${WA_CC.map(([c, f]) => `<option value="${c}" ${c === waDefCC() ? 'selected' : ''}>${f} +${c}</option>`).join('')}</select><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="${esc(WA_HINT[waDefCC()] || '')}" maxlength="20"><button class="btn primary" type="submit">${T("ربط الرقم")}</button></form>
-    ${CFG.WA_NUMBER ? '' : `<p class="meta" style="margin:0">${T("رقم Kaydly الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.")}</p>`}
+    ${CFG.WA_NUMBER ? '' : `<p class="meta" style="margin:0">${T("رقم Bills Center الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.")}</p>`}
     <div id="wabox"></div>
     <p class="meta" style="margin:0">${T("نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.")}</p>
   </div>` : ''}
@@ -1659,7 +1659,7 @@ VIEWS.more = () => {
   </div>
   <div class="h-sec"><h2>${T("أسئلة شائعة")}</h2><button class="btn small ghost" data-nav="faq">${T("الكل")}</button></div>
   <div class="rows c3d">${FAQ.slice(0, 4).map(faqItem).join('')}</div>
-  <div class="panel c3d list-tight"><div class="flex"><span class="wa-ic" aria-hidden="true">📲</span><span class="grow"><strong>${T("ثبّت Kaydly على جوالك")}</strong><span class="meta" style="display:block">${T("يفتح مثل التطبيق، على الآيفون والأندرويد.")}</span></span><button class="btn small primary" data-act="install">${T("طريقة التثبيت")}</button></div></div>
+  <div class="panel c3d list-tight"><div class="flex"><span class="wa-ic" aria-hidden="true">📲</span><span class="grow"><strong>${T("ثبّت Bills Center على جوالك")}</strong><span class="meta" style="display:block">${T("يفتح مثل التطبيق، على الآيفون والأندرويد.")}</span></span><button class="btn small primary" data-act="install">${T("طريقة التثبيت")}</button></div></div>
   <div class="actions-row">
     <button class="btn" data-nav="export">${I.dl}${T("تصدير للمحاسب")}</button>
     <button class="btn" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</button>
@@ -1669,7 +1669,7 @@ VIEWS.more = () => {
     <button class="btn" data-act="theme">${T("المظهر")}: ${({ light: T("فاتح"), dark: T("داكن") })[lsGet('theme')] || T("تلقائي")}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">${T("تسجيل خروج")}</button></div></div>
-  <p class="meta" style="text-align:center">Kaydly 5.1 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
+  <p class="meta" style="text-align:center">Bills Center 5.2 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
@@ -1697,12 +1697,12 @@ function bindMore() {
     e.preventDefault();
     const ph = waNorm($('#waph').value, $('#wacc').value);
     if (!ph) return toast(T("اكتب رقم الواتساب صحيح، مثل") + ' ' + (WA_HINT[$('#wacc').value] || '9xxxxxxx'));
-    if (!CFG.WA_NUMBER) return toast(T("رقم Kaydly على الواتساب قيد التفعيل، بنبلغك أول ما يجهز"));
+    if (!CFG.WA_NUMBER) return toast(T("رقم Bills Center على الواتساب قيد التفعيل، بنبلغك أول ما يجهز"));
     let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
     if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
     if (r.error) return toast(errMsg(r.error));
     const num = String(CFG.WA_NUMBER).replace(/\D/g, '');
-    $('#wabox').innerHTML = `<div class="banner">${T("آخر خطوة: أرسل هالرمز من رقمك")} <bdi dir="ltr">+${esc(ph)}</bdi> ${T("لرقم")} Kaydly<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">${T("صالح 15 دقيقة")}</span></div>
+    $('#wabox').innerHTML = `<div class="banner">${T("آخر خطوة: أرسل هالرمز من رقمك")} <bdi dir="ltr">+${esc(ph)}</bdi> ${T("لرقم")} Bills Center<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">${T("صالح 15 دقيقة")}</span></div>
       <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent((T("ربط") + " ") + r.data)}" target="_blank" rel="noopener">${T("افتح واتساب وأرسل الرمز")}</a>`;
   };
   $$('[data-wax]').forEach(b => b.onclick = async () => {
@@ -1735,7 +1735,7 @@ function plansHtml() {
 }
 function upgrade(id) {
   const p = PLANS.find(x => x.id === id); if (!p) return;
-  const msg = `${T("أبغى أرقّي مساحة")} «${S.ws.name}» ${T("في Kaydly للخطة")} ${T(p.name)} (${planPrice(p).txt} / ${T("شهر).")}`;
+  const msg = `${T("أبغى أرقّي مساحة")} «${S.ws.name}» ${T("في Bills Center للخطة")} ${T(p.name)} (${planPrice(p).txt} / ${T("شهر).")}`;
   if (CFG.SUPPORT_WA) { window.open(`https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); return; }
   toast(T("الدفع من داخل التطبيق قريباً. نبلغك أول ما يجهز."), 5000);
 }
@@ -1745,7 +1745,7 @@ VIEWS.faq = () => {
   const groups = [...new Set(FAQ.map(f => f.g))];
   return `<h1>${T("أسئلة شائعة")}</h1>
   ${groups.map(g => `<div class="h-sec"><h2>${esc(T(g))}</h2></div><div class="rows c3d">${FAQ.filter(f => f.g === g).map(faqItem).join('')}</div>`).join('')}
-  <div class="panel c3d list-tight"><strong>${T("سؤالك مو موجود؟")}</strong><p class="meta" style="margin:0">${T("اسأل Kaydly عن بياناتك، أو تواصل معنا.")}</p>
+  <div class="panel c3d list-tight"><strong>${T("سؤالك مو موجود؟")}</strong><p class="meta" style="margin:0">${T("اسأل Bills Center عن بياناتك، أو تواصل معنا.")}</p>
     ${CFG.SUPPORT_WA ? `<a class="btn primary" href="https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}" target="_blank" rel="noopener">${T("راسلنا على واتساب")}</a>` : ''}</div>
   ${bind(bindFaq)}`;
 };
@@ -1755,8 +1755,8 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 async function installApp() {
   if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r && r.outcome === 'accepted') toast(T("انثبت ✓ تلقاه في شاشة جوالك")); return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const el = sheet(`<div class="flex"><h2 class="grow">${T("ثبّت Kaydly على جوالك")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
-    ${matchMedia('(display-mode: standalone)').matches ? `<div class="banner ok-b">Kaydly ${T("مثبت عندك")} ✓</div>` : ''}
+  const el = sheet(`<div class="flex"><h2 class="grow">${T("ثبّت Bills Center على جوالك")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    ${matchMedia('(display-mode: standalone)').matches ? `<div class="banner ok-b">Bills Center ${T("مثبت عندك")} ✓</div>` : ''}
     <div class="panel ${ios ? 'hl' : ''}"><strong>${T("الآيفون والآيباد")}</strong><ol><li>${T("افتح الموقع في")} <b>Safari</b>.</li><li>${T("اضغط زر المشاركة")} <b>⬆︎</b> ${T("تحت.")}</li><li>${T("اختر")} <b>${T("«إضافة إلى الشاشة الرئيسية»")}</b> ${T("ثم «إضافة».")}</li></ol></div>
     <div class="panel ${ios ? '' : 'hl'}"><strong>${T("الأندرويد")}</strong><ol><li>${T("افتح الموقع في")} <b>Chrome</b> ${T("أو")} <b>Edge</b>.</li><li>${T("اضغط النقاط الثلاث")} <b>⋮</b>.</li><li>${T("اختر")} <b>${T("«تثبيت التطبيق»")}</b> ${T("أو «إضافة إلى الشاشة الرئيسية».")}</li></ol></div>
     <p class="meta">${T("بعد التثبيت يفتح بدون شريط المتصفح، مثل أي تطبيق.")}</p>`);
@@ -1891,7 +1891,7 @@ async function downloadBackup(btn) {
     const out = { app: 'daftar', version: '4.3', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
       services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
     files.push({ name: 'backup.json', data: enc.encode(JSON.stringify(out, null, 1)) });
-    files.push({ name: T("اقرأني.txt"), data: enc.encode(`${T("نسخة كاملة من مساحة")} «${S.ws.name}» ${T("في")} Kaydly\n${T("تاريخ النسخة")}: ${today()}\n\n- photos: ${T("صور كل الفواتير والمستندات")}\n- ${T("المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند")}\n- backup.json: ${T("نسخة كاملة للاسترجاع")}\n`) });
+    files.push({ name: T("اقرأني.txt"), data: enc.encode(`${T("نسخة كاملة من مساحة")} «${S.ws.name}» ${T("في")} Bills Center\n${T("تاريخ النسخة")}: ${today()}\n\n- photos: ${T("صور كل الفواتير والمستندات")}\n- ${T("المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند")}\n- backup.json: ${T("نسخة كاملة للاسترجاع")}\n`) });
     saveBlob(makeZip(files), `daftar-${today()}.zip`);
     toast(failed ? `${T("تم تنزيل النسخة")} ✓ (${failed} ${T("صورة ما انحملت)")}` : T("تم تنزيل النسخة ✓"), 5000);
   } catch (e) { toast(errMsg(e)); }
@@ -1919,12 +1919,12 @@ async function deleteAccount() {
     await IDB.clear('cache'); await IDB.clear('queue');
     await sb.auth.signOut().catch(() => {});
     S.ws = null; lsSet('ws', null);
-    renderLogin(); toast(T("انحذف حسابك وبياناتك. شكراً لاستخدامك Kaydly"), 6000);
+    renderLogin(); toast(T("انحذف حسابك وبياناتك. شكراً لاستخدامك Bills Center"), 6000);
   } catch (e) { toast(errMsg(e)); }
 }
 async function shareInvite(token, email, name) {
   const url = location.origin + location.pathname + '#join=' + token;
-  const text = `${name ? (T("هلا") + " ") + name + '، ' : ''}${T("أضفتك في")} «${S.ws.name}» ${T("على تطبيق Kaydly. افتح الرابط وسجّل دخولك")}${email ? (" " + T("ببريدك") + " ") + email : ''}:\n${url}`;
+  const text = `${name ? (T("هلا") + " ") + name + '، ' : ''}${T("أضفتك في")} «${S.ws.name}» ${T("على تطبيق Bills Center. افتح الرابط وسجّل دخولك")}${email ? (" " + T("ببريدك") + " ") + email : ''}:\n${url}`;
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast(T("انسخ رابط الدعوة، أرسله له بالواتساب")); } catch (e) { toast(T("انسخ الرابط من المربع")); }
 }

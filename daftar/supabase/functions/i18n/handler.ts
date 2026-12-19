@@ -1,4 +1,4 @@
-// ترجمة واجهة Kaydly لأي لغة: أول مرة تنترجم وتنحفظ، وبعدها تنرجع من القاعدة مباشرة
+// ترجمة واجهة Bills Center لأي لغة: أول مرة تنترجم وتنحفظ، وبعدها تنرجع من القاعدة مباشرة
 import { CATALOG, CATALOG_EN, CATALOG_V } from "./catalog.ts";
 
 const EN = new Map(CATALOG.map((s, i) => [s, CATALOG_EN[i] || ""]));
@@ -92,11 +92,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 }
 
 export function prompt(language: string, items: string[]) {
-  return `You are localizing the user interface of Kaydly, a mobile app where people photograph invoices, utility bills (electricity, water), rental contracts, receipts and warranties; the app reads them with AI and organizes them by service, property and unit, with staff permissions, alerts and exports for accountants.
+  return `You are localizing the user interface of Bills Center, a mobile app where people photograph invoices, utility bills (electricity, water), rental contracts, receipts and warranties; the app reads them with AI and organizes them by service, property and unit, with staff permissions, alerts and exports for accountants.
 
 Each item is a pair [Gulf Arabic source, reviewed English reference]. The Arabic is the original (casual, friendly); use the English to resolve ambiguity (short words and fragments). Translate each item into natural, friendly, concise ${language} as a native app would say it. Rules:
 - Keep placeholders like {n} exactly as they are.
-- Keep the brand "Kaydly" and product names (Excel, CSV, ZIP, QR, PDF, WhatsApp, QuickBooks, Zoho, Xero, Safari, Chrome, Edge, Google Play, Supabase, Amazon, Claude, Anthropic) unchanged.
+- Keep the brand "Bills Center" and product names (Excel, CSV, ZIP, QR, PDF, WhatsApp, QuickBooks, Zoho, Xero, Safari, Chrome, Edge, Google Play, Supabase, Amazon, Claude, Anthropic) unchanged.
 - Keep emojis, symbols, arrows and punctuation like «» → ✓ in sensible places for ${language}.
 - Short labels stay short (buttons, tabs). Fragments that start or end mid-sentence stay fragments.
 - Arabic currency abbreviations like ر.ع (Omani rial) become the ISO code (OMR, SAR, AED, BHD, KWD, QAR).

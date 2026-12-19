@@ -433,7 +433,7 @@ await shot('14d-whatsapp');
 // ---------- 12) الوضع الداكن والشاشة العريضة ----------
 // ---------- 15) 5.0: Kaydly، اللغات، لوحة المدير ----------
 ok(await page.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar'), 'arabic phone stays Arabic RTL');
-ok((await page.textContent('.brandmark')).includes('Kaydly'), 'new brand name shows');
+ok((await page.textContent('.brandmark')).includes('Bills Center'), 'new brand name shows');
 await db.query("insert into public.platform_admins (user_id) select id from auth.users where email = 'ali@test.om' on conflict do nothing");
 await page.click('[data-nav=home]');
 await page.click('[data-nav=more]');
@@ -480,7 +480,7 @@ pe.on('pageerror', (e) => errors.push('en: ' + e.message));
 await pe.goto(BASE); await pe.waitForSelector('#em');
 ok(await pe.evaluate(() => document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en'), 'english phone gets English LTR');
 const lt = await pe.textContent('.login-card');
-ok(/Kaydly/.test(lt) && !/[\u0621-\u064A]/.test(lt), 'login screen fully English: ' + lt.replace(/\s+/g, ' ').slice(0, 90));
+ok(/Bills Center/.test(lt) && !/[\u0621-\u064A]/.test(lt), 'login screen fully English: ' + lt.replace(/\s+/g, ' ').slice(0, 90));
 await pe.screenshot({ path: `${OUT}/19-login-en.png` });
 await pe.fill('#em', 'ali@test.om'); await pe.click('button[type=submit]'); await pe.fill('#code', '123456');
 await pe.waitForSelector('.hero');
