@@ -43,7 +43,7 @@ insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, part
 select pg_temp.ok((select count(*) from public.workspaces) = 1, 'سارة تشوف مساحة وحدة فقط');
 
 -- ===== 4.3: التجربة المجانية =====
-select pg_temp.ok((select trial_until > now() + interval '2 days' and trial_until < now() + interval '4 days' from public.workspaces where id = :'w2') and public.ws_plan(:'w2') = 'pro', 'أول مساحة تاخذ تجربة 3 أيام بالخطة الاحترافية');
+select pg_temp.ok((select trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days' from public.workspaces where id = :'w2') and public.ws_plan(:'w2') = 'pro', 'أول مساحة تاخذ تجربة 14 يوم بالخطة الاحترافية');
 select public.create_workspace('مساحة ثانية لسارة') as w2b \gset
 select pg_temp.ok((select trial_until from public.workspaces where id = :'w2b') is null and public.ws_plan(:'w2b') = 'free', 'المساحة الثانية ما تاخذ تجربة');
 reset role;

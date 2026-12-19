@@ -157,6 +157,32 @@ const r = await db.query("select source, amount, vat_no, currency from documents
 ok(r.rows[0] && r.rows[0].source === 'qr' && +r.rows[0].amount === 115 && r.rows[0].currency === 'SAR', 'ZATCA QR invoice saved from QR');
 ok(aiAfter === aiBefore, 'QR invoice used no AI read');
 
+// ---------- 7ب) ملف الفاتورة الإلكترونية XML (UBL) بدون ذكاء اصطناعي، والأصل ينحفظ ----------
+const ubl = `<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>INV-XML-7781</cbc:ID><cbc:UUID>3cf5ee18-ee25-44ea-a444-2c37ba7f28be</cbc:UUID><cbc:IssueDate>2026-12-01</cbc:IssueDate>
+  <cbc:InvoiceTypeCode name="0200000">388</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>
+  <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>310122393500003</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+    <cac:PartyLegalEntity><cbc:RegistrationName>شركة الصيانة المتقدمة</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="SAR">30.00</cbc:TaxAmount></cac:TaxTotal>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="SAR">30.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="SAR">200.00</cbc:TaxableAmount></cac:TaxSubtotal></cac:TaxTotal>
+  <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">200.00</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="SAR">230.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+  <cac:InvoiceLine><cbc:ID>1</cbc:ID><cac:Item><cbc:Name>صيانة مكيفات</cbc:Name></cac:Item></cac:InvoiceLine>
+</Invoice>`;
+const aiB2 = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+await page.setInputFiles('.drop input[type=file]', [{ name: 'invoice.xml', mimeType: 'text/xml', buffer: Buffer.from(ubl, 'utf8') }]);
+await waitQueueDone();
+const aiA2 = (await state()).log.filter((l) => l.startsWith('AI ')).length;
+const rx = await db.query("select id, source, amount, vat_amount, vat_no, doc_no, doc_date::text, currency, party, image_path from documents where doc_no = 'INV-XML-7781'");
+const x0 = rx.rows[0] || {};
+ok(x0.source === 'xml' && +x0.amount === 230 && +x0.vat_amount === 30 && x0.vat_no === '310122393500003' && x0.doc_date === '2026-12-01' && x0.currency === 'SAR' && x0.party === 'شركة الصيانة المتقدمة',
+  'UBL XML e-invoice read correctly: ' + JSON.stringify(x0));
+ok(aiA2 === aiB2, 'XML e-invoice used no AI read');
+ok(/\.xml$/.test(x0.image_path || '') && (await db.query('select 1 from storage.objects where name = $1', [x0.image_path])).rows.length === 1, 'original XML file stored next to the document');
+await page.setInputFiles('.drop input[type=file]', [{ name: 'not-invoice.xml', mimeType: 'text/xml', buffer: Buffer.from('<root><a>1</a></root>', 'utf8') }]);
+await waitQueueDone();
+ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e.textContent))), 'non-invoice XML rejected with a clear reason');
+
 // ---------- 8) المراجعة والتعديل ----------
 await ai([R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.5 }), R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.6 })]);
 await page.setInputFiles('.drop input[type=file]', [await img('blurry', '#ddd')]);
@@ -290,7 +316,7 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   ok(z.photos > 0 && z.photos === z.withImg, `backup contains every photo (${z.photos}/${z.withImg})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
-ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '2 days' and trial_until < now() + interval '4 days'")).rows.length === 1, 'new account got a 3-day trial');
+ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');
 ok((await page.$$('.plan')).length === 4, 'pricing plans shown in settings');
 ok((await page.textContent('#main')).includes('مين يقدر يشوف'), 'privacy panel lists who can see the workspace');
 ok(!!(await page.$('[data-act=signoutall]')), 'sign out of all devices available');
@@ -416,6 +442,29 @@ ok((await page.$$('.lang-grid [data-l]')).length >= 40, 'language picker lists 4
 await shot('18-languages');
 await page.click('#sheet [data-x]');
 
+// ---------- 16) 5.1 الخليج: أسعار بعملة البلد، والتاريخ الهجري ----------
+await page.waitForSelector('.plans .plan-price');
+const pp = await page.$$eval('.plans .plan-price', (els) => els.map((e) => e.textContent));
+ok(pp.some((t) => t.includes('6.900') && t.includes('ر.ع')), 'Omani user sees plan prices in rials: ' + pp.join(' | '));
+ok(await page.$('[data-act=hijri]') !== null, 'settings has a Hijri date switch');
+await page.click('[data-act=hijri]');
+await page.waitForSelector('#nav'); await page.waitForTimeout(800);
+await page.click('[data-nav=docs]'); await page.waitForSelector('.hijri');
+ok(/هـ/.test(await page.textContent('.hijri')), 'Hijri date shows next to Gregorian after switching it on');
+await page.click('[data-nav=more]'); await page.click('[data-act=hijri]');
+await page.waitForSelector('#nav'); await page.waitForTimeout(800);
+await page.click('[data-nav=more]'); await page.waitForSelector('[data-act=lang]');
+const ctxS = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar-SA' });
+const ps = await ctxS.newPage();
+await ps.goto(BASE + 'about.html'); await ps.waitForSelector('#plans .plan');
+const sp = await ps.$$eval('#plans .price', (els) => els.map((e) => e.textContent));
+ok(sp.some((t) => /65/.test(t) && t.includes('ر.س')) && !sp.some((t) => t.includes('$')), 'Saudi visitor sees prices in SAR: ' + sp.join(' | '));
+ok((await ps.textContent('#gulf')).includes('2027') && (await ps.textContent('#trial')).includes('14'), 'landing page has the Gulf section and 14-day trial');
+await ps.screenshot({ path: `${OUT}/24-about-sa.png`, fullPage: false });
+await ps.goto(BASE); await ps.waitForSelector('#login, .hero, input[type=email]');
+ok(await ps.evaluate(() => { try { return localStorage.getItem('kaydly.hijri') === null; } catch (e) { return false; } }), 'Saudi visitor has no stored Hijri choice (defaults on for SAR)');
+await ctxS.close();
+
 const ctxE = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' });
 const pe = await ctxE.newPage();
 pe.on('pageerror', (e) => errors.push('en: ' + e.message));
@@ -448,7 +497,7 @@ ok((ab.match(/[\u0621-\u064A]+/g) || []).length === 0, 'Spanish public page has 
 await pe.screenshot({ path: `${OUT}/23-about-es.png` });
 await ctxE.close();
 const tr = await db.query("select trial_until - created_at as d from public.workspaces where trial_until is not null order by created_at desc limit 1");
-ok(!tr.rows.length || tr.rows[0].d.days <= 3, 'new trials are 3 days');
+ok(!tr.rows.length || (tr.rows[0].d.days >= 13 && tr.rows[0].d.days <= 14), 'new trials are 14 days');
 
 await page.click('[data-nav=more]');
 await page.click('[data-act=theme]'); await page.click('[data-act=theme]');

@@ -447,3 +447,4 @@ html:not([lang=ar]):not([lang=fa]):not([lang=ur]):not([lang=en]):not([lang=fr]):
 .gauge.bad .gbar i{background:linear-gradient(90deg,#FF9A8F,#D93A3A)}
 .spark{display:flex;align-items:flex-end;gap:4px;height:90px}
 .spark i{flex:1;background:linear-gradient(180deg,#3EE0B4,#0B8F6E);border-radius:6px 6px 2px 2px;min-height:3px}
+.hijri{color:var(--muted);font-size:.85em;white-space:nowrap}

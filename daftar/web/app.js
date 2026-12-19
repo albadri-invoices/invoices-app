@@ -55,9 +55,16 @@ const DEC = c => (c === 'OMR' || c === 'BHD' || c === 'KWD' || c === 'JOD') ? 3 
 const fmtN = (n, cur = DEF_CUR) => (n == null || n === '' || !isFinite(+n)) ? '—'
   : (+n).toLocaleString('en-US', { minimumFractionDigits: DEC(cur), maximumFractionDigits: DEC(cur) });
 const fmtD = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+// التاريخ الهجري جنب الميلادي (اختياري من الإعدادات، ومفعّل تلقائياً للسعودية)
+const HIJRI = (() => { let v = null; try { v = localStorage.getItem('kaydly.hijri'); } catch (e) {} return v == null ? DEF_CUR === 'SAR' : v === '1'; })();
+let hijriFmt = null;
+try { hijriFmt = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }); } catch (e) {}
+const fmtH = d => { if (!d || !hijriFmt || !/^\d{4}-\d{2}-\d{2}/.test(d)) return ''; try { return hijriFmt.format(new Date(d.slice(0, 10) + 'T12:00:00Z')).replace(/\s*هـ\s*/, '') + ' ' + T("هـ"); } catch (e) { return ''; } };
 // أرقام وتواريخ معزولة عشان ما يتلخبط ترتيبها داخل النص العربي
 const bN = (n, cur) => `<bdi class="num">${fmtN(n, cur)}</bdi>`;
-const bD = d => d ? `<bdi class="num">${fmtD(d)}</bdi>` : '';
+const bD = d => d ? `<bdi class="num">${fmtD(d)}</bdi>${HIJRI && fmtH(d) ? ` <small class="hijri"><bdi class="num">${fmtH(d)}</bdi></small>` : ''}` : '';
+// السعر بعملة البلد لو متوفرة (الخليج ومصر والأردن)، وإلا بالدولار
+const planPrice = p => { const [v, c] = (window.DAFTAR_PRICE || (x => [x.price, 'USD']))(p, DEF_CUR); return { v, c, txt: c === 'USD' ? '$' + fmtN(v, 'USD') : fmtN(v, c) + ' ' + (CUR_AR[c] || c) }; };
 const monthName = d => d ? MONTHS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '';
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
@@ -247,7 +254,7 @@ function renderLogin(step = 'email', email = '') {
       <div class="field" style="width:100%"><label for="em">${T("بريدك الإلكتروني")}</label>
         <input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" required value="${esc(email)}" autofocus></div>
       <button class="btn primary" style="width:100%" type="submit">${T("أرسل لي رمز الدخول")}</button>
-      <p class="meta">${T("بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.")}${window.DAFTAR_TRIAL_DAYS ? `<br><strong>${T("أول {n} أيام مجاناً بكل الميزات.", { n: window.DAFTAR_TRIAL_DAYS })}</strong>` : ''}</p>`
+      <p class="meta">${T("بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.")}${window.DAFTAR_TRIAL_DAYS ? `<br><strong>${T("أول {n} يوم مجاناً بكل الميزات.", { n: window.DAFTAR_TRIAL_DAYS })}</strong>` : ''}</p>`
     : `
       <p style="margin:0">${T("أرسلنا رسالة إلى")} <bdi dir="ltr">${esc(email)}</bdi></p>
       <div class="banner" style="margin:0;text-align:start">${T("افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك Kaydly وأنت داخل مباشرة.")}<br>
@@ -572,7 +579,7 @@ VIEWS.home = () => {
   </div>
   ${can('upload') ? `<div class="quick">
     <label class="btn primary">${I.cam}<span>${T("صوّر مستند")}</span><input type="file" accept="image/*" capture="environment" data-up></label>
-    <label class="btn">${I.img}<span>${T("رفع عدة ملفات")}</span><input type="file" accept="image/*,application/pdf" multiple data-up></label>
+    <label class="btn">${I.img}<span>${T("رفع عدة ملفات")}</span><input type="file" accept="image/*,application/pdf,.xml,text/xml,application/xml" multiple data-up></label>
   </div>` : ''}
   <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>${T("اسأل")} Kaydly</strong><span class="muted">${T("«كم دفعت كهرباء على العمارة في 2025؟»")}</span></span></button>
   <div class="h-sec"><h2>${T("خدماتك")}</h2>${isOwner() ? `<button class="btn ghost small" data-act="svcedit">${T("تعديل")}</button>` : ''}</div>
@@ -635,12 +642,14 @@ function rowHtml(d) {
   const info = d.direction === 'none';
   const meta = [];
   const dt = d.kind === 'electricity' || d.kind === 'water' ? monthName(d.bill_month) : fmtD(d.doc_date || d.start_date);
-  if (dt) meta.push('<bdi>' + esc(dt) + '</bdi>');
+  const hd = HIJRI && d.kind !== 'electricity' && d.kind !== 'water' ? fmtH(d.doc_date || d.start_date) : '';
+  if (dt) meta.push('<bdi>' + esc(dt) + '</bdi>' + (hd ? ` <small class="hijri"><bdi>${esc(hd)}</bdi></small>` : ''));
   if (d.unit_id) meta.push(esc(unitName(d.unit_id)));
   const tags = [];
   if (d.needs_review) tags.push(`<span class="tag warn">${T("مراجعة")}</span>`);
   if (d.direction === 'in') tags.push(`<span class="tag t">${T("دخل")}</span>`);
   if (d.source === 'qr') tags.push('<span class="tag t">QR</span>');
+  if (d.source === 'xml') tags.push('<span class="tag t">XML</span>');
   if (d.warranty_until) { const left = Math.round((new Date(d.warranty_until) - new Date(today())) / 864e5); tags.push(left >= 0 ? `<span class="tag ${left <= 45 ? 'warn' : 't'}">${T("ضمان")} ${left} ${T("يوم")}</span>` : `<span class="tag">${T("ضمان منتهي")}</span>`); }
   const k = KIND[d.kind] ? d.kind : 'invoice';
   return `<button class="row" data-doc="${d.id}">${ico(GLYPH[k] ? k : 'invoice')}
@@ -869,7 +878,7 @@ function editDoc(d0, draft) {
     ${!ro ? `<div class="actions-row"><button class="btn primary" data-save>${isNew ? T("حفظ") : T("حفظ التعديل")}</button>
       ${d0 && can('delete') ? `<button class="btn danger" data-del>${T("حذف")}</button>` : ''}</div>` : ''}
     <p class="err" id="derr"></p>
-    ${d0 ? `<p class="meta">${T("المصدر")}: ${{ ai: T("قراءة ذكية"), qr: T("رمز QR"), manual: T("إدخال يدوي"), import: T("استيراد") }[d0.source] || ''} · ${T("أُضيف")} ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
+    ${d0 ? `<p class="meta">${T("المصدر")}: ${{ ai: T("قراءة ذكية"), qr: T("رمز QR"), xml: T("ملف فاتورة إلكترونية XML"), manual: T("إدخال يدوي"), import: T("استيراد") }[d0.source] || ''} · ${T("أُضيف")} ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
   el.querySelector('[data-x]').onclick = closeSheet;
   $$('[data-open]', el).forEach(b => b.onclick = () => openDoc(b.dataset.open));
   if (d0 && d0.image_path) loadPhoto(d0.image_path, $('#ph', el));
@@ -947,7 +956,8 @@ async function loadPhoto(path, box) {
       if (error) throw error;
       url = { u: data.signedUrl, exp: Date.now() + 800e3 }; photoCache.set(path, url);
     }
-    if (/\.pdf$/i.test(path)) box.innerHTML = `<a class="btn small" href="${esc(url.u)}" target="_blank" rel="noopener">${T("افتح ملف")} PDF</a>`;
+    if (/\.xml$/i.test(path)) box.innerHTML = `<a class="btn small" href="${esc(url.u)}" target="_blank" rel="noopener" download>${T("نزّل ملف الفاتورة الإلكترونية")} XML</a>`;
+    else if (/\.pdf$/i.test(path)) box.innerHTML = `<a class="btn small" href="${esc(url.u)}" target="_blank" rel="noopener">${T("افتح ملف")} PDF</a>`;
     else { box.innerHTML = `<img alt="${T("صورة المستند")}" src="${esc(url.u)}">`; box.querySelector('img').onclick = () => box.classList.toggle('zoom'); }
   } catch (e) { box.textContent = T("تعذر تحميل الصورة"); }
 }
@@ -963,13 +973,13 @@ VIEWS.upload = () => {
   ${S.cats.length ? `<div class="panel c3d list-tight"><strong>${T("تحت أي خدمة؟")}</strong><div class="filters-row wrap">
     <button class="chip" data-upcat="" aria-pressed="${!S.upCat}">${T("تلقائي حسب النوع")}</button>
     ${S.cats.map(c => `<button class="chip cat" data-upcat="${c.id}" aria-pressed="${S.upCat === c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : ''}
-  <label class="drop c3d">${ico('invoice', 'lg')}<strong>${T("اختر صور أو ملفات")} PDF</strong>
+  <label class="drop c3d">${ico('invoice', 'lg')}<strong>${T("اختر صور أو ملفات")} PDF / XML</strong>
     <span class="muted">${T("تقدر تختار عشرات الملفات مرة وحدة. المكرر يترفض تلقائياً مع ذكر السبب.")}</span>
-    <input type="file" accept="image/*,application/pdf" multiple data-up></label>
+    <input type="file" accept="image/*,application/pdf,.xml,text/xml,application/xml" multiple data-up></label>
   <label class="btn primary">${I.cam}<span>${T("صوّر الحين")}</span><input type="file" accept="image/*" capture="environment" data-up style="position:absolute;inset:0;opacity:0"></label>
   <div class="panel c3d usage"><div class="flex"><span class="grow">${T("القراءات الذكية هذا الشهر")}</span><bdi class="num">${S.usage} / ${lim[1]}</bdi></div>
     <div class="progress"><i style="width:${Math.min(100, S.usage / lim[1] * 100)}%"></i></div>
-    <p class="meta">${T("الفواتير الإلكترونية اللي فيها رمز QR تنقرأ بدون ما تنحسب من رصيدك.")}</p></div>
+    <p class="meta">${T("الفواتير الإلكترونية اللي فيها رمز QR، وملفات الفاتورة الإلكترونية XML، تنقرأ بدون ما تنحسب من رصيدك، والملف الأصلي ينحفظ جنب المستند.")}</p></div>
   ${S.queue.length ? `<div class="q-sum">
       ${c.ok ? `<span class="chip ok">${c.ok} ${T("انحفظ")}</span>` : ''}${c.rev ? `<span class="chip warn">${c.rev} ${T("يحتاج مراجعة")}</span>` : ''}
       ${c.dup ? `<span class="chip dup">${c.dup} ${T("مكرر")}</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} ${T("تعذر")}</span>` : ''}${c.wait ? `<span class="chip">${c.wait} ${T("بالانتظار")}</span>` : ''}
@@ -1084,6 +1094,12 @@ async function prepFile(file) {
     if (file.size > 5.5e6) throw new Error(T("ملف PDF كبير (الحد 5 ميجا)"));
     return { hash, blob: file, type: 'application/pdf', ext: 'pdf', qr: null };
   }
+  if (/xml/i.test(file.type) || /\.xml$/i.test(file.name)) {
+    if (file.size > 5.5e6) throw new Error(T("ملف XML كبير (الحد 5 ميجا)"));
+    const xml = parseUblXml(new TextDecoder().decode(buf));
+    if (!xml) throw new Error(T("ملف XML مو فاتورة إلكترونية معروفة (UBL)"));
+    return { hash, blob: new Blob([buf], { type: 'application/xml' }), type: 'application/xml', ext: 'xml', qr: null, xml };
+  }
   if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|heic)$/i.test(file.name)) throw new Error(T("نوع الملف غير مدعوم"));
   const img = await loadImage(file);
   const w0 = img.width, h0 = img.height, sc = Math.min(1, 1800 / Math.max(w0, h0));
@@ -1114,8 +1130,9 @@ async function processOne(q, ws) {
   if (ex.data && ex.data.document_id === q.docId) return finishSaved(q, ex.data.document_id, false);
   if (ex.data) return qUpdate(q, { st: 'dup', msg: T("مكرر — ما انحفظ"), dupMsg: T("نفس الصورة انرفعت قبل"), dupId: ex.data.document_id });
   let doc = null, source = 'ai', extracted = null;
-  const z = p.qr ? parseZatcaQr(p.qr) : null;
-  if (z) { doc = z; source = 'qr'; extracted = { qr: p.qr.slice(0, 500) }; qUpdate(q, { msg: T("انقرأ رمز QR ✓") }); }
+  const z = p.xml ? null : p.qr ? parseZatcaQr(p.qr) : null;
+  if (p.xml) { doc = p.xml.doc; source = 'xml'; extracted = p.xml.meta; qUpdate(q, { msg: T("انقرأ ملف الفاتورة الإلكترونية ✓") }); }
+  else if (z) { doc = z; source = 'qr'; extracted = { qr: p.qr.slice(0, 4000) }; qUpdate(q, { msg: T("انقرأ رمز QR ✓") }); }
   else {
     qUpdate(q, { msg: T("جاري القراءة الذكية…") });
     const b64 = await blobToB64(p.blob);
@@ -1183,6 +1200,46 @@ function parseZatcaQr(text) {
   if (!okDate) why.unshift(T("التاريخ غير مقروء"));
   return { kind: 'invoice', currency: 'SAR', party: tags[1].slice(0, 120), description: tags[1].slice(0, 160), vat_no: tags[2],
     doc_date: okDate ? dt : null, amount: num(tags[4]), vat_amount: tags[5] ? num(tags[5]) : null, review_reasons: why };
+}
+
+// ملف الفاتورة الإلكترونية (UBL 2.1): السعودية (فاتورة)، الإمارات وقطر (Peppol PINT)، عُمان (فوترة)
+function parseUblXml(text) {
+  let x;
+  try { x = new DOMParser().parseFromString(String(text).replace(/^\uFEFF/, ''), 'application/xml'); } catch (e) { return null; }
+  const root = x && x.documentElement;
+  if (!root || root.getElementsByTagName('parsererror').length || !/^(Invoice|CreditNote|DebitNote)$/.test(root.localName)) return null;
+  const kids = (el, n) => el ? Array.from(el.children).filter(c => c.localName === n) : [];
+  const kid = (el, ...path) => { let e = el; for (const n of path) { e = kids(e, n)[0]; if (!e) return null; } return e; };
+  const txt = (el, ...path) => { const e = kid(el, ...path); return e ? e.textContent.trim() : ''; };
+  const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : null; };
+  const cur = (txt(root, 'DocumentCurrencyCode') || '').toUpperCase().slice(0, 6) || null;
+  const sup = kid(root, 'AccountingSupplierParty', 'Party');
+  const party = txt(sup, 'PartyLegalEntity', 'RegistrationName') || txt(sup, 'PartyName', 'Name');
+  const vatNo = kids(sup, 'PartyTaxScheme').map(t => txt(t, 'CompanyID')).find(Boolean) || '';
+  // مبلغ الضريبة بعملة الفاتورة (في السعودية فيه أحياناً مبلغين: بعملة الفاتورة وبالريال)
+  const taxes = kids(root, 'TaxTotal').map(t => kid(t, 'TaxAmount')).filter(Boolean);
+  const taxEl = taxes.find(t => (t.getAttribute('currencyID') || '').toUpperCase() === cur) || taxes[0];
+  const mon = kid(root, 'LegalMonetaryTotal');
+  const total = num(txt(mon, 'PayableAmount')) ?? num(txt(mon, 'TaxInclusiveAmount'));
+  const no = txt(root, 'ID'), date = txt(root, 'IssueDate').slice(0, 10);
+  const line = kids(root, root.localName === 'CreditNote' ? 'CreditNoteLine' : root.localName === 'DebitNote' ? 'DebitNoteLine' : 'InvoiceLine')[0];
+  const item = txt(line, 'Item', 'Name');
+  const okDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  if (!party && !no && total == null) return null;
+  const why = [];
+  if (!okDate) why.push(T("التاريخ غير مقروء"));
+  if (total == null) why.push(T("المبلغ غير موجود في الملف"));
+  const credit = root.localName === 'CreditNote' || txt(root, 'InvoiceTypeCode') === '381';
+  if (credit) why.push(T("إشعار دائن (مرتجع): راجع اتجاه المبلغ"));
+  const qrRef = kids(root, 'AdditionalDocumentReference').find(r => txt(r, 'ID') === 'QR');
+  const qr = qrRef ? txt(qrRef, 'Attachment', 'EmbeddedDocumentBinaryObject') : '';
+  const desc = [item, party].filter(Boolean).join(' — ');
+  return {
+    doc: { kind: 'invoice', direction: credit ? 'in' : 'out', currency: cur || DEF_CUR, party: party.slice(0, 120) || null, doc_no: no.slice(0, 60) || null,
+      doc_date: okDate ? date : null, amount: total, vat_amount: taxEl ? num(taxEl.textContent) : null, vat_no: vatNo.slice(0, 30) || null,
+      description: (desc || T("فاتورة إلكترونية")).slice(0, 160), review_reasons: why },
+    meta: { via: 'xml', ubl: root.localName, uuid: txt(root, 'UUID').slice(0, 60) || undefined, type: txt(root, 'InvoiceTypeCode').slice(0, 10) || undefined, qr: qr ? qr.slice(0, 4000) : undefined }
+  };
 }
 
 /* ---------- العقارات والوحدات ---------- */
@@ -1595,11 +1652,12 @@ VIEWS.more = () => {
     <button class="btn" data-nav="export">${I.dl}${T("تصدير للمحاسب")}</button>
     <button class="btn" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</button>
     <button class="btn" data-act="cur">💱 ${DEF_CUR}</button>
+    ${hijriFmt ? `<button class="btn" data-act="hijri">📅 ${T("التاريخ الهجري")}: ${HIJRI ? T("يظهر") : T("مخفي")}</button>` : ''}
     ${S.isAdmin ? `<button class="btn primary" data-nav="admin">📊 ${T("لوحة المدير")}</button>` : ''}
     <button class="btn" data-act="theme">${T("المظهر")}: ${({ light: T("فاتح"), dark: T("داكن") })[lsGet('theme')] || T("تلقائي")}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">${T("تسجيل خروج")}</button></div></div>
-  <p class="meta" style="text-align:center">Kaydly 5.0 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
+  <p class="meta" style="text-align:center">Kaydly 5.1 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
@@ -1607,6 +1665,7 @@ function bindMore() {
   a('logout').onclick = async () => { stopRealtime(); await sb.auth.signOut(); S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); };
   a('newws').onclick = () => renderOnboard(true);
   a('cur').onclick = openCurrency;
+  if (a('hijri')) a('hijri').onclick = () => { lsSet('kaydly.hijri', HIJRI ? '0' : '1'); location.reload(); };
   a('theme').onclick = () => { const t = lsGet('theme'); const n = !t ? 'light' : t === 'light' ? 'dark' : null; lsSet('theme', n); applyTheme(); render(true); };
   $$('[data-ws]').forEach(b => b.onclick = () => { if (b.dataset.ws !== S.ws.id) openWorkspace(b.dataset.ws); });
   const rn = a('rename');
@@ -1657,7 +1716,7 @@ function plansHtml() {
   return `<div class="plans">${PLANS.map(p => `<div class="plan c3d ${p.id === cur ? 'cur' : ''} ${p.best ? 'best' : ''}">
     ${p.best ? `<span class="plan-badge">${T("الأكثر طلباً")}</span>` : ''}
     <strong>${esc(T(p.name))}</strong>
-    <div class="plan-price"><bdi class="num">${p.price ? '$' + fmtN(p.price, 'USD') : '0'}</bdi> <small>${p.price ? T("/ شهر") : T("مجاناً")}</small></div>
+    <div class="plan-price"><bdi class="num">${p.price ? planPrice(p).txt : '0'}</bdi> <small>${p.price ? T("/ شهر") : T("مجاناً")}</small></div>
     <span class="meta">${esc(T(p.note))}</span>
     <ul><li>${p.scans.toLocaleString('en-US')} ${T("قراءة ذكية بالشهر")}</li><li>${p.users === 1 ? T("مستخدم واحد") : T("حتى {n} مستخدمين", { n: p.users })}</li></ul>
     ${p.id === cur ? `<span class="chip ok">${trialDays(S.ws) > 0 ? T("تجربتك الحالية") : T("خطتك الحالية")}</span>` : p.price && isOwner() ? `<button class="btn small ${p.best ? 'primary' : ''}" data-upg="${p.id}">${T("اختر")} ${esc(T(p.name))}</button>` : ''}
@@ -1665,7 +1724,7 @@ function plansHtml() {
 }
 function upgrade(id) {
   const p = PLANS.find(x => x.id === id); if (!p) return;
-  const msg = `${T("أبغى أرقّي مساحة")} «${S.ws.name}» ${T("في Kaydly للخطة")} ${T(p.name)} ($${fmtN(p.price, 'USD')} / ${T("شهر).")}`;
+  const msg = `${T("أبغى أرقّي مساحة")} «${S.ws.name}» ${T("في Kaydly للخطة")} ${T(p.name)} (${planPrice(p).txt} / ${T("شهر).")}`;
   if (CFG.SUPPORT_WA) { window.open(`https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); return; }
   toast(T("الدفع من داخل التطبيق قريباً. نبلغك أول ما يجهز."), 5000);
 }
