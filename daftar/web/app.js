@@ -63,6 +63,18 @@ const fmtH = d => { if (!d || !hijriFmt || !/^\d{4}-\d{2}-\d{2}/.test(d)) return
 // أرقام وتواريخ معزولة عشان ما يتلخبط ترتيبها داخل النص العربي
 const bN = (n, cur) => `<bdi class="num">${fmtN(n, cur)}</bdi>`;
 const bD = d => d ? `<bdi class="num">${fmtD(d)}</bdi>${HIJRI && fmtH(d) ? ` <small class="hijri"><bdi class="num">${fmtH(d)}</bdi></small>` : ''}` : '';
+// مفاتيح الدول لربط الواتساب: واتساب يرسل الرقم دولياً (مثل 9665xxxxxxxx)، فلازم نحفظه بنفس الشكل
+const WA_CC = [['968', '🇴🇲'], ['966', '🇸🇦'], ['971', '🇦🇪'], ['974', '🇶🇦'], ['973', '🇧🇭'], ['965', '🇰🇼'], ['20', '🇪🇬'], ['962', '🇯🇴'], ['964', '🇮🇶'], ['212', '🇲🇦'], ['91', '🇮🇳'], ['92', '🇵🇰'], ['44', '🇬🇧'], ['1', '🇺🇸']];
+const WA_HINT = { 968: '9xxxxxxx', 966: '05xxxxxxxx', 971: '05xxxxxxxx', 974: '3xxxxxxx', 973: '3xxxxxxx', 965: '5xxxxxxx', 20: '01xxxxxxxxx', 962: '07xxxxxxxx' };
+const waDefCC = () => ({ OMR: '968', SAR: '966', AED: '971', QAR: '974', BHD: '973', KWD: '965', EGP: '20', JOD: '962', INR: '91', PKR: '92', GBP: '44', USD: '1', MAD: '212' })[DEF_CUR] || '968';
+// يحوّل أي طريقة كتابة (05..، 5..، +966..، 00966..، أرقام عربية) لرقم دولي بدون +
+function waNorm(raw, cc) {
+  const t = toLatin(String(raw || '')).trim();
+  let d = t.replace(/\D/g, '');
+  if (/^\+/.test(t) || /^00/.test(d)) d = d.replace(/^00/, '');
+  else { d = d.replace(/^0+/, ''); if (!(d.startsWith(cc) && d.length >= cc.length + 8)) d = cc + d; }
+  return d.length >= 10 && d.length <= 15 ? d : null;
+}
 // السعر بعملة البلد لو متوفرة (الخليج ومصر والأردن)، وإلا بالدولار
 const planPrice = p => { const [v, c] = (window.DAFTAR_PRICE || (x => [x.price, 'USD']))(p, DEF_CUR); return { v, c, txt: c === 'USD' ? '$' + fmtN(v, 'USD') : fmtN(v, c) + ' ' + (CUR_AR[c] || c) }; };
 const monthName = d => d ? MONTHS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '';
@@ -1623,7 +1635,7 @@ VIEWS.more = () => {
   <div class="panel c3d list-tight wa-panel">
     <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">${T("أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم Kaydly. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.")}</p></div>
     ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">${T("مربوط")} ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">${T("فك الربط")}</button></div>`; }).join('')}
-    <form id="waf" class="addcat"><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="+968 9xxxxxxx" maxlength="20"><button class="btn primary" type="submit">${T("ربط الرقم")}</button></form>
+    <form id="waf" class="addcat"><select class="input" id="wacc" dir="ltr" aria-label="${T("مفتاح الدولة")}" style="flex:0 0 auto;width:auto">${WA_CC.map(([c, f]) => `<option value="${c}" ${c === waDefCC() ? 'selected' : ''}>${f} +${c}</option>`).join('')}</select><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="${esc(WA_HINT[waDefCC()] || '')}" maxlength="20"><button class="btn primary" type="submit">${T("ربط الرقم")}</button></form>
     ${CFG.WA_NUMBER ? '' : `<p class="meta" style="margin:0">${T("رقم Kaydly الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.")}</p>`}
     <div id="wabox"></div>
     <p class="meta" style="margin:0">${T("نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.")}</p>
@@ -1683,9 +1695,8 @@ function bindMore() {
   const waf = $('#waf');
   if (waf) waf.onsubmit = async e => {
     e.preventDefault();
-    let ph = toLatin($('#waph').value).replace(/\D/g, '').replace(/^00/, '');
-    if (ph.length === 8) ph = '968' + ph;
-    if (ph.length < 10 || ph.length > 15) return toast(T("اكتب رقم الواتساب صحيح، مثل 9xxxxxxx"));
+    const ph = waNorm($('#waph').value, $('#wacc').value);
+    if (!ph) return toast(T("اكتب رقم الواتساب صحيح، مثل") + ' ' + (WA_HINT[$('#wacc').value] || '9xxxxxxx'));
     if (!CFG.WA_NUMBER) return toast(T("رقم Kaydly على الواتساب قيد التفعيل، بنبلغك أول ما يجهز"));
     let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
     if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });

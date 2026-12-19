@@ -419,6 +419,15 @@ await page.waitForSelector('#wabox .banner');
   const r = await db.query('select phone from wa_codes');
   ok(r.rows.length === 1 && r.rows[0].phone === '96891234567', 'whatsapp number entered in app is saved with its code');
 }
+// نفس الربط لأرقام السعودية والإمارات وقطر والكويت (كل واحد يكتب رقمه بطريقته المحلية)
+for (const [cc, typed, want] of [['966', '0501234567', '966501234567'], ['971', '+971 50 123 4567', '971501234567'], ['974', '33123456', '97433123456'], ['965', '٥١٢٣٤٥٦٧', '96551234567']]) {
+  await page.selectOption('#wacc', cc);
+  await page.fill('#waph', typed);
+  await page.click('#waf button[type=submit]');
+  await page.waitForFunction((w) => (document.querySelector('#wabox .banner') || {}).textContent?.includes(w), want);
+  const r = await db.query('select phone from wa_codes');
+  ok(r.rows.length === 1 && r.rows[0].phone === want, `whatsapp number ${typed} (+${cc}) saved as ${want}: got ${r.rows[0] && r.rows[0].phone}`);
+}
 await shot('14d-whatsapp');
 
 // ---------- 12) الوضع الداكن والشاشة العريضة ----------
