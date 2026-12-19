@@ -43,7 +43,7 @@ insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, part
 select pg_temp.ok((select count(*) from public.workspaces) = 1, 'سارة تشوف مساحة وحدة فقط');
 
 -- ===== 4.3: التجربة المجانية =====
-select pg_temp.ok((select trial_until > now() + interval '13 days' from public.workspaces where id = :'w2') and public.ws_plan(:'w2') = 'pro', 'أول مساحة تاخذ تجربة 14 يوم بالخطة الاحترافية');
+select pg_temp.ok((select trial_until > now() + interval '2 days' and trial_until < now() + interval '4 days' from public.workspaces where id = :'w2') and public.ws_plan(:'w2') = 'pro', 'أول مساحة تاخذ تجربة 3 أيام بالخطة الاحترافية');
 select public.create_workspace('مساحة ثانية لسارة') as w2b \gset
 select pg_temp.ok((select trial_until from public.workspaces where id = :'w2b') is null and public.ws_plan(:'w2b') = 'free', 'المساحة الثانية ما تاخذ تجربة');
 reset role;
@@ -277,6 +277,28 @@ select pg_temp.ok(public.wa_claim('96891234567', :'wcode2') = :'w1', 'الرقم
 set role authenticated;
 select pg_temp.login(:'ali', 'ali@test.om');
 select pg_temp.ok(pg_temp.err(format('select public.wa_link_code(%L, %L)', :'w1', '12')) like '22023%', 'رقم قصير مرفوض');
+
+
+-- ===== 5.0: لوحة مدير النظام والترجمات =====
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok(public.is_platform_admin() = false, 'علي مو مدير للنظام');
+select pg_temp.ok(pg_temp.err('select public.admin_stats()') like '42501%', 'غير المدير ما يشوف أرقام النظام');
+select pg_temp.ok(pg_temp.err('select public.admin_set_limits(1000, 1000, 10, ''x'')') like '42501%', 'غير المدير ما يغيّر الحدود');
+select pg_temp.ok(pg_temp.err('select * from public.i18n_packs') like '42501%', 'جدول الترجمات مقفول عن المستخدمين');
+select pg_temp.ok(pg_temp.err('select * from public.platform_admins') like '42501%', 'جدول المدراء مقفول');
+select pg_temp.ok(pg_temp.err(format('insert into public.platform_admins (user_id) values (%L)', :'ali')) like '42501%', 'ما أحد يقدر يسوي نفسه مدير');
+reset role;
+insert into public.platform_admins (user_id) values (:'ali');
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok(public.is_platform_admin(), 'علي صار مدير');
+select pg_temp.ok((public.admin_stats() ->> 'users')::int >= 2 and (public.admin_stats() ->> 'db_bytes')::bigint > 0
+  and json_array_length(public.admin_stats() -> 'signups') = 14 and (public.admin_stats() ->> 'docs')::int > 0, 'المدير يشوف الأرقام العامة');
+select public.admin_set_limits(8192, 102400, 100000, 'Supabase Pro');
+select pg_temp.ok((public.admin_stats() ->> 'db_limit_bytes')::bigint = 8192::bigint * 1048576 and public.admin_stats() ->> 'plan_name' = 'Supabase Pro', 'المدير يحدّث الحدود بعد الترقية');
+select pg_temp.ok(public.admin_stats()::text not like '%ali@test.om%', 'لوحة المدير ما فيها بريد أي مستخدم');
+reset role;
 
 -- ===== حذف الحساب =====
 select pg_temp.login(:'sara', 'sara@test.om');

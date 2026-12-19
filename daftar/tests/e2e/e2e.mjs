@@ -290,7 +290,7 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   ok(z.photos > 0 && z.photos === z.withImg, `backup contains every photo (${z.photos}/${z.withImg})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
-ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days'")).rows.length === 1, 'new account got a 14-day trial');
+ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '2 days' and trial_until < now() + interval '4 days'")).rows.length === 1, 'new account got a 3-day trial');
 ok((await page.$$('.plan')).length === 4, 'pricing plans shown in settings');
 ok((await page.textContent('#main')).includes('مين يقدر يشوف'), 'privacy panel lists who can see the workspace');
 ok(!!(await page.$('[data-act=signoutall]')), 'sign out of all devices available');
@@ -396,6 +396,60 @@ await page.waitForSelector('#wabox .banner');
 await shot('14d-whatsapp');
 
 // ---------- 12) الوضع الداكن والشاشة العريضة ----------
+// ---------- 15) 5.0: Kaydly، اللغات، لوحة المدير ----------
+ok(await page.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar'), 'arabic phone stays Arabic RTL');
+ok((await page.textContent('.brandmark')).includes('Kaydly'), 'new brand name shows');
+await db.query("insert into public.platform_admins (user_id) select id from auth.users where email = 'ali@test.om' on conflict do nothing");
+await page.click('[data-nav=home]');
+await page.click('[data-nav=more]');
+await page.waitForSelector('.actions-row [data-nav=admin]');
+await page.click('.actions-row [data-nav=admin]');
+await page.waitForSelector('.gauge');
+ok((await page.$$('.gauge')).length === 3 && (await page.$$('.kpi')).length === 5, 'admin dashboard shows capacity gauges and KPIs');
+ok(!(await page.textContent('#main')).includes('sara@test.om'), 'admin dashboard shows no user emails');
+await shot('17-admin');
+await page.click('[data-nav=more]');
+await page.waitForSelector('[data-act=lang]');
+await page.click('.actions-row [data-act=lang]');
+await page.waitForSelector('.lang-grid');
+ok((await page.$$('.lang-grid [data-l]')).length >= 40, 'language picker lists 40+ languages');
+await shot('18-languages');
+await page.click('#sheet [data-x]');
+
+const ctxE = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' });
+const pe = await ctxE.newPage();
+pe.on('pageerror', (e) => errors.push('en: ' + e.message));
+await pe.goto(BASE); await pe.waitForSelector('#em');
+ok(await pe.evaluate(() => document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en'), 'english phone gets English LTR');
+const lt = await pe.textContent('.login-card');
+ok(/Kaydly/.test(lt) && !/[\u0621-\u064A]/.test(lt), 'login screen fully English: ' + lt.replace(/\s+/g, ' ').slice(0, 90));
+await pe.screenshot({ path: `${OUT}/19-login-en.png` });
+await pe.fill('#em', 'ali@test.om'); await pe.click('button[type=submit]'); await pe.fill('#code', '123456');
+await pe.waitForSelector('.hero');
+const nt = await pe.textContent('#nav');
+ok(!/[\u0621-\u064A]/.test(nt), 'app navigation fully English: ' + nt.replace(/\s+/g, ' '));
+await pe.screenshot({ path: `${OUT}/20-home-en.png` });
+await pe.click('[data-nav=more]'); await pe.waitForSelector('.actions-row');
+const mt = await pe.$eval('#main', (e) => e.innerText);
+// العربي الباقي لازم يكون بيانات المستخدم نفسه (اسم المساحة والتصنيفات والأسماء)، مو نصوص التطبيق
+const CAT = new Set(JSON.parse(fs.readFileSync(new URL('../../web/i18n/catalog.json', import.meta.url))).s);
+const userCats = new Set((await db.query('select name from categories')).rows.map((r) => r.name));
+const arLeft = mt.split('\n').map((x) => x.trim()).filter((x) => CAT.has(x) && !userCats.has(x));
+ok(arLeft.length === 0 && !/اختر|خطتك|موظف/.test(mt), 'settings screen: no untranslated app text left: ' + arLeft.slice(0, 8).join(' | '));
+await pe.screenshot({ path: `${OUT}/21-settings-en.png`, fullPage: true });
+await pe.goto(BASE + '?lang=zh'); await pe.waitForSelector('.hero');
+ok(await pe.evaluate(() => document.documentElement.lang === 'zh') && !/[\u0621-\u064A]/.test(await pe.textContent('#nav')), 'Chinese loads from link ?lang=zh');
+await pe.screenshot({ path: `${OUT}/22-home-zh.png` });
+await pe.goto(BASE + 'about.html?lang=ur'); await pe.waitForSelector('#plans .plan');
+ok(await pe.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ur'), 'Urdu public page is RTL');
+await pe.goto(BASE + 'about.html?lang=es'); await pe.waitForSelector('#plans .plan');
+const ab = await pe.$eval('body', (e) => e.innerText);
+ok((ab.match(/[\u0621-\u064A]+/g) || []).length === 0, 'Spanish public page has no Arabic left');
+await pe.screenshot({ path: `${OUT}/23-about-es.png` });
+await ctxE.close();
+const tr = await db.query("select trial_until - created_at as d from public.workspaces where trial_until is not null order by created_at desc limit 1");
+ok(!tr.rows.length || tr.rows[0].d.days <= 3, 'new trials are 3 days');
+
 await page.click('[data-nav=more]');
 await page.click('[data-act=theme]'); await page.click('[data-act=theme]');
 await page.click('[data-nav=home]');

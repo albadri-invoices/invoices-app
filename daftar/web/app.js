@@ -8,46 +8,51 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toLatin = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const KIND = { invoice: 'فاتورة', electricity: 'كهرباء', water: 'ماء', receipt: 'سند / إيصال', lease: 'عقد إيجار', lease_cancel: 'إلغاء عقد', warranty: 'ضمان', other: 'أخرى' };
-const ROLE = { owner: 'مالك', editor: 'محرر', viewer: 'مشاهد', accountant: 'محاسب' };
-const ROLE_HINT = { editor: 'يرفع ويعدّل', viewer: 'يشوف بس', accountant: 'يشوف ويصدّر للمحاسبة' };
+const MONTHS = [T("يناير"), T("فبراير"), T("مارس"), T("أبريل"), T("مايو"), T("يونيو"), T("يوليو"), T("أغسطس"), T("سبتمبر"), T("أكتوبر"), T("نوفمبر"), T("ديسمبر")];
+const KIND = { invoice: T("فاتورة"), electricity: T("كهرباء"), water: T("ماء"), receipt: T("سند / إيصال"), lease: T("عقد إيجار"), lease_cancel: T("إلغاء عقد"), warranty: T("ضمان"), other: T("أخرى") };
+const ROLE = { owner: T("مالك"), editor: T("محرر"), viewer: T("مشاهد"), accountant: T("محاسب") };
+const ROLE_HINT = { editor: T("يرفع ويعدّل"), viewer: T("يشوف بس"), accountant: T("يشوف ويصدّر للمحاسبة") };
 // الخدمات: كل مستخدم يختار اللي تناسبه، ويقدر يضيف خدمات خاصة باسمه
 const SERVICES = {
-  invoices: { name: 'الفواتير والمشتريات', hint: 'فواتير المحلات والمصاريف اليومية', ico: 'invoice', kinds: ['invoice', 'other'] },
-  utilities: { name: 'الكهرباء والماء', hint: 'فواتير الخدمات الشهرية لكل حساب', ico: 'electricity', kinds: ['electricity', 'water'] },
-  rentals: { name: 'العقارات والإيجارات', hint: 'العقود والمستأجرين والإيجار المتأخر', ico: 'lease', kinds: ['lease', 'lease_cancel'] },
-  receipts: { name: 'السندات والإيصالات', hint: 'سندات القبض والصرف', ico: 'receipt', kinds: ['receipt'] },
-  warranties: { name: 'الضمانات', hint: 'تنبيه قبل ما ينتهي ضمان أي جهاز', ico: 'warranty', kinds: ['warranty'] }
+  invoices: { name: T("الفواتير والمشتريات"), hint: T("فواتير المحلات والمصاريف اليومية"), ico: 'invoice', kinds: ['invoice', 'other'] },
+  utilities: { name: T("الكهرباء والماء"), hint: T("فواتير الخدمات الشهرية لكل حساب"), ico: 'electricity', kinds: ['electricity', 'water'] },
+  rentals: { name: T("العقارات والإيجارات"), hint: T("العقود والمستأجرين والإيجار المتأخر"), ico: 'lease', kinds: ['lease', 'lease_cancel'] },
+  receipts: { name: T("السندات والإيصالات"), hint: T("سندات القبض والصرف"), ico: 'receipt', kinds: ['receipt'] },
+  warranties: { name: T("الضمانات"), hint: T("تنبيه قبل ما ينتهي ضمان أي جهاز"), ico: 'warranty', kinds: ['warranty'] }
 };
 const KIND_SVC = {}; for (const [k, v] of Object.entries(SERVICES)) for (const x of v.kinds) KIND_SVC[x] = k;
-const CAT_IDEAS = ['صيانة', 'سيارات', 'مدارس', 'علاج', 'اشتراكات', 'سفر', 'مقاولات', 'رواتب'];
+const CAT_IDEAS = [T("صيانة"), T("سيارات"), T("مدارس"), T("علاج"), T("اشتراكات"), T("سفر"), T("مقاولات"), T("رواتب")];
 // صلاحيات الموظفين
 const PERMS = [
-  ['upload', 'يرفع مستندات', 'يصوّر ويرفع ويدخل الفواتير'],
-  ['edit', 'يعدّل كل المستندات', 'يعدّل ويراجع اللي رفعه غيره'],
-  ['delete', 'يحذف', 'حذف المستندات وصورها'],
-  ['props', 'يدير العقارات', 'إضافة وتعديل العقارات والوحدات'],
-  ['export', 'يصدّر التقارير', 'تنزيل Excel للمحاسب']
+  ['upload', T("يرفع مستندات"), T("يصوّر ويرفع ويدخل الفواتير")],
+  ['edit', T("يعدّل كل المستندات"), T("يعدّل ويراجع اللي رفعه غيره")],
+  ['delete', T("يحذف"), T("حذف المستندات وصورها")],
+  ['props', T("يدير العقارات"), T("إضافة وتعديل العقارات والوحدات")],
+  ['export', T("يصدّر التقارير"), T("تنزيل Excel للمحاسب")]
 ];
 const PRESETS = {
-  entry: ['مدخل بيانات', { upload: true, edit: false, delete: false, props: false, export: false }],
-  accountant: ['محاسب', { upload: false, edit: false, delete: false, props: false, export: true }],
-  manager: ['مدير', { upload: true, edit: true, delete: true, props: true, export: true }],
-  viewer: ['مشاهد', { upload: false, edit: false, delete: false, props: false, export: false }]
+  entry: [T("مدخل بيانات"), { upload: true, edit: false, delete: false, props: false, export: false }],
+  accountant: [T("محاسب"), { upload: false, edit: false, delete: false, props: false, export: true }],
+  manager: [T("مدير"), { upload: true, edit: true, delete: true, props: true, export: true }],
+  viewer: [T("مشاهد"), { upload: false, edit: false, delete: false, props: false, export: false }]
 };
 const ROLE_P = { editor: ['upload', 'edit', 'props', 'export'], accountant: ['export'], viewer: [] };
 const PLANS = window.DAFTAR_PLANS || [];
-const PLAN = Object.fromEntries(PLANS.map(p => [p.id, [p.name, p.scans, p.users, p.price]]));
-if (!PLAN.free) Object.assign(PLAN, { free: ['مجانية', 30, 1, 0], basic: ['أساسية', 300, 3], pro: ['احترافية', 2000, 10], office: ['مكاتب', 10000, 25] });
+const PLAN = Object.fromEntries(PLANS.map(p => [p.id, [T(p.name), p.scans, p.users, p.price]]));
+if (!PLAN.free) Object.assign(PLAN, { free: [T("مجانية"), 30, 1, 0], basic: [T("أساسية"), 300, 3], pro: [T("احترافية"), 2000, 10], office: [T("مكاتب"), 10000, 25] });
 const FAQ = window.DAFTAR_FAQ || [];
 // أثناء التجربة المجانية تشتغل المساحة كأنها احترافية
 const trialDays = w => w && w.plan === 'free' && w.trial_until ? Math.ceil((new Date(w.trial_until) - Date.now()) / 864e5) : 0;
 const effPlan = w => trialDays(w) > 0 ? 'pro' : (w && w.plan) || 'free';
-const DIR = { out: 'مصروف', in: 'دخل', none: 'للعلم فقط' };
-const CUR_AR = { OMR: 'ر.ع', SAR: 'ر.س', AED: 'د.إ', BHD: 'د.ب', KWD: 'د.ك', QAR: 'ر.ق', USD: '$' };
-const DEC = c => (c === 'OMR' || c === 'BHD' || c === 'KWD') ? 3 : 2;
-const fmtN = (n, cur = 'OMR') => (n == null || n === '' || !isFinite(+n)) ? '—'
+const DIR = { out: T("مصروف"), in: T("دخل"), none: T("للعلم فقط") };
+const CUR_AR = { OMR: T("ر.ع"), SAR: T("ر.س"), AED: T("د.إ"), BHD: T("د.ب"), KWD: T("د.ك"), QAR: T("ر.ق"), USD: '$', EUR: '€', GBP: '£', INR: '₹', PKR: 'Rs', EGP: 'E£', JOD: 'JD', MAD: 'MAD', TRY: '₺', IDR: 'Rp', MYR: 'RM', PHP: '₱', CNY: '¥', JPY: '¥', KRW: '₩', NGN: '₦', KES: 'KSh', ZAR: 'R', BRL: 'R$', MXN: 'MX$', CAD: 'C$', AUD: 'A$', CHF: 'CHF', RUB: '₽', BDT: '৳' };
+// العملة الافتراضية حسب بلد الجوال (الشخص يقدر يغيّرها لكل مستند)
+const REGION_CUR = { OM: 'OMR', SA: 'SAR', AE: 'AED', BH: 'BHD', KW: 'KWD', QA: 'QAR', US: 'USD', GB: 'GBP', IN: 'INR', PK: 'PKR', EG: 'EGP', JO: 'JOD', MA: 'MAD', TR: 'TRY', ID: 'IDR', MY: 'MYR', PH: 'PHP', CN: 'CNY', JP: 'JPY', KR: 'KRW', NG: 'NGN', KE: 'KES', ZA: 'ZAR', BR: 'BRL', MX: 'MXN', CA: 'CAD', AU: 'AUD', CH: 'CHF', RU: 'RUB', BD: 'BDT', DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR', IE: 'EUR', PT: 'EUR', FI: 'EUR', GR: 'EUR' };
+const DEF_CUR = (() => { let saved = null; try { saved = localStorage.getItem('kaydly.cur'); } catch (e) {} if (saved && CUR_AR[saved]) return saved;
+  for (const l of navigator.languages || [navigator.language || '']) { const m = /[-_]([A-Z]{2})$/i.exec(l); if (m && REGION_CUR[m[1].toUpperCase()]) return REGION_CUR[m[1].toUpperCase()]; }
+  return (window.KAYDLY_LANG || 'ar') === 'ar' ? 'OMR' : 'USD'; })();
+const DEC = c => (c === 'OMR' || c === 'BHD' || c === 'KWD' || c === 'JOD') ? 3 : (c === 'JPY' || c === 'KRW' || c === 'IDR') ? 0 : 2;
+const fmtN = (n, cur = DEF_CUR) => (n == null || n === '' || !isFinite(+n)) ? '—'
   : (+n).toLocaleString('en-US', { minimumFractionDigits: DEC(cur), maximumFractionDigits: DEC(cur) });
 const fmtD = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 // أرقام وتواريخ معزولة عشان ما يتلخبط ترتيبها داخل النص العربي
@@ -110,9 +115,9 @@ const docSvc = d => d.category_id ? 'c:' + d.category_id : (KIND_SVC[d.kind] || 
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || '';
 const relTime = t => {
   const m = Math.round((Date.now() - new Date(t).getTime()) / 6e4);
-  if (m < 1) return 'الحين'; if (m < 60) return `قبل ${m} د`;
-  const h = Math.round(m / 60); if (h < 24) return `قبل ${h} س`;
-  if (h < 48) return 'أمس'; return fmtD(new Date(t).toISOString().slice(0, 10));
+  if (m < 1) return T("الحين"); if (m < 60) return T("قبل {n} د", { n: m });
+  const h = Math.round(m / 60); if (h < 24) return T("قبل {n} س", { n: h });
+  if (h < 48) return T("أمس"); return fmtD(new Date(t).toISOString().slice(0, 10));
 };
 const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
 const isOwner = () => S.role === 'owner';
@@ -166,11 +171,11 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
 }
 const errMsg = e => {
-  if (!e) return 'صار خطأ';
-  if (!navigator.onLine) return 'ما فيه إنترنت';
+  if (!e) return T("صار خطأ");
+  if (!navigator.onLine) return T("ما فيه إنترنت");
   const m = e.message || String(e);
-  if (/JWT|token is expired|not authenticated/i.test(m)) return 'انتهت الجلسة، سجّل دخولك مرة ثانية';
-  if (/Failed to fetch|NetworkError/i.test(m)) return 'تعذر الاتصال بالخادم';
+  if (/JWT|token is expired|not authenticated/i.test(m)) return T("انتهت الجلسة، سجّل دخولك مرة ثانية");
+  if (/Failed to fetch|NetworkError/i.test(m)) return T("تعذر الاتصال بالخادم");
   return m.length > 160 ? m.slice(0, 160) : m;
 };
 function sheet(html, onClose) {
@@ -202,11 +207,11 @@ async function boot() {
   let linkErr = '';
   if (qs.get('token_hash')) {
     const { error } = await sb.auth.verifyOtp({ token_hash: qs.get('token_hash'), type: qs.get('type') || 'email' });
-    if (error) linkErr = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة';
+    if (error) linkErr = T("الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة");
     history.replaceState(null, '', location.pathname);
   } else if (qs.get('code')) {
     const { error } = await sb.auth.exchangeCodeForSession(qs.get('code'));
-    if (error) linkErr = 'الرابط انفتح في متصفح غير اللي طلبت منه الدخول. اكتب بريدك هنا واطلب رسالة جديدة، وافتحها بنفس المتصفح.';
+    if (error) linkErr = T("الرابط انفتح في متصفح غير اللي طلبت منه الدخول. اكتب بريدك هنا واطلب رسالة جديدة، وافتحها بنفس المتصفح.");
     history.replaceState(null, '', location.pathname);
   }
   const fromLink = /access_token=/.test(location.hash);
@@ -218,42 +223,42 @@ async function boot() {
   if (/access_token=|error_description=/.test(location.hash)) {
     const m = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
     history.replaceState(null, '', location.pathname);
-    if (m && !data.session) linkErr = 'الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة';
+    if (m && !data.session) linkErr = T("الرابط انتهت صلاحيته أو استُخدم، اطلب رسالة جديدة");
   }
   if (data.session) {
     S.session = data.session; S.user = data.session.user;
-    if (fromLink || qs.get('code') || qs.get('token_hash')) toast('تم تسجيل دخولك ✓');
+    if (fromLink || qs.get('code') || qs.get('token_hash')) toast(T("تم تسجيل دخولك ✓"));
     await afterLogin();
   } else { renderLogin(); if (linkErr) $('#lerr').textContent = linkErr; }
 }
 
 function renderSetup() {
-  $('#app').innerHTML = `<div class="setup c3d"><h1>دفتر</h1><p>التطبيق جاهز، بس ما تم ربطه بالخادم بعد.</p>
-    <p class="muted">املأ رابط المشروع والمفتاح العام في ملف <bdi>config.js</bdi>.</p></div>`;
+  $('#app').innerHTML = `<div class="setup c3d"><h1>Kaydly</h1><p>${T("التطبيق جاهز، بس ما تم ربطه بالخادم بعد.")}</p>
+    <p class="muted">${T("املأ رابط المشروع والمفتاح العام في ملف")} <bdi>config.js</bdi>.</p></div>`;
 }
 
 function renderLogin(step = 'email', email = '') {
   const join = lsGet('join');
   $('#app').innerHTML = `<div class="login"><form class="login-card c3d" id="loginForm" novalidate>
     <img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:20px">
-    <h1>دفتر</h1>
-    <p class="muted" style="margin:0">${join ? 'وصلتك دعوة للانضمام. سجّل دخولك بنفس البريد اللي وصلته الدعوة.' : 'فواتيرك وعقود الإيجار في مكان واحد، مرتبة حسب كل عقار.'}</p>
+    <h1>Kaydly</h1>
+    <p class="muted" style="margin:0">${join ? T("وصلتك دعوة للانضمام. سجّل دخولك بنفس البريد اللي وصلته الدعوة.") : T("فواتيرك وعقود الإيجار في مكان واحد، مرتبة حسب كل عقار.")}</p>
     ${step === 'email' ? `
-      <div class="field" style="width:100%"><label for="em">بريدك الإلكتروني</label>
+      <div class="field" style="width:100%"><label for="em">${T("بريدك الإلكتروني")}</label>
         <input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" required value="${esc(email)}" autofocus></div>
-      <button class="btn primary" style="width:100%" type="submit">أرسل لي رمز الدخول</button>
-      <p class="meta">بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.${window.DAFTAR_TRIAL_DAYS ? `<br><strong>أول ${window.DAFTAR_TRIAL_DAYS} يوم مجاناً بكل الميزات.</strong>` : ''}</p>`
+      <button class="btn primary" style="width:100%" type="submit">${T("أرسل لي رمز الدخول")}</button>
+      <p class="meta">${T("بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.")}${window.DAFTAR_TRIAL_DAYS ? `<br><strong>${T("أول {n} أيام مجاناً بكل الميزات.", { n: window.DAFTAR_TRIAL_DAYS })}</strong>` : ''}</p>`
     : `
-      <p style="margin:0">أرسلنا رسالة إلى <bdi dir="ltr">${esc(email)}</bdi></p>
-      <div class="banner" style="margin:0;text-align:start">افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك دفتر وأنت داخل مباشرة.<br>
-        إذا كانت الرسالة فيها رمز من 6 أرقام، اكتبه هنا.</div>
-      <p class="meta" style="margin:0">ما وصلت؟ شيّك على البريد غير المهم (Junk / Spam).</p>
-      <div class="field" style="width:100%"><label for="code">رمز الدخول</label>
+      <p style="margin:0">${T("أرسلنا رسالة إلى")} <bdi dir="ltr">${esc(email)}</bdi></p>
+      <div class="banner" style="margin:0;text-align:start">${T("افتح الرسالة واضغط الرابط اللي فيها (مثل «Confirm email address» أو «Log In»). بيفتح لك Kaydly وأنت داخل مباشرة.")}<br>
+        ${T("إذا كانت الرسالة فيها رمز من 6 أرقام، اكتبه هنا.")}</div>
+      <p class="meta" style="margin:0">${T("ما وصلت؟ شيّك على البريد غير المهم (Junk / Spam).")}</p>
+      <div class="field" style="width:100%"><label for="code">${T("رمز الدخول")}</label>
         <input id="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></div>
-      <button class="btn primary" style="width:100%" type="submit">دخول</button>
-      <button class="btn ghost small" type="button" id="back">غيّر البريد أو أعد الإرسال</button>`}
+      <button class="btn primary" style="width:100%" type="submit">${T("دخول")}</button>
+      <button class="btn ghost small" type="button" id="back">${T("غيّر البريد أو أعد الإرسال")}</button>`}
     <p class="err" id="lerr"></p>
-    <p class="meta login-links"><a href="about.html">وش هو دفتر؟</a> · <a href="about.html#pricing">الأسعار</a> · <a href="about.html#faq">أسئلة شائعة</a> · <a href="privacy.html">الخصوصية</a></p></form></div>`;
+    <p class="meta login-links"><a href="about.html">${T("وش هو Kaydly؟")}</a> · <a href="about.html#pricing">${T("الأسعار")}</a> · <a href="about.html#faq">${T("أسئلة شائعة")}</a> · <a href="privacy.html">${T("الخصوصية")}</a> · <a href="#" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</a></p></form></div>`;
   const form = $('#loginForm');
   if (step === 'code') {
     $('#back').onclick = () => renderLogin('email', email);
@@ -266,15 +271,15 @@ function renderLogin(step = 'email', email = '') {
     try {
       if (step === 'email') {
         const em = $('#em').value.trim().toLowerCase();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('اكتب البريد بشكل صحيح');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error(T("اكتب البريد بشكل صحيح"));
         const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-        if (error) throw error.status === 429 ? new Error('انتظر شوي قبل ما تطلب رمز جديد') : error;
+        if (error) throw error.status === 429 ? new Error(T("انتظر شوي قبل ما تطلب رمز جديد")) : error;
         renderLogin('code', em);
       } else {
         const code = $('#code').value;
-        if (code.length !== 6) throw new Error('الرمز 6 أرقام');
+        if (code.length !== 6) throw new Error(T("الرمز 6 أرقام"));
         const { data, error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
-        if (error) throw new Error('الرمز غير صحيح أو انتهت صلاحيته');
+        if (error) throw new Error(T("الرمز غير صحيح أو انتهت صلاحيته"));
         S.session = data.session; S.user = data.user;
         await afterLogin();
       }
@@ -289,7 +294,7 @@ async function afterLogin() {
     const { data, error } = await sb.rpc('accept_invite', { p_token: join });
     lsSet('join', null);
     if (error) toast(errMsg(error), 6000);
-    else { lsSet('ws', data); toast('تم انضمامك للمساحة ✓'); }
+    else { lsSet('ws', data); toast(T("تم انضمامك للمساحة ✓")); }
   }
   await loadWorkspaces();
   if (!S.wss.length) return renderOnboard();
@@ -312,13 +317,13 @@ async function loadWorkspaces() {
 
 function renderOnboard(again = false) {
   $('#app').innerHTML = `<div class="login"><form class="login-card c3d" id="ob">
-    <div class="steps" aria-label="الخطوة 1 من 2"><i class="on"></i><i></i></div>
-    <h1>${again ? 'مساحة جديدة' : 'أهلاً فيك 👋'}</h1>
-    <p class="muted" style="margin:0">${again ? 'كل مساحة لها مستنداتها وأعضاؤها الخاصين.' : 'خلنا نسوي مساحتك الخاصة. محد يشوفها غيرك إلا اللي تدعوهم.'}</p>
-    <div class="field" style="width:100%"><label for="wsn">اسم المساحة</label>
-      <input id="wsn" maxlength="80" placeholder="مثلاً: عقارات العائلة" autofocus required></div>
-    <button class="btn primary" style="width:100%" type="submit">ابدأ</button>
-    ${again ? '<button class="btn ghost small" type="button" id="obc">رجوع</button>' : '<button class="btn ghost small" type="button" id="obo">تسجيل خروج</button>'}
+    <div class="steps" aria-label="${T("الخطوة 1 من")} 2"><i class="on"></i><i></i></div>
+    <h1>${again ? T("مساحة جديدة") : T("أهلاً فيك 👋")}</h1>
+    <p class="muted" style="margin:0">${again ? T("كل مساحة لها مستنداتها وأعضاؤها الخاصين.") : T("خلنا نسوي مساحتك الخاصة. محد يشوفها غيرك إلا اللي تدعوهم.")}</p>
+    <div class="field" style="width:100%"><label for="wsn">${T("اسم المساحة")}</label>
+      <input id="wsn" maxlength="80" placeholder="${T("مثلاً: عقارات العائلة")}" autofocus required></div>
+    <button class="btn primary" style="width:100%" type="submit">${T("ابدأ")}</button>
+    ${again ? `<button class="btn ghost small" type="button" id="obc">${T("رجوع")}</button>` : `<button class="btn ghost small" type="button" id="obo">${T("تسجيل خروج")}</button>`}
     <p class="err" id="oberr"></p></form></div>`;
   if (again) $('#obc').onclick = () => render();
   else $('#obo').onclick = () => sb.auth.signOut();
@@ -336,8 +341,8 @@ function renderOnboard(again = false) {
 function svcPicker(sel, cats) {
   return `<div class="svc-grid">${Object.entries(SERVICES).map(([k, v]) => `<button type="button" class="svc-card c3d" data-svc="${k}" aria-pressed="${sel.includes(k)}">
       ${ico(v.ico)}<span class="svc-txt"><strong>${v.name}</strong><span>${v.hint}</span></span><span class="tick" aria-hidden="true">✓</span></button>`).join('')}</div>
-    <div class="h-sec" style="margin:6px 0 0"><h2 style="font-size:16px">خدمة خاصة فيك؟</h2></div>
-    <div class="addcat"><input class="input" id="catn" maxlength="40" placeholder="اكتب اسمها، مثل: صيانة"><button type="button" class="btn" data-act="catadd">${I.plus}إضافة</button></div>
+    <div class="h-sec" style="margin:6px 0 0"><h2 style="font-size:16px">${T("خدمة خاصة فيك؟")}</h2></div>
+    <div class="addcat"><input class="input" id="catn" maxlength="40" placeholder="${T("اكتب اسمها، مثل: صيانة")}"><button type="button" class="btn" data-act="catadd">${I.plus}${T("إضافة")}</button></div>
     <div class="filters-row wrap" id="catl">${cats.map(c => `<button type="button" class="chip on" data-catrm="${esc(c)}">${esc(c)} ✕</button>`).join('')}
       ${CAT_IDEAS.filter(x => !cats.includes(x)).slice(0, 6).map(x => `<button type="button" class="chip ghost" data-idea="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>`;
 }
@@ -353,22 +358,22 @@ function renderServicesSetup(wsId, wsName) {
   const st = { sel: ['invoices', 'utilities'], cats: [] };
   const draw = () => {
     $('#app').innerHTML = `<div class="login"><form class="login-card c3d wide" id="svf">
-      <div class="steps" aria-label="الخطوة 2 من 2"><i class="on"></i><i class="on"></i></div>
-      <h1>وش تبغى ترتّب في «${esc(wsName)}»؟</h1>
-      <p class="muted" style="margin:0">اختر الخدمات اللي تناسبك، والباقي نخفيه عنك. تقدر تغيّرها أي وقت من الإعدادات.</p>
+      <div class="steps" aria-label="${T("الخطوة 2 من")} 2"><i class="on"></i><i class="on"></i></div>
+      <h1>${T("وش تبغى ترتّب في")} «${esc(wsName)}»؟</h1>
+      <p class="muted" style="margin:0">${T("اختر الخدمات اللي تناسبك، والباقي نخفيه عنك. تقدر تغيّرها أي وقت من الإعدادات.")}</p>
       ${svcPicker(st.sel, st.cats)}
-      <button class="btn primary" style="width:100%" type="submit">يلا نبدأ</button>
+      <button class="btn primary" style="width:100%" type="submit">${T("يلا نبدأ")}</button>
       <p class="err" id="sverr"></p></form></div>`;
     bindSvcPicker(st, draw);
     $('#svf').onsubmit = async e => {
       e.preventDefault();
-      if (!st.sel.length && !st.cats.length) { $('#sverr').textContent = 'اختر خدمة وحدة على الأقل'; return; }
+      if (!st.sel.length && !st.cats.length) { $('#sverr').textContent = T("اختر خدمة وحدة على الأقل"); return; }
       const btn = e.submitter || $('#svf button[type=submit]'); btn.disabled = true;
       const r = await sb.rpc('set_services', { p_ws: wsId, p_services: st.sel });
       if (!r.error && st.cats.length) await sb.from('categories').insert(st.cats.map(name => ({ workspace_id: wsId, name })));
       await loadWorkspaces();
       await openWorkspace(wsId);
-      toast('مساحتك جاهزة ✓ صوّر أول فاتورة');
+      toast(T("مساحتك جاهزة ✓ صوّر أول فاتورة"));
     };
   };
   draw();
@@ -465,7 +470,7 @@ function startRealtime() {
     S.chan.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity', filter: 'workspace_id=eq.' + id }, p => {
       const a = p.new; if (!a || S.activity.some(x => x.id === a.id)) return;
       S.activity.unshift(a); S.activity = S.activity.slice(0, 100); S.fresh.add(a.id);
-      if (a.actor !== S.user.id && a.entity === 'document') toast(`${a.actor_name || 'عضو'} ${actVerb(a)}: ${a.title || ''}`);
+      if (a.actor !== S.user.id && a.entity === 'document') toast(`${a.actor_name || T("عضو")} ${actVerb(a)}: ${a.title || ''}`);
       if (S.view === 'home' || S.view === 'live') render(true);
       setTimeout(() => S.fresh.delete(a.id), 4000);
     });
@@ -482,7 +487,7 @@ function render(keep) {
     $('#app').innerHTML = `<div class="shell">
       <header class="topbar" id="top"></header>
       <main id="main"></main>
-      <nav class="nav c3d" id="nav" aria-label="التنقل"></nav></div>`;
+      <nav class="nav c3d" id="nav" aria-label="${T("التنقل")}"></nav></div>`;
   }
   renderTop(); renderNav();
   const y = keep ? window.scrollY : 0;
@@ -498,18 +503,18 @@ function renderTop() {
   const t = $('#top'); if (!t || !S.ws) return;
   const initial = (S.user.email || '?').trim()[0].toUpperCase();
   const st = !S.online ? 'off' : (S.loading || S.qRunning) ? 'busy' : '';
-  t.innerHTML = `<div class="brandmark"><img src="icons/icon-192.png" alt=""><div><div>دفتر</div><div class="wsname">${esc(S.ws.name)}</div></div></div>
+  t.innerHTML = `<div class="brandmark"><img src="icons/icon-192.png" alt=""><div><div>Kaydly</div><div class="wsname">${esc(S.ws.name)}</div></div></div>
     <span class="sp"></span>
-    <span class="sync ${st}"><i></i><span>${!S.online ? 'بدون إنترنت' : st ? 'جاري التحديث' : 'محدّث'}</span></span>
-    <button class="avatar" data-nav="more" aria-label="الحساب">${esc(initial)}</button>`;
+    <span class="sync ${st}"><i></i><span>${!S.online ? T("بدون إنترنت") : st ? T("جاري التحديث") : T("محدّث")}</span></span>
+    <button class="avatar" data-nav="more" aria-label="${T("الحساب")}">${esc(initial)}</button>`;
 }
 function renderNav() {
   const n = $('#nav'); if (!n) return;
   const rev = S.docs.filter(d => d.needs_review).length;
   const b = (v, ic, l, badge) => `<button data-nav="${v}" ${S.view === v ? 'aria-current="page"' : ''}>${ic}<span>${l}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
-  n.innerHTML = b('home', I.home, 'الرئيسية') + b('docs', I.docs, 'المستندات', rev || '') +
-    (can('upload') ? `<button class="fab" data-nav="upload" aria-label="رفع مستندات">${I.cam}</button>` : b('export', I.dl, 'تصدير')) +
-    (svcOn('rentals') ? b('props', I.build, 'عقاراتي') : b('live', I.live, 'الحركات')) + b('more', I.more, 'الإعدادات');
+  n.innerHTML = b('home', I.home, T("الرئيسية")) + b('docs', I.docs, T("المستندات"), rev || '') +
+    (can('upload') ? `<button class="fab" data-nav="upload" aria-label="${T("رفع مستندات")}">${I.cam}</button>` : b('export', I.dl, T("تصدير"))) +
+    (svcOn('rentals') ? b('props', I.build, T("عقاراتي")) : b('live', I.live, T("الحركات"))) + b('more', I.more, T("الإعدادات"));
   if (S.view === 'upload') { const f = n.querySelector('.fab'); if (f) f.setAttribute('aria-current', 'page'); }
 }
 document.addEventListener('click', e => {
@@ -553,60 +558,60 @@ VIEWS.home = () => {
   const me = (S.members.find(m => m.user_id === S.user.id) || {}).display_name || '';
   const hr = new Date().getHours();
   return `
-  <p class="greet">${hr < 12 ? 'صباح الخير' : 'مساء الخير'}${me ? '، ' + esc(me) : ''} 👋</p>
+  <p class="greet">${hr < 12 ? T("صباح الخير") : T("مساء الخير")}${me ? '، ' + esc(me) : ''} 👋</p>
   <div class="hero">
-    <div><div class="lbl">مصاريف ${MONTHS[now.getMonth()]}</div>
+    <div><div class="lbl">${T("مصاريف")} ${MONTHS[now.getMonth()]}</div>
       <div class="total num">${fmtN(outM, cur)}<small>${CUR_AR[cur] || cur}</small></div>
-      <div class="sub">الدخل هذا الشهر: <bdi class="num">${fmtN(inM, cur)}</bdi></div></div>
+      <div class="sub">${T("الدخل هذا الشهر")}: <bdi class="num">${fmtN(inM, cur)}</bdi></div></div>
     ${typeof HERO_SVG !== 'undefined' ? HERO_SVG : ''}
     <div class="chips">
-      <span class="chip">${S.docs.length} مستند</span>
-      ${rev ? `<button class="chip" data-act="rev">${rev} تحتاج مراجعة</button>` : ''}
-      <span class="chip">${S.units.length} وحدة</span>
+      <span class="chip">${S.docs.length} ${T("مستند")}</span>
+      ${rev ? `<button class="chip" data-act="rev">${rev} ${T("تحتاج مراجعة")}</button>` : ''}
+      <span class="chip">${S.units.length} ${T("وحدة")}</span>
     </div>
   </div>
   ${can('upload') ? `<div class="quick">
-    <label class="btn primary">${I.cam}<span>صوّر مستند</span><input type="file" accept="image/*" capture="environment" data-up></label>
-    <label class="btn">${I.img}<span>رفع عدة ملفات</span><input type="file" accept="image/*,application/pdf" multiple data-up></label>
+    <label class="btn primary">${I.cam}<span>${T("صوّر مستند")}</span><input type="file" accept="image/*" capture="environment" data-up></label>
+    <label class="btn">${I.img}<span>${T("رفع عدة ملفات")}</span><input type="file" accept="image/*,application/pdf" multiple data-up></label>
   </div>` : ''}
-  <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>اسأل دفترك</strong><span class="muted">«كم دفعت كهرباء على العمارة في 2025؟»</span></span></button>
-  <div class="h-sec"><h2>خدماتك</h2>${isOwner() ? '<button class="btn ghost small" data-act="svcedit">تعديل</button>' : ''}</div>
+  <button class="askcard c3d" data-nav="ask"><span class="ask-ic">✦</span><span class="r-main"><strong>${T("اسأل")} Kaydly</strong><span class="muted">${T("«كم دفعت كهرباء على العمارة في 2025؟»")}</span></span></button>
+  <div class="h-sec"><h2>${T("خدماتك")}</h2>${isOwner() ? `<button class="btn ghost small" data-act="svcedit">${T("تعديل")}</button>` : ''}</div>
   ${tilesHtml(m0)}
-  <div class="h-sec"><h2>التنبيهات</h2>${S.alerts.length ? `<span class="chip bad">${S.alerts.length}</span>` : ''}</div>
+  <div class="h-sec"><h2>${T("التنبيهات")}</h2>${S.alerts.length ? `<span class="chip bad">${S.alerts.length}</span>` : ''}</div>
   ${alertsHtml()}
-  ${S.v42 ? `<div class="h-sec"><h2><span class="live-dot" aria-hidden="true"></span>مباشر</h2><button class="btn ghost small" data-nav="live">كل الحركات</button></div>
-  ${S.activity.length ? `<div class="rows c3d feed">${S.activity.slice(0, 6).map(actHtml).join('')}</div>` : '<div class="empty c3d small">أي فاتورة تنضاف أو تتعدل من أي عضو أو من الواتساب، بتظهر هنا لحظتها.</div>'}` : ''}
-  <div class="h-sec"><h2>آخر 6 شهور</h2><span class="muted" style="font-size:13px">المصاريف</span></div>
+  ${S.v42 ? `<div class="h-sec"><h2><span class="live-dot" aria-hidden="true"></span>${T("مباشر")}</h2><button class="btn ghost small" data-nav="live">${T("كل الحركات")}</button></div>
+  ${S.activity.length ? `<div class="rows c3d feed">${S.activity.slice(0, 6).map(actHtml).join('')}</div>` : `<div class="empty c3d small">${T("أي فاتورة تنضاف أو تتعدل من أي عضو أو من الواتساب، بتظهر هنا لحظتها.")}</div>`}` : ''}
+  <div class="h-sec"><h2>${T("آخر 6 شهور")}</h2><span class="muted" style="font-size:13px">${T("المصاريف")}</span></div>
   <div class="panel c3d"><div class="bars">${months.map(m => { const v = (byMonth.get(m) || { out: 0 }).out; return `<div class="bar-row"><span>${MONTHS[+m.slice(5) - 1]}</span><div class="bar"><i style="width:${Math.round(v / mx * 100)}%"></i></div><bdi class="num">${fmtN(v, cur)}</bdi></div>`; }).join('')}</div></div>
-  ${recent.length && !S.v42 ? `<div class="h-sec"><h2>آخر ما انرفع</h2><button class="btn ghost small" data-nav="docs">الكل</button></div>
+  ${recent.length && !S.v42 ? `<div class="h-sec"><h2>${T("آخر ما انرفع")}</h2><button class="btn ghost small" data-nav="docs">${T("الكل")}</button></div>
   <div class="rows c3d">${recent.map(rowHtml).join('')}</div>` : S.docs.length ? '' : emptyStart()}
   ${bind(bindRows)}${bind(bindUpInputs)}${bind(bindTiles)}${bind(() => { const r = $('[data-act=rev]'); if (r) r.onclick = () => { S.f.review = true; go('docs'); }; })}${bind(bindAlerts)}`;
 };
 function emptyStart() {
-  return `<div class="empty c3d"><strong>ابدأ بأول مستند</strong>صوّر فاتورة كهرباء أو عقد إيجار، والنظام يقرأه ويرتبه لك.
-    <br><br>${canEdit() ? 'نصيحة: أضف عقاراتك ووحداتك مع أرقام حسابات الكهرباء، عشان الفواتير تنربط فيها تلقائياً.' : ''}</div>`;
+  return `<div class="empty c3d"><strong>${T("ابدأ بأول مستند")}</strong>${T("صوّر فاتورة كهرباء أو عقد إيجار، والنظام يقرأه ويرتبه لك.")}
+    <br><br>${canEdit() ? T("نصيحة: أضف عقاراتك ووحداتك مع أرقام حسابات الكهرباء، عشان الفواتير تنربط فيها تلقائياً.") : ''}</div>`;
 }
 function mainCurrency() {
   const c = {}; for (const d of S.docs) c[d.currency] = (c[d.currency] || 0) + 1;
-  return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || 'OMR';
+  return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || DEF_CUR;
 }
 function alertsHtml() {
-  if (!S.alerts.length) return `<div class="panel c3d muted" style="text-align:center">كل شي تمام، ما فيه تنبيهات ✓</div>`;
+  if (!S.alerts.length) return `<div class="panel c3d muted" style="text-align:center">${T("كل شي تمام، ما فيه تنبيهات")} ✓</div>`;
   const order = { rent_late: 0, lease_ending: 1, bill_spike: 2, dup_amount: 3, warranty_ending: 4, receipt_unlinked: 5 };
   const list = S.alerts.slice().sort((a, b) => (order[a.alert] ?? 9) - (order[b.alert] ?? 9) || String(a.ref_date).localeCompare(String(b.ref_date)));
   const cur = mainCurrency();
   return `<div class="alerts c3d">${list.slice(0, 14).map(a => {
     const where = a.unit_id ? unitName(a.unit_id) : '';
     let cls, ic, t, s;
-    if (a.alert === 'rent_late') { cls = 'late'; ic = '!'; t = `إيجار متأخر: ${esc(a.label || 'مستأجر')}`; s = `${a.n} ${a.n === 1 ? 'شهر' : 'شهور'} · المتبقي ${bN(a.amount, cur)} · من ${bD(a.ref_date)}`; }
-    else if (a.alert === 'lease_ending') { cls = 'ending'; ic = '⏳'; t = `عقد ينتهي بعد ${a.n} يوم`; s = `${esc(a.label || '')} · ينتهي ${bD(a.ref_date)}`; }
-    else if (a.alert === 'bill_spike') { cls = 'spike'; ic = '↑'; t = `فاتورة أعلى بـ ${a.n}% من نفس الشهر السنة الماضية`; s = `حساب ${esc(a.label || '')} · ${monthName(a.ref_date)} · ${bN(a.amount, cur)} مقابل ${bN(a.other_amount, cur)}`; }
-    else if (a.alert === 'dup_amount') { cls = 'spike'; ic = '×2'; t = `نفس المبلغ لنفس المورد مرتين`; s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · الفرق ${a.n} يوم — تأكد إنك ما دفعت مرتين`; }
-    else if (a.alert === 'warranty_ending') { cls = 'ending'; ic = '🛡'; t = `ضمان ينتهي بعد ${a.n} يوم`; s = `${esc(a.label || '')} · ينتهي ${bD(a.ref_date)}`; }
-    else { cls = 'unlinked'; ic = '?'; t = 'سند غير مربوط'; s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · ${bD(a.ref_date)} — ما لقينا الفاتورة أو العقد حقه`; }
+    if (a.alert === 'rent_late') { cls = 'late'; ic = '!'; t = `${T("إيجار متأخر")}: ${esc(a.label || T("مستأجر"))}`; s = `${a.n} ${a.n === 1 ? T("شهر") : T("شهور")} · ${T("المتبقي")} ${bN(a.amount, cur)} · ${T("من")} ${bD(a.ref_date)}`; }
+    else if (a.alert === 'lease_ending') { cls = 'ending'; ic = '⏳'; t = `${T("عقد ينتهي بعد")} ${a.n} ${T("يوم")}`; s = `${esc(a.label || '')} · ${T("ينتهي")} ${bD(a.ref_date)}`; }
+    else if (a.alert === 'bill_spike') { cls = 'spike'; ic = '↑'; t = `${T("فاتورة أعلى بـ")} ${a.n}% ${T("من نفس الشهر السنة الماضية")}`; s = `${T("حساب")} ${esc(a.label || '')} · ${monthName(a.ref_date)} · ${bN(a.amount, cur)} ${T("مقابل")} ${bN(a.other_amount, cur)}`; }
+    else if (a.alert === 'dup_amount') { cls = 'spike'; ic = '×2'; t = `${T("نفس المبلغ لنفس المورد مرتين")}`; s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · ${T("الفرق")} ${a.n} ${T("يوم — تأكد إنك ما دفعت مرتين")}`; }
+    else if (a.alert === 'warranty_ending') { cls = 'ending'; ic = '🛡'; t = `${T("ضمان ينتهي بعد")} ${a.n} ${T("يوم")}`; s = `${esc(a.label || '')} · ${T("ينتهي")} ${bD(a.ref_date)}`; }
+    else { cls = 'unlinked'; ic = '?'; t = T("سند غير مربوط"); s = `${esc(a.label || '')} · ${bN(a.amount, cur)} · ${bD(a.ref_date)} — ${T("ما لقينا الفاتورة أو العقد حقه")}`; }
     const canX = canEdit() && a.alert !== 'rent_late';
     return `<div class="aw"><button class="alert ${cls}" data-doc="${a.doc_id}" data-al="${a.alert}"><span class="dot">${ic}</span><span class="r-main"><span class="a-t">${t}</span><span class="a-s">${s}${where ? ' · ' + esc(where) : ''}</span></span></button>
-      ${canX ? `<button class="a-x" data-dis="${a.alert}|${a.doc_id}" aria-label="إخفاء التنبيه" title="إخفاء">✕</button>` : ''}</div>`;
+      ${canX ? `<button class="a-x" data-dis="${a.alert}|${a.doc_id}" aria-label="${T("إخفاء التنبيه")}" title="${T("إخفاء")}">✕</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function bindAlerts() {
@@ -620,7 +625,7 @@ function bindAlerts() {
     const { error } = await sb.from('alert_dismissals').insert({ workspace_id: S.ws.id, alert, doc_id: doc });
     if (error && error.code !== '23505') return toast(errMsg(error));
     S.alerts = S.alerts.filter(x => !(x.alert === alert && x.doc_id === doc));
-    toast('انخفى التنبيه'); render(true);
+    toast(T("انخفى التنبيه")); render(true);
   });
 }
 
@@ -633,10 +638,10 @@ function rowHtml(d) {
   if (dt) meta.push('<bdi>' + esc(dt) + '</bdi>');
   if (d.unit_id) meta.push(esc(unitName(d.unit_id)));
   const tags = [];
-  if (d.needs_review) tags.push('<span class="tag warn">مراجعة</span>');
-  if (d.direction === 'in') tags.push('<span class="tag t">دخل</span>');
+  if (d.needs_review) tags.push(`<span class="tag warn">${T("مراجعة")}</span>`);
+  if (d.direction === 'in') tags.push(`<span class="tag t">${T("دخل")}</span>`);
   if (d.source === 'qr') tags.push('<span class="tag t">QR</span>');
-  if (d.warranty_until) { const left = Math.round((new Date(d.warranty_until) - new Date(today())) / 864e5); tags.push(left >= 0 ? `<span class="tag ${left <= 45 ? 'warn' : 't'}">ضمان ${left} يوم</span>` : '<span class="tag">ضمان منتهي</span>'); }
+  if (d.warranty_until) { const left = Math.round((new Date(d.warranty_until) - new Date(today())) / 864e5); tags.push(left >= 0 ? `<span class="tag ${left <= 45 ? 'warn' : 't'}">${T("ضمان")} ${left} ${T("يوم")}</span>` : `<span class="tag">${T("ضمان منتهي")}</span>`); }
   const k = KIND[d.kind] ? d.kind : 'invoice';
   return `<button class="row" data-doc="${d.id}">${ico(GLYPH[k] ? k : 'invoice')}
     <span class="r-main"><span class="r-desc">${esc(d.description || KIND[d.kind])}</span>
@@ -663,55 +668,55 @@ function tilesHtml(m0) {
       if (dt === m0) { n++; const a = docAmount(d); if (a != null && d.direction === 'out') sum += +a; }
     }
     return `<button class="tile c3d" data-tile="${t.key}">${ico(t.ico)}<span class="t-name">${esc(t.name)}</span>
-      <span class="t-num num">${sum ? fmtN(sum, cur) : all}</span><span class="t-sub">${sum ? `${n} هذا الشهر` : all === 1 ? 'مستند' : 'مستند'}</span></button>`;
-  }).join('')}${isOwner() || can('edit') ? `<button class="tile add c3d" data-act="svcedit"><span class="plus">${I.plus}</span><span class="t-name">أضف خدمة</span></button>` : ''}</div>`;
+      <span class="t-num num">${sum ? fmtN(sum, cur) : all}</span><span class="t-sub">${sum ? `${n} ${T("هذا الشهر")}` : all === 1 ? T("مستند") : T("مستند")}</span></button>`;
+  }).join('')}${isOwner() || can('edit') ? `<button class="tile add c3d" data-act="svcedit"><span class="plus">${I.plus}</span><span class="t-name">${T("أضف خدمة")}</span></button>` : ''}</div>`;
 }
 function bindTiles() {
   $$('[data-tile]').forEach(b => b.onclick = () => { S.f.kind = b.dataset.tile; S.f.review = false; go('docs'); });
   $$('[data-act=svcedit]').forEach(b => b.onclick = () => openServices());
 }
-const VIA = { whatsapp: 'واتساب', scan: 'قراءة ذكية', app: '' };
+const VIA = { whatsapp: T("واتساب"), scan: T("قراءة ذكية"), app: '' };
 function actVerb(a) {
-  if (a.action === 'join') return 'انضم للمساحة';
-  if (a.entity === 'property') return 'أضاف عقار';
-  if (a.entity === 'unit') return 'أضاف وحدة';
-  return ({ add: 'أضاف', edit: 'عدّل', review: 'راجع', delete: 'حذف' })[a.action] + ' ' + (KIND[a.kind] || 'مستند');
+  if (a.action === 'join') return T("انضم للمساحة");
+  if (a.entity === 'property') return T("أضاف عقار");
+  if (a.entity === 'unit') return T("أضاف وحدة");
+  return ({ add: T("أضاف"), edit: T("عدّل"), review: T("راجع"), delete: T("حذف") })[a.action] + ' ' + (KIND[a.kind] || T("مستند"));
 }
 function actHtml(a) {
-  const who = a.actor && a.actor === S.user.id ? 'أنت' : (a.actor_name || (a.via === 'whatsapp' ? 'واتساب' : 'عضو'));
+  const who = a.actor && a.actor === S.user.id ? T("أنت") : (a.actor_name || (a.via === 'whatsapp' ? T("واتساب") : T("عضو")));
   const k = a.entity === 'document' ? (GLYPH[a.kind] ? a.kind : 'invoice') : a.entity === 'member' ? 'live' : 'lease';
   const open = a.entity === 'document' && a.action !== 'delete' && S.byId.has(a.ref);
   return `<${open ? `button data-doc="${a.ref}"` : 'div'} class="row act ${S.fresh.has(a.id) ? 'fresh' : ''} ${a.action === 'delete' ? 'del' : ''}">${ico(k)}
     <span class="r-main"><span class="r-desc"><strong>${esc(who)}</strong> ${esc(actVerb(a))}</span>
     <span class="r-meta">${a.title && a.action !== 'join' ? `<bdi>${esc(a.title)}</bdi> · ` : ''}${a.category_id && catName(a.category_id) ? `<span class="tag t">${esc(catName(a.category_id))}</span> ` : ''}${VIA[a.via] ? `<span class="tag ${a.via === 'whatsapp' ? 'wa' : 't'}">${VIA[a.via]}</span> ` : ''}<span>${relTime(a.at)}</span></span></span>
-    ${a.amount != null ? `<span class="r-amt"><span class="a num">${fmtN(a.amount, a.currency || 'OMR')}</span><span class="c">${CUR_AR[a.currency] || a.currency || ''}</span></span>` : ''}</${open ? 'button' : 'div'}>`;
+    ${a.amount != null ? `<span class="r-amt"><span class="a num">${fmtN(a.amount, a.currency || DEF_CUR)}</span><span class="c">${CUR_AR[a.currency] || a.currency || ''}</span></span>` : ''}</${open ? 'button' : 'div'}>`;
 }
 VIEWS.live = () => {
   const groups = new Map();
   for (const a of S.activity) { const k = new Date(a.at).toISOString().slice(0, 10); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
   const t = today();
-  return `<div class="h-sec"><h1><span class="live-dot" aria-hidden="true"></span>الحركات</h1></div>
-  <p class="meta" style="margin-top:0">كل اللي يصير في المساحة لحظة بلحظة: مين أضاف، مين عدّل، وش وصل من الواتساب.</p>
-  ${S.activity.length ? [...groups].map(([k, as]) => `<div class="month-h"><h3>${k === t ? 'اليوم' : bD(k)}</h3><span>${as.length}</span></div>
-    <div class="rows c3d feed">${as.map(actHtml).join('')}</div>`).join('') : '<div class="empty c3d"><strong>ما فيه حركات بعد</strong>أول ما تنضاف فاتورة بتظهر هنا.</div>'}
+  return `<div class="h-sec"><h1><span class="live-dot" aria-hidden="true"></span>${T("الحركات")}</h1></div>
+  <p class="meta" style="margin-top:0">${T("كل اللي يصير في المساحة لحظة بلحظة: مين أضاف، مين عدّل، وش وصل من الواتساب.")}</p>
+  ${S.activity.length ? [...groups].map(([k, as]) => `<div class="month-h"><h3>${k === t ? T("اليوم") : bD(k)}</h3><span>${as.length}</span></div>
+    <div class="rows c3d feed">${as.map(actHtml).join('')}</div>`).join('') : `<div class="empty c3d"><strong>${T("ما فيه حركات بعد")}</strong>${T("أول ما تنضاف فاتورة بتظهر هنا.")}</div>`}
   ${bind(bindRows)}`;
 };
 
 /* ---------- إعدادات الخدمات ---------- */
 function openServices() {
   const own = isOwner();
-  const el = sheet(`<div class="flex"><h2 class="grow">خدماتك</h2><button class="btn small ghost" data-x>إغلاق</button></div>
-    <p class="meta" style="margin-top:0">${own ? 'شغّل الخدمات اللي تحتاجها. اللي تطفيها تختفي من الشاشات (المستندات تبقى محفوظة).' : 'الخدمات يغيرها مالك المساحة.'}</p>
+  const el = sheet(`<div class="flex"><h2 class="grow">${T("خدماتك")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    <p class="meta" style="margin-top:0">${own ? T("شغّل الخدمات اللي تحتاجها. اللي تطفيها تختفي من الشاشات (المستندات تبقى محفوظة).") : T("الخدمات يغيرها مالك المساحة.")}</p>
     <div class="list-tight">${Object.entries(SERVICES).map(([k, v]) => `<label class="switch-row">${ico(v.ico)}<span class="grow"><strong>${v.name}</strong><span class="meta">${v.hint}</span></span>
       <input type="checkbox" class="switch" data-svct="${k}" ${svcOn(k) ? 'checked' : ''} ${own && S.v42 ? '' : 'disabled'}></label>`).join('')}</div>
-    <div class="h-sec" style="margin-top:8px"><h2>خدماتك الخاصة</h2></div>
-    <p class="meta" style="margin-top:0">أي فاتورة فيها اسم الخدمة أو كلمة من كلماتها تنضاف لها تلقائياً، حتى اللي توصل من الواتساب (اكتب اسم الخدمة مع الصورة).</p>
+    <div class="h-sec" style="margin-top:8px"><h2>${T("خدماتك الخاصة")}</h2></div>
+    <p class="meta" style="margin-top:0">${T("أي فاتورة فيها اسم الخدمة أو كلمة من كلماتها تنضاف لها تلقائياً، حتى اللي توصل من الواتساب (اكتب اسم الخدمة مع الصورة).")}</p>
     <div class="rows c3d">${S.cats.map(c => `<div class="user-row">${ico('custom')}<div class="grow"><div><strong>${esc(c.name)}</strong></div>
-      <div class="meta">${(c.keywords || []).length ? 'كلمات: ' + c.keywords.map(esc).join('، ') : 'بدون كلمات إضافية'}</div></div>
-      ${can('edit') ? `<button class="btn small" data-catkw="${c.id}">كلمات</button>` : ''}${own ? `<button class="btn small danger" data-catdel="${c.id}">حذف</button>` : ''}</div>`).join('') || '<div class="empty small">ما أضفت خدمة خاصة بعد.</div>'}</div>
-    ${can('edit') && S.v42 ? `<div class="addcat"><input class="input" id="catn2" maxlength="40" placeholder="اسم خدمة جديدة، مثل: سيارات"><button class="btn primary" data-act="catadd2">${I.plus}إضافة</button></div>
+      <div class="meta">${(c.keywords || []).length ? (T("كلمات:") + " ") + c.keywords.map(esc).join('، ') : T("بدون كلمات إضافية")}</div></div>
+      ${can('edit') ? `<button class="btn small" data-catkw="${c.id}">${T("كلمات")}</button>` : ''}${own ? `<button class="btn small danger" data-catdel="${c.id}">${T("حذف")}</button>` : ''}</div>`).join('') || `<div class="empty small">${T("ما أضفت خدمة خاصة بعد.")}</div>`}</div>
+    ${can('edit') && S.v42 ? `<div class="addcat"><input class="input" id="catn2" maxlength="40" placeholder="${T("اسم خدمة جديدة، مثل: سيارات")}"><button class="btn primary" data-act="catadd2">${I.plus}${T("إضافة")}</button></div>
     <div class="filters-row wrap">${CAT_IDEAS.filter(x => !S.cats.some(c => c.name === x)).map(x => `<button class="chip ghost" data-idea2="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>` : ''}
-    ${S.v42 ? '' : '<div class="banner warn">هذي الميزة تحتاج تحديث قاعدة البيانات (نسخة 4.2).</div>'}
+    ${S.v42 ? '' : `<div class="banner warn">${T("هذي الميزة تحتاج تحديث قاعدة البيانات (نسخة 4.2).")}</div>`}
     <p class="err" id="sverr2"></p>`);
   el.querySelector('[data-x]').onclick = closeSheet;
   $$('[data-svct]', el).forEach(c => c.onchange = async () => {
@@ -719,20 +724,20 @@ function openServices() {
     const { data, error } = await sb.rpc('set_services', { p_ws: S.ws.id, p_services: on });
     if (error) { c.checked = !c.checked; return toast(errMsg(error)); }
     S.ws.services = data; const w = S.wss.find(x => x.id === S.ws.id); if (w) w.services = data;
-    toast('تم ✓'); render(true);
+    toast(T("تم ✓")); render(true);
   });
   const addCat = async name => {
     name = (name || '').trim().slice(0, 40); if (!name) return;
     const { data, error } = await sb.from('categories').insert({ workspace_id: S.ws.id, name }).select('id,name,icon,keywords,created_at').single();
-    if (error) { $('#sverr2').textContent = error.code === '23505' ? 'هذي الخدمة موجودة' : errMsg(error); return; }
-    S.cats.push(data); toast(`انضافت «${name}» ✓`); render(true); openServices();
+    if (error) { $('#sverr2').textContent = error.code === '23505' ? T("هذي الخدمة موجودة") : errMsg(error); return; }
+    S.cats.push(data); toast(`${T("انضافت")} «${name}» ✓`); render(true); openServices();
   };
   const a2 = $('[data-act=catadd2]', el);
   if (a2) { a2.onclick = () => addCat($('#catn2').value); $('#catn2').onkeydown = e => { if (e.key === 'Enter') addCat(e.target.value); }; }
   $$('[data-idea2]', el).forEach(b => b.onclick = () => addCat(b.dataset.idea2));
   $$('[data-catdel]', el).forEach(b => b.onclick = async () => {
     const c = S.cats.find(x => x.id === b.dataset.catdel);
-    if (!confirm(`حذف خدمة «${c.name}»؟ المستندات تبقى، بس ترجع لخدمتها الأصلية.`)) return;
+    if (!confirm(`${T("حذف خدمة")} «${c.name}»${T("؟ المستندات تبقى، بس ترجع لخدمتها الأصلية.")}`)) return;
     const { error } = await sb.from('categories').delete().eq('id', c.id);
     if (error) return toast(errMsg(error));
     S.cats = S.cats.filter(x => x.id !== c.id); S.docs.forEach(d => { if (d.category_id === c.id) d.category_id = null; });
@@ -740,7 +745,7 @@ function openServices() {
   });
   $$('[data-catkw]', el).forEach(b => b.onclick = async () => {
     const c = S.cats.find(x => x.id === b.dataset.catkw);
-    const v = prompt(`كلمات «${c.name}» (افصل بينها بفاصلة). أي فاتورة فيها وحدة منها تنضاف للخدمة تلقائياً:`, (c.keywords || []).join('، '));
+    const v = prompt(`${T("كلمات")} «${c.name}» (${T("افصل بينها بفاصلة). أي فاتورة فيها وحدة منها تنضاف للخدمة تلقائياً")}:`, (c.keywords || []).join('، '));
     if (v == null) return;
     const kw = v.split(/[,،\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20);
     const { error } = await sb.from('categories').update({ keywords: kw }).eq('id', c.id);
@@ -761,22 +766,22 @@ VIEWS.docs = () => {
   else list.sort((a, b) => String(b.bill_month || b.doc_date || b.start_date || b.created_at).localeCompare(String(a.bill_month || a.doc_date || a.start_date || a.created_at)));
   const shown = list.slice(0, 300);
   const groups = new Map();
-  for (const d of shown) { const k = (d.bill_month || d.doc_date || d.start_date || d.created_at || '').slice(0, 7) || 'بدون تاريخ'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+  for (const d of shown) { const k = (d.bill_month || d.doc_date || d.start_date || d.created_at || '').slice(0, 7) || T("بدون تاريخ"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
   const kinds = ['all', ...['invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel'].filter(k => svcOn(KIND_SVC[k]) || S.docs.some(d => d.kind === k))];
   if (svcOn('warranties') || S.docs.some(d => d.warranty_until)) kinds.push('warr');
   return `
-  <div class="h-sec"><h1>المستندات</h1>${can('upload') ? `<button class="btn small" data-act="manual">${I.plus}إدخال يدوي</button>` : ''}</div>
-  <div class="searchbar"><input class="input" type="search" id="q" placeholder="ابحث: رقم، اسم، حساب، مستأجر…" value="${esc(f.q)}"></div>
+  <div class="h-sec"><h1>${T("المستندات")}</h1>${can('upload') ? `<button class="btn small" data-act="manual">${I.plus}${T("إدخال يدوي")}</button>` : ''}</div>
+  <div class="searchbar"><input class="input" type="search" id="q" placeholder="${T("ابحث: رقم، اسم، حساب، مستأجر…")}" value="${esc(f.q)}"></div>
   <div class="filters-row">
-    ${kinds.map(k => `<button class="chip" data-kind="${k}" aria-pressed="${f.kind === k}">${k === 'all' ? 'الكل' : k === 'warr' ? 'الضمانات' : KIND[k]}</button>`).join('')}
+    ${kinds.map(k => `<button class="chip" data-kind="${k}" aria-pressed="${f.kind === k}">${k === 'all' ? T("الكل") : k === 'warr' ? T("الضمانات") : KIND[k]}</button>`).join('')}
     ${S.cats.map(c => `<button class="chip cat" data-kind="cat:${c.id}" aria-pressed="${f.kind === 'cat:' + c.id}">${esc(c.name)}</button>`).join('')}
     ${f.kind.startsWith('svc:') && tile ? `<button class="chip" data-kind="${f.kind}" aria-pressed="true">${esc(tile.name)}</button>` : ''}
-    <button class="chip warn" data-act="review" aria-pressed="${f.review}">تحتاج مراجعة</button>
+    <button class="chip warn" data-act="review" aria-pressed="${f.review}">${T("تحتاج مراجعة")}</button>
     ${f.unit ? `<button class="chip" data-act="unitx" aria-pressed="true">${esc(unitName(f.unit))} ✕</button>` : ''}
   </div>
-  <p class="meta">${list.length} مستند${list.length > shown.length ? ` (يظهر أول ${shown.length}، استخدم البحث)` : ''}</p>
+  <p class="meta">${list.length} ${T("مستند")}${list.length > shown.length ? ` (${T("يظهر أول")} ${shown.length}${T("، استخدم البحث)")}` : ''}</p>
   ${shown.length ? [...groups].map(([k, ds]) => `<div class="month-h"><h3>${/^\d{4}-\d{2}$/.test(k) ? monthName(k + '-01') : k}</h3><span>${ds.length}</span></div>
-    <div class="rows c3d">${ds.map(rowHtml).join('')}</div>`).join('') : `<div class="empty c3d"><strong>ما فيه نتائج</strong>جرّب تغيّر البحث أو الفلتر.</div>`}
+    <div class="rows c3d">${ds.map(rowHtml).join('')}</div>`).join('') : `<div class="empty c3d"><strong>${T("ما فيه نتائج")}</strong>${T("جرّب تغيّر البحث أو الفلتر.")}</div>`}
   ${bind(() => {
     bindRows();
     const qi = $('#q'); let t;
@@ -790,13 +795,13 @@ VIEWS.docs = () => {
 
 /* ---------- نافذة المستند ---------- */
 const FD = {
-  doc_no: ['رقم المستند', 'text'], doc_date: ['التاريخ', 'date'], bill_month: ['الشهر', 'month'], description: ['الوصف', 'text', 1],
-  party: ['الجهة / البائع', 'text'], amount: ['المبلغ', 'num'], currency: ['العملة', 'cur'], vat_amount: ['ضريبة القيمة المضافة', 'num'],
-  vat_no: ['الرقم الضريبي', 'text'], account_no: ['رقم الحساب', 'text'], total_payable: ['إجمالي المستحق بالفاتورة', 'num'],
-  service: ['السند لـ', 'svc'], paid_amount: ['المبلغ المدفوع', 'num'], ref_no: ['رقم الفاتورة المدفوعة', 'text'],
-  contract_no: ['رقم العقد', 'text'], landlord: ['المؤجر', 'text'], tenant: ['المستأجر', 'text'], property_text: ['العقار (كما في المستند)', 'text', 1],
-  start_date: ['بداية العقد', 'date'], end_date: ['نهاية العقد', 'date'], monthly_rent: ['الإيجار الشهري', 'num'], cancel_date: ['تاريخ الإلغاء', 'date'],
-  warranty_until: ['الضمان ساري حتى', 'date'], lease_role: ['أنا في هذا العقد', 'role']
+  doc_no: [T("رقم المستند"), 'text'], doc_date: [T("التاريخ"), 'date'], bill_month: [T("الشهر"), 'month'], description: [T("الوصف"), 'text', 1],
+  party: [T("الجهة / البائع"), 'text'], amount: [T("المبلغ"), 'num'], currency: [T("العملة"), 'cur'], vat_amount: [T("ضريبة القيمة المضافة"), 'num'],
+  vat_no: [T("الرقم الضريبي"), 'text'], account_no: [T("رقم الحساب"), 'text'], total_payable: [T("إجمالي المستحق بالفاتورة"), 'num'],
+  service: [T("السند لـ"), 'svc'], paid_amount: [T("المبلغ المدفوع"), 'num'], ref_no: [T("رقم الفاتورة المدفوعة"), 'text'],
+  contract_no: [T("رقم العقد"), 'text'], landlord: [T("المؤجر"), 'text'], tenant: [T("المستأجر"), 'text'], property_text: [T("العقار (كما في المستند)"), 'text', 1],
+  start_date: [T("بداية العقد"), 'date'], end_date: [T("نهاية العقد"), 'date'], monthly_rent: [T("الإيجار الشهري"), 'num'], cancel_date: [T("تاريخ الإلغاء"), 'date'],
+  warranty_until: [T("الضمان ساري حتى"), 'date'], lease_role: [T("أنا في هذا العقد"), 'role']
 };
 const KF = {
   invoice: ['party', 'doc_no', 'doc_date', 'amount', 'currency', 'vat_amount', 'vat_no', 'warranty_until', 'description'],
@@ -810,7 +815,7 @@ const KF = {
 const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent']);
 
 function unitOptions(sel) {
-  return `<option value="">— بدون —</option>` + S.props.map(p => {
+  return `<option value="">— ${T("بدون")} —</option>` + S.props.map(p => {
     const us = S.units.filter(u => u.property_id === p.id);
     return us.length ? `<optgroup label="${esc(p.name)}">${us.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</optgroup>` : '';
   }).join('');
@@ -819,9 +824,9 @@ function fieldHtml(k, d, ro) {
   const [l, t, full] = FD[k]; const v = d[k];
   const dis = ro ? 'disabled' : '';
   let input;
-  if (t === 'cur') input = `<select name="${k}" ${dis}>${Object.keys(CUR_AR).map(c => `<option ${c === (v || 'OMR') ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
-  else if (t === 'svc') input = `<select name="${k}" ${dis}><option value="">—</option>${[['electricity', 'كهرباء'], ['water', 'ماء'], ['rent', 'إيجار'], ['other', 'أخرى']].map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
-  else if (t === 'role') input = `<select name="${k}" ${dis}><option value="">تلقائي</option><option value="landlord" ${v === 'landlord' ? 'selected' : ''}>المؤجر (الإيجار دخل لي)</option><option value="tenant" ${v === 'tenant' ? 'selected' : ''}>المستأجر (الإيجار مصروف علي)</option></select>`;
+  if (t === 'cur') input = `<select name="${k}" ${dis}>${Object.keys(CUR_AR).map(c => `<option ${c === (v || DEF_CUR) ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
+  else if (t === 'svc') input = `<select name="${k}" ${dis}><option value="">—</option>${[['electricity', T("كهرباء")], ['water', T("ماء")], ['rent', T("إيجار")], ['other', T("أخرى")]].map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  else if (t === 'role') input = `<select name="${k}" ${dis}><option value="">${T("تلقائي")}</option><option value="landlord" ${v === 'landlord' ? 'selected' : ''}>${T("المؤجر (الإيجار دخل لي)")}</option><option value="tenant" ${v === 'tenant' ? 'selected' : ''}>${T("المستأجر (الإيجار مصروف علي)")}</option></select>`;
   else if (t === 'month') input = `<input name="${k}" type="month" value="${esc(v ? v.slice(0, 7) : '')}" ${dis}>`;
   else if (t === 'date') input = `<input name="${k}" type="date" value="${esc(v || '')}" ${dis}>`;
   else if (t === 'num') input = `<input name="${k}" inputmode="decimal" dir="ltr" value="${v == null ? '' : esc(v)}" ${dis}>`;
@@ -831,7 +836,7 @@ function fieldHtml(k, d, ro) {
 
 async function openDoc(id) {
   const d = S.byId.get(id);
-  if (!d) { toast('المستند غير موجود (يمكن انحذف)'); return; }
+  if (!d) { toast(T("المستند غير موجود (يمكن انحذف)")); return; }
   editDoc(d);
 }
 
@@ -845,26 +850,26 @@ function editDoc(d0, draft) {
   const linked = d0 && d0.linked_id ? S.byId.get(d0.linked_id) : null;
   const children = d0 ? S.docs.filter(x => x.linked_id === d0.id) : [];
   const el = sheet(`
-    <div class="flex"><h2 class="grow">${isNew ? 'مستند جديد' : esc(d.description || KIND[d.kind])}</h2><button class="btn small ghost" data-x>إغلاق</button></div>
-    ${d0 && d0.image_path ? `<div class="photo" id="ph">جاري تحميل الصورة…</div>` : ''}
-    ${d0 && d0.needs_review ? `<div class="banner warn">يحتاج مراجعة: ${esc([...reasons, d0.link_issue].filter(Boolean).join(' · '))}</div>` : ''}
+    <div class="flex"><h2 class="grow">${isNew ? T("مستند جديد") : esc(d.description || KIND[d.kind])}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    ${d0 && d0.image_path ? `<div class="photo" id="ph">${T("جاري تحميل الصورة…")}</div>` : ''}
+    ${d0 && d0.needs_review ? `<div class="banner warn">${T("يحتاج مراجعة")}: ${esc([...reasons, d0.link_issue].filter(Boolean).join(' · '))}</div>` : ''}
     ${d0 && d0.link_note ? `<div class="note">${esc(d0.link_note)}</div>` : ''}
     ${d0 && d0.note ? `<div class="note">${esc(d0.note)}</div>` : ''}
-    ${linked ? `<button class="btn small" data-open="${linked.id}">مربوط بـ: ${esc(linked.description || KIND[linked.kind])}</button>` : ''}
-    ${children.length ? `<div class="list-tight"><p class="meta">مستندات مربوطة بهذا:</p>${children.map(c => `<button class="btn small" data-open="${c.id}">${esc(c.description || KIND[c.kind])} · ${fmtN(docAmount(c), c.currency)}</button>`).join('')}</div>` : ''}
+    ${linked ? `<button class="btn small" data-open="${linked.id}">${T("مربوط بـ")}: ${esc(linked.description || KIND[linked.kind])}</button>` : ''}
+    ${children.length ? `<div class="list-tight"><p class="meta">${T("مستندات مربوطة بهذا")}:</p>${children.map(c => `<button class="btn small" data-open="${c.id}">${esc(c.description || KIND[c.kind])} · ${fmtN(docAmount(c), c.currency)}</button>`).join('')}</div>` : ''}
     <form id="df" class="fields">
-      <div class="field"><label>النوع</label><select name="kind" ${ro ? 'disabled' : ''}>${Object.keys(KIND).map(k => `<option value="${k}" ${k === d.kind ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select></div>
-      ${svcOn('rentals') || d.unit_id ? `<div class="field"><label>الوحدة</label><select name="unit_id" ${ro ? 'disabled' : ''}>${unitOptions(d.unit_id)}</select></div>` : ''}
-      ${S.cats.length ? `<div class="field"><label>الخدمة</label><select name="category_id" ${ro ? 'disabled' : ''}><option value="">${esc((SERVICES[KIND_SVC[d.kind]] || {}).name || 'تلقائي')}</option>${S.cats.map(c => `<option value="${c.id}" ${c.id === d.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label>${T("النوع")}</label><select name="kind" ${ro ? 'disabled' : ''}>${Object.keys(KIND).map(k => `<option value="${k}" ${k === d.kind ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select></div>
+      ${svcOn('rentals') || d.unit_id ? `<div class="field"><label>${T("الوحدة")}</label><select name="unit_id" ${ro ? 'disabled' : ''}>${unitOptions(d.unit_id)}</select></div>` : ''}
+      ${S.cats.length ? `<div class="field"><label>${T("الخدمة")}</label><select name="category_id" ${ro ? 'disabled' : ''}><option value="">${esc((SERVICES[KIND_SVC[d.kind]] || {}).name || T("تلقائي"))}</option>${S.cats.map(c => `<option value="${c.id}" ${c.id === d.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
       ${kf.map(k => fieldHtml(k, d, ro)).join('')}
-      <div class="field"><label>يُحسب كـ</label><select name="direction" ${ro ? 'disabled' : ''}>${Object.keys(DIR).map(k => `<option value="${k}" ${k === d.direction ? 'selected' : ''}>${DIR[k]}</option>`).join('')}</select></div>
-      <div class="field full"><label>ملاحظتك</label><textarea name="note" maxlength="500" ${ro ? 'disabled' : ''}>${esc(isNew ? '' : (d.note || ''))}</textarea></div>
-      ${!ro && d0 && d0.needs_review ? `<label class="check full"><input type="checkbox" name="reviewed"> راجعت البيانات وهي صحيحة</label>` : ''}
+      <div class="field"><label>${T("يُحسب كـ")}</label><select name="direction" ${ro ? 'disabled' : ''}>${Object.keys(DIR).map(k => `<option value="${k}" ${k === d.direction ? 'selected' : ''}>${DIR[k]}</option>`).join('')}</select></div>
+      <div class="field full"><label>${T("ملاحظتك")}</label><textarea name="note" maxlength="500" ${ro ? 'disabled' : ''}>${esc(isNew ? '' : (d.note || ''))}</textarea></div>
+      ${!ro && d0 && d0.needs_review ? `<label class="check full"><input type="checkbox" name="reviewed"> ${T("راجعت البيانات وهي صحيحة")}</label>` : ''}
     </form>
-    ${!ro ? `<div class="actions-row"><button class="btn primary" data-save>${isNew ? 'حفظ' : 'حفظ التعديل'}</button>
-      ${d0 && can('delete') ? `<button class="btn danger" data-del>حذف</button>` : ''}</div>` : ''}
+    ${!ro ? `<div class="actions-row"><button class="btn primary" data-save>${isNew ? T("حفظ") : T("حفظ التعديل")}</button>
+      ${d0 && can('delete') ? `<button class="btn danger" data-del>${T("حذف")}</button>` : ''}</div>` : ''}
     <p class="err" id="derr"></p>
-    ${d0 ? `<p class="meta">المصدر: ${{ ai: 'قراءة ذكية', qr: 'رمز QR', manual: 'إدخال يدوي', import: 'استيراد' }[d0.source] || ''} · أُضيف ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
+    ${d0 ? `<p class="meta">${T("المصدر")}: ${{ ai: T("قراءة ذكية"), qr: T("رمز QR"), manual: T("إدخال يدوي"), import: T("استيراد") }[d0.source] || ''} · ${T("أُضيف")} ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
   el.querySelector('[data-x]').onclick = closeSheet;
   $$('[data-open]', el).forEach(b => b.onclick = () => openDoc(b.dataset.open));
   if (d0 && d0.image_path) loadPhoto(d0.image_path, $('#ph', el));
@@ -895,7 +900,7 @@ async function saveDoc(d0, v, btn) {
   const er = $('#derr'); er.textContent = '';
   const row = {};
   for (const k of UPD) if (k in v && (k !== 'category_id' || S.v42)) row[k] = v[k];
-  if (!row.currency) row.currency = 'OMR';
+  if (!row.currency) row.currency = DEF_CUR;
   if ('lease_role' in v) row.lease_role_manual = !!v.lease_role;
   if (d0) {
     for (const k of Object.keys(row)) if ((row[k] ?? null) === (d0[k] ?? null) || String(row[k] ?? '') === String(d0[k] ?? '')) delete row[k];
@@ -915,7 +920,7 @@ async function saveDoc(d0, v, btn) {
   btn.disabled = false;
   if (error) { er.textContent = error.code === 'PT409' ? '⚠️ ' + error.message : errMsg(error); return; }
   upsertLocal(data);
-  closeSheet(); toast('تم الحفظ ✓');
+  closeSheet(); toast(T("تم الحفظ ✓"));
   reload();
 }
 function upsertLocal(d) {
@@ -925,12 +930,12 @@ function upsertLocal(d) {
   render(true);
 }
 async function deleteDoc(d) {
-  if (!confirm('متأكد تبي تحذف هذا المستند؟ ما يمكن التراجع.')) return;
+  if (!confirm(T("متأكد تبي تحذف هذا المستند؟ ما يمكن التراجع."))) return;
   const { error } = await sb.from('documents').delete().eq('id', d.id);
   if (error) { toast(errMsg(error)); return; }
   if (d.image_path) sb.storage.from('docs').remove([d.image_path]).catch(() => {});
   S.docs = S.docs.filter(x => x.id !== d.id); S.byId.delete(d.id);
-  closeSheet(); toast('انحذف'); render(true); reload();
+  closeSheet(); toast(T("انحذف")); render(true); reload();
 }
 const photoCache = new Map();
 async function loadPhoto(path, box) {
@@ -942,33 +947,33 @@ async function loadPhoto(path, box) {
       if (error) throw error;
       url = { u: data.signedUrl, exp: Date.now() + 800e3 }; photoCache.set(path, url);
     }
-    if (/\.pdf$/i.test(path)) box.innerHTML = `<a class="btn small" href="${esc(url.u)}" target="_blank" rel="noopener">افتح ملف PDF</a>`;
-    else { box.innerHTML = `<img alt="صورة المستند" src="${esc(url.u)}">`; box.querySelector('img').onclick = () => box.classList.toggle('zoom'); }
-  } catch (e) { box.textContent = 'تعذر تحميل الصورة'; }
+    if (/\.pdf$/i.test(path)) box.innerHTML = `<a class="btn small" href="${esc(url.u)}" target="_blank" rel="noopener">${T("افتح ملف")} PDF</a>`;
+    else { box.innerHTML = `<img alt="${T("صورة المستند")}" src="${esc(url.u)}">`; box.querySelector('img').onclick = () => box.classList.toggle('zoom'); }
+  } catch (e) { box.textContent = T("تعذر تحميل الصورة"); }
 }
 
 /* ---------- الرفع ---------- */
 VIEWS.upload = () => {
-  if (!can('upload')) return `<div class="empty c3d"><strong>ما عندك صلاحية الرفع</strong>اطلب من مالك المساحة يعطيك صلاحية «يرفع مستندات».</div>`;
+  if (!can('upload')) return `<div class="empty c3d"><strong>${T("ما عندك صلاحية الرفع")}</strong>${T("اطلب من مالك المساحة يعطيك صلاحية «يرفع مستندات».")}</div>`;
   const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   const c = { ok: 0, dup: 0, bad: 0, rev: 0, wait: 0 };
   for (const q of S.queue) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
   return `
-  <h1>رفع المستندات</h1>
-  ${S.cats.length ? `<div class="panel c3d list-tight"><strong>تحت أي خدمة؟</strong><div class="filters-row wrap">
-    <button class="chip" data-upcat="" aria-pressed="${!S.upCat}">تلقائي حسب النوع</button>
+  <h1>${T("رفع المستندات")}</h1>
+  ${S.cats.length ? `<div class="panel c3d list-tight"><strong>${T("تحت أي خدمة؟")}</strong><div class="filters-row wrap">
+    <button class="chip" data-upcat="" aria-pressed="${!S.upCat}">${T("تلقائي حسب النوع")}</button>
     ${S.cats.map(c => `<button class="chip cat" data-upcat="${c.id}" aria-pressed="${S.upCat === c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : ''}
-  <label class="drop c3d">${ico('invoice', 'lg')}<strong>اختر صور أو ملفات PDF</strong>
-    <span class="muted">تقدر تختار عشرات الملفات مرة وحدة. المكرر يترفض تلقائياً مع ذكر السبب.</span>
+  <label class="drop c3d">${ico('invoice', 'lg')}<strong>${T("اختر صور أو ملفات")} PDF</strong>
+    <span class="muted">${T("تقدر تختار عشرات الملفات مرة وحدة. المكرر يترفض تلقائياً مع ذكر السبب.")}</span>
     <input type="file" accept="image/*,application/pdf" multiple data-up></label>
-  <label class="btn primary">${I.cam}<span>صوّر الحين</span><input type="file" accept="image/*" capture="environment" data-up style="position:absolute;inset:0;opacity:0"></label>
-  <div class="panel c3d usage"><div class="flex"><span class="grow">القراءات الذكية هذا الشهر</span><bdi class="num">${S.usage} / ${lim[1]}</bdi></div>
+  <label class="btn primary">${I.cam}<span>${T("صوّر الحين")}</span><input type="file" accept="image/*" capture="environment" data-up style="position:absolute;inset:0;opacity:0"></label>
+  <div class="panel c3d usage"><div class="flex"><span class="grow">${T("القراءات الذكية هذا الشهر")}</span><bdi class="num">${S.usage} / ${lim[1]}</bdi></div>
     <div class="progress"><i style="width:${Math.min(100, S.usage / lim[1] * 100)}%"></i></div>
-    <p class="meta">الفواتير الإلكترونية اللي فيها رمز QR تنقرأ بدون ما تنحسب من رصيدك.</p></div>
+    <p class="meta">${T("الفواتير الإلكترونية اللي فيها رمز QR تنقرأ بدون ما تنحسب من رصيدك.")}</p></div>
   ${S.queue.length ? `<div class="q-sum">
-      ${c.ok ? `<span class="chip ok">${c.ok} انحفظ</span>` : ''}${c.rev ? `<span class="chip warn">${c.rev} يحتاج مراجعة</span>` : ''}
-      ${c.dup ? `<span class="chip dup">${c.dup} مكرر</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} تعذر</span>` : ''}${c.wait ? `<span class="chip">${c.wait} بالانتظار</span>` : ''}
-      ${!S.qRunning ? '<button class="chip" data-act="qclear">مسح القائمة</button>' : ''}</div>
+      ${c.ok ? `<span class="chip ok">${c.ok} ${T("انحفظ")}</span>` : ''}${c.rev ? `<span class="chip warn">${c.rev} ${T("يحتاج مراجعة")}</span>` : ''}
+      ${c.dup ? `<span class="chip dup">${c.dup} ${T("مكرر")}</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} ${T("تعذر")}</span>` : ''}${c.wait ? `<span class="chip">${c.wait} ${T("بالانتظار")}</span>` : ''}
+      ${!S.qRunning ? `<button class="chip" data-act="qclear">${T("مسح القائمة")}</button>` : ''}</div>
     <div class="rows c3d">${S.queue.map(qHtml).join('')}</div>` : ''}
   ${bind(bindUpInputs)}${bind(bindQueue)}${bind(() => $$('[data-upcat]').forEach(b => b.onclick = () => { S.upCat = b.dataset.upcat; render(true); }))}`;
 };
@@ -976,14 +981,14 @@ function qHtml(q) {
   return `<div class="q-item ${q.st}" data-q="${q.id}">
     ${q.thumb ? `<img src="${q.thumb}" alt="">` : `<img alt="">`}
     <div class="q-txt"><div class="q-name">${esc(q.title || q.name)}</div><div class="q-msg">${esc(q.msg)}</div>
-    ${q.st === 'dup' && q.dupId ? `<div class="dupcard">${esc(q.dupMsg)} <button class="btn ghost small" data-open="${q.dupId}">افتح الموجود</button></div>` : ''}</div>
-    ${q.st === 'ok' && q.docId ? `<button class="btn small" data-open="${q.docId}">${q.rev ? 'راجع' : 'افتح'}</button>` : ''}
-    ${q.st === 'bad' && q.retry ? `<button class="btn small" data-retry="${q.id}">إعادة</button>` : ''}
+    ${q.st === 'dup' && q.dupId ? `<div class="dupcard">${esc(q.dupMsg)} <button class="btn ghost small" data-open="${q.dupId}">${T("افتح الموجود")}</button></div>` : ''}</div>
+    ${q.st === 'ok' && q.docId ? `<button class="btn small" data-open="${q.docId}">${q.rev ? T("راجع") : T("افتح")}</button>` : ''}
+    ${q.st === 'bad' && q.retry ? `<button class="btn small" data-retry="${q.id}">${T("إعادة")}</button>` : ''}
   </div>`;
 }
 function bindQueue() {
   $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
-  $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = 'بالانتظار'; q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
+  $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = T("بالانتظار"); q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
   const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { S.queue.forEach(q => { if (q.thumb) URL.revokeObjectURL(q.thumb); IDB.del('queue', q.id); }); S.queue = []; render(true); };
 }
 function bindUpInputs() {
@@ -991,7 +996,7 @@ function bindUpInputs() {
     const files = Array.from(inp.files || []); inp.value = '';
     if (!files.length) return;
     for (const f of files) {
-      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || 'صورة', st: 'wait', msg: navigator.onLine ? 'بالانتظار' : 'بانتظار الإنترنت — بينرفع تلقائياً', tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
       IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now() });
     }
@@ -1012,10 +1017,10 @@ async function restoreQueue(ws) {
   for (const it of items) {
     if (it.ws !== ws || S.queue.some(q => q.id === it.id)) continue;
     const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
-    S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: 'بالانتظار', tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
+    S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: T("بالانتظار"), tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
     n++;
   }
-  if (n) { toast(`نكمل رفع ${n} ملف ما خلص من قبل`); runQueue(); }
+  if (n) { toast(`${T("نكمل رفع")} ${n} ${T("ملف ما خلص من قبل")}`); runQueue(); }
 }
 async function runQueue() {
   if (S.qRunning || !S.ws) return;
@@ -1026,7 +1031,7 @@ async function runQueue() {
       if (!S.ws || S.ws.id !== ws) return;
       const waiting = S.queue.filter(x => x.st === 'wait' && x.ws === ws);
       if (!waiting.length) return;
-      if (!navigator.onLine) { waiting.forEach(x => qUpdate(x, { msg: 'بانتظار الإنترنت — بينرفع تلقائياً' })); return; }
+      if (!navigator.onLine) { waiting.forEach(x => qUpdate(x, { msg: T("بانتظار الإنترنت — بينرفع تلقائياً") })); return; }
       const now = Date.now();
       // قاطع الدائرة: الخدمة فشلت عدة مرات ورا بعض، نوقف شوي بدل ما نضغط عليها
       if (S.cb.until > now) { await sleep(Math.min(S.cb.until - now, 60000)); continue; }
@@ -1042,7 +1047,7 @@ async function runQueue() {
           q.tries++; S.cb.fails++;
           if (S.cb.fails >= 3) { S.cb.until = Date.now() + 60000; S.cb.fails = 0; logEvent('warn', 'upload', 'breaker', errMsg(e)); }
           const wait = [5, 15, 45, 90][q.tries - 1] * 1000;
-          qUpdate(q, { st: 'wait', nextAt: Date.now() + wait, msg: S.cb.until > Date.now() ? 'الخدمة مشغولة — بنكمل تلقائياً بعد دقيقة' : `تعذر مؤقتاً — بنعيد المحاولة بعد ${wait / 1000} ثانية` });
+          qUpdate(q, { st: 'wait', nextAt: Date.now() + wait, msg: S.cb.until > Date.now() ? T("الخدمة مشغولة — بنكمل تلقائياً بعد دقيقة") : `${T("تعذر مؤقتاً — بنعيد المحاولة بعد")} ${wait / 1000} ${T("ثانية")}` });
         } else {
           qUpdate(q, { st: 'bad', msg: errMsg(e), retry: !e.permanent });
           logEvent('error', 'upload', e.st || e.code || 'fail', errMsg(e), { tries: q.tries });
@@ -1058,7 +1063,7 @@ async function runQueue() {
   fresh.forEach(q => { q.told = true; });
   const dups = S.queue.filter(q => q.st === 'dup' && !q.told);
   dups.forEach(q => { q.told = true; });
-  if (fresh.length || dups.length) toast([fresh.length && `تم حفظ ${fresh.length} مستند`, dups.length && `${dups.length} مكرر ما انحفظ`].filter(Boolean).join(' · '));
+  if (fresh.length || dups.length) toast([fresh.length && `${T("تم حفظ")} ${fresh.length} ${T("مستند")}`, dups.length && `${dups.length} ${T("مكرر ما انحفظ")}`].filter(Boolean).join(' · '));
 }
 
 async function sha256(buf) {
@@ -1070,16 +1075,16 @@ function blobToB64(blob) {
 }
 async function loadImage(file) {
   if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {} }
-  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('ما قدرنا نفتح الصورة (جرّب JPG أو PNG)')); img.src = URL.createObjectURL(file); });
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error(T("ما قدرنا نفتح الصورة (جرّب JPG أو PNG)"))); img.src = URL.createObjectURL(file); });
 }
 async function prepFile(file) {
   const buf = await file.arrayBuffer();
   const hash = await sha256(buf);
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    if (file.size > 5.5e6) throw new Error('ملف PDF كبير (الحد 5 ميجا)');
+    if (file.size > 5.5e6) throw new Error(T("ملف PDF كبير (الحد 5 ميجا)"));
     return { hash, blob: file, type: 'application/pdf', ext: 'pdf', qr: null };
   }
-  if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|heic)$/i.test(file.name)) throw new Error('نوع الملف غير مدعوم');
+  if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|heic)$/i.test(file.name)) throw new Error(T("نوع الملف غير مدعوم"));
   const img = await loadImage(file);
   const w0 = img.width, h0 = img.height, sc = Math.min(1, 1800 / Math.max(w0, h0));
   const cv = document.createElement('canvas'); cv.width = Math.round(w0 * sc); cv.height = Math.round(h0 * sc);
@@ -1094,12 +1099,12 @@ async function prepFile(file) {
     } catch (e) {}
   }
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
-  if (!blob) throw new Error('تعذر تجهيز الصورة');
+  if (!blob) throw new Error(T("تعذر تجهيز الصورة"));
   return { hash, blob, type: 'image/jpeg', ext: 'jpg', qr };
 }
 
 async function processOne(q, ws) {
-  qUpdate(q, { st: 'work', msg: 'تجهيز الملف…' });
+  qUpdate(q, { st: 'work', msg: T("تجهيز الملف…") });
   let p;
   try { p = await prepFile(q.file); } catch (e) { throw Object.assign(e, { permanent: true }); }
   const transient = (e, st) => Object.assign(e instanceof Error ? e : new Error(errMsg(e)), { st, transient: !st || st === 429 || st >= 500 || /fetch|network|timeout/i.test(String(e && e.message)) });
@@ -1107,18 +1112,18 @@ async function processOne(q, ws) {
   const ex = await sb.from('doc_keys').select('document_id').eq('workspace_id', ws).eq('key', 'img|' + p.hash).maybeSingle();
   if (ex.error) throw transient(ex.error, 0);
   if (ex.data && ex.data.document_id === q.docId) return finishSaved(q, ex.data.document_id, false);
-  if (ex.data) return qUpdate(q, { st: 'dup', msg: 'مكرر — ما انحفظ', dupMsg: 'نفس الصورة انرفعت قبل', dupId: ex.data.document_id });
+  if (ex.data) return qUpdate(q, { st: 'dup', msg: T("مكرر — ما انحفظ"), dupMsg: T("نفس الصورة انرفعت قبل"), dupId: ex.data.document_id });
   let doc = null, source = 'ai', extracted = null;
   const z = p.qr ? parseZatcaQr(p.qr) : null;
-  if (z) { doc = z; source = 'qr'; extracted = { qr: p.qr.slice(0, 500) }; qUpdate(q, { msg: 'انقرأ رمز QR ✓' }); }
+  if (z) { doc = z; source = 'qr'; extracted = { qr: p.qr.slice(0, 500) }; qUpdate(q, { msg: T("انقرأ رمز QR ✓") }); }
   else {
-    qUpdate(q, { msg: 'جاري القراءة الذكية…' });
+    qUpdate(q, { msg: T("جاري القراءة الذكية…") });
     const b64 = await blobToB64(p.blob);
     // المفتاح يمنع الخصم مرتين لو أعدنا نفس الملف (Idempotency)
     const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64, key: 'img|' + p.hash } });
     if (error) {
-      let m = 'تعذرت القراءة', st = 0;
-      try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = st ? errMsg(error) : 'ما فيه اتصال بالخادم'; }
+      let m = T("تعذرت القراءة"), st = 0;
+      try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = st ? errMsg(error) : T("ما فيه اتصال بالخادم"); }
       if (st === 402 || st === 403) S.queue.filter(x => x.st === 'wait').forEach(x => { x.st = 'bad'; x.msg = m; x.retry = true; });
       if (st === 422) throw Object.assign(new Error(m), { st, permanent: true });
       throw transient(new Error(m), st);
@@ -1135,7 +1140,7 @@ async function processOne(q, ws) {
   if (ins.error) {
     // المحاولة السابقة انحفظت بس الرد ما وصل: نفس المعرّف موجود = نجاح
     if ((ins.error.code === 'PT409' && ins.error.details === id) || ins.error.code === '23505') return finishSaved(q, id, false);
-    if (ins.error.code === 'PT409') return qUpdate(q, { st: 'dup', title: doc.description, msg: 'مكرر — ما انحفظ', dupMsg: ins.error.message, dupId: ins.error.details || null });
+    if (ins.error.code === 'PT409') return qUpdate(q, { st: 'dup', title: doc.description, msg: T("مكرر — ما انحفظ"), dupMsg: ins.error.message, dupId: ins.error.details || null });
     throw transient(ins.error, /^PT4|^42|^23|^22/.test(ins.error.code || '') ? 400 : 0);
   }
   const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: false });
@@ -1149,12 +1154,12 @@ async function processOne(q, ws) {
 async function finishSaved(q, d, upErr) {
   if (typeof d === 'string') {
     const r = await sb.from('documents').select(docCols()).eq('id', d).maybeSingle();
-    if (!r.data) return qUpdate(q, { st: 'ok', msg: 'انحفظ ✓', docId: d });
+    if (!r.data) return qUpdate(q, { st: 'ok', msg: T("انحفظ ✓"), docId: d });
     d = r.data;
   }
   const up = { error: upErr };
   S.byId.set(d.id, d); if (!S.docs.some(x => x.id === d.id)) S.docs.unshift(d);
-  const msg = [KIND[d.kind], d.unit_id ? 'انربط بـ ' + unitName(d.unit_id) : '', d.needs_review ? 'يحتاج مراجعة' : 'انحفظ ✓', up.error ? '(الصورة ما انرفعت)' : '']
+  const msg = [KIND[d.kind], d.unit_id ? (T("انربط بـ") + " ") + unitName(d.unit_id) : '', d.needs_review ? T("يحتاج مراجعة") : T("انحفظ ✓"), up.error ? T("(الصورة ما انرفعت)") : '']
     .filter(Boolean).join(' · ');
   qUpdate(q, { st: 'ok', title: d.description || q.name, msg, docId: d.id, rev: d.needs_review });
 }
@@ -1173,9 +1178,9 @@ function parseZatcaQr(text) {
   if (!tags[1] || !tags[2] || !tags[4] || !/^3\d{14}$/.test(tags[2])) return null;
   const num = s => { const n = parseFloat(toLatin(s).replace(/[^0-9.]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : null; };
   const dt = (tags[3] || '').slice(0, 10);
-  const why = ['رقم الفاتورة غير موجود في رمز QR'];
+  const why = [T("رقم الفاتورة غير موجود في رمز QR")];
   const okDate = /^\d{4}-\d{2}-\d{2}$/.test(dt);
-  if (!okDate) why.unshift('التاريخ غير مقروء');
+  if (!okDate) why.unshift(T("التاريخ غير مقروء"));
   return { kind: 'invoice', currency: 'SAR', party: tags[1].slice(0, 120), description: tags[1].slice(0, 160), vat_no: tags[2],
     doc_date: okDate ? dt : null, amount: num(tags[4]), vat_amount: tags[5] ? num(tags[5]) : null, review_reasons: why };
 }
@@ -1197,12 +1202,12 @@ function yearsList() {
   for (const d of S.docs) { const y = (d.bill_month || d.doc_date || '').slice(0, 4); if (/^\d{4}$/.test(y)) ys.add(y); }
   return [...ys].sort().reverse().slice(0, 8);
 }
-const yearChips = () => `<div class="filters-row">${yearsList().map(y => `<button class="chip" data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}<button class="chip" data-year="all" aria-pressed="${S.year === 'all'}">كل السنوات</button></div>`;
+const yearChips = () => `<div class="filters-row">${yearsList().map(y => `<button class="chip" data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}<button class="chip" data-year="all" aria-pressed="${S.year === 'all'}">${T("كل السنوات")}</button></div>`;
 const bindYears = () => $$('[data-year]').forEach(b => b.onclick = () => { S.year = b.dataset.year; render(true); });
 const netKpis = (n, cur) => `<div class="kpis">
-    <div class="kpi c3d"><div class="v num">${fmtN(n.inc, cur)}</div><div class="l">الدخل</div></div>
-    <div class="kpi c3d"><div class="v num">${fmtN(n.exp, cur)}</div><div class="l">المصاريف</div></div>
-    <div class="kpi c3d"><div class="v num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, cur)}</div><div class="l">الصافي</div></div></div>`;
+    <div class="kpi c3d"><div class="v num">${fmtN(n.inc, cur)}</div><div class="l">${T("الدخل")}</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(n.exp, cur)}</div><div class="l">${T("المصاريف")}</div></div>
+    <div class="kpi c3d"><div class="v num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, cur)}</div><div class="l">${T("الصافي")}</div></div></div>`;
 VIEWS.props = () => {
   if (!S.year) S.year = today().slice(0, 4);
   const cur = mainCurrency();
@@ -1214,15 +1219,15 @@ VIEWS.props = () => {
   const all = S.props.map(p => ({ p, s: stats(p.id) }));
   const mx = Math.max(1, ...all.map(x => Math.abs(x.s.net.net)));
   return `
-  <div class="h-sec"><h1>عقاراتي</h1>${can('props') ? `<button class="btn small primary" data-act="addp">${I.plus}عقار جديد</button>` : ''}</div>
+  <div class="h-sec"><h1>${T("عقاراتي")}</h1>${can('props') ? `<button class="btn small primary" data-act="addp">${I.plus}${T("عقار جديد")}</button>` : ''}</div>
   ${S.props.length ? yearChips() : ''}
   ${S.props.length ? `<div class="cards">${all.map(({ p, s }) => `<button class="pcard c3d" data-prop="${p.id}">
-      <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} وحدة ${s.late ? `<span class="tag warn">${s.late} متأخر</span>` : ''}</span>
-      <span class="s">صافي ${S.year === 'all' ? 'كل السنوات' : S.year}: <bdi class="num ${s.net.net < 0 ? 'neg' : 'pos'}">${fmtN(s.net.net, cur)}</bdi></span></button>`).join('')}</div>
-    ${all.length > 1 ? `<div class="h-sec"><h2>مقارنة العقارات</h2><span class="muted" style="font-size:13px">الصافي</span></div>
+      <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} ${T("وحدة")} ${s.late ? `<span class="tag warn">${s.late} ${T("متأخر")}</span>` : ''}</span>
+      <span class="s">${T("صافي")} ${S.year === 'all' ? T("كل السنوات") : S.year}: <bdi class="num ${s.net.net < 0 ? 'neg' : 'pos'}">${fmtN(s.net.net, cur)}</bdi></span></button>`).join('')}</div>
+    ${all.length > 1 ? `<div class="h-sec"><h2>${T("مقارنة العقارات")}</h2><span class="muted" style="font-size:13px">${T("الصافي")}</span></div>
     <div class="panel c3d"><div class="bars">${all.sort((a, b) => b.s.net.net - a.s.net.net).map(({ p, s }) => `<div class="bar-row"><span>${esc(p.name)}</span><div class="bar ${s.net.net < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(s.net.net) / mx * 100)}%"></i></div><bdi class="num">${fmtN(s.net.net, cur)}</bdi></div>`).join('')}</div></div>` : ''}`
-    : `<div class="empty c3d"><strong>ما أضفت عقارات بعد</strong>أضف العمارة أو البيت، وبعدين الوحدات (شقق، محلات) مع رقم حساب الكهرباء والماء لكل وحدة.
-      الفواتير والعقود اللي فيها نفس رقم الحساب تنربط فيها تلقائياً.</div>`}
+    : `<div class="empty c3d"><strong>${T("ما أضفت عقارات بعد")}</strong>${T("أضف العمارة أو البيت، وبعدين الوحدات (شقق، محلات) مع رقم حساب الكهرباء والماء لكل وحدة.")}
+      ${T("الفواتير والعقود اللي فيها نفس رقم الحساب تنربط فيها تلقائياً.")}</div>`}
   ${bind(() => {
     bindYears();
     $$('[data-prop]').forEach(b => b.onclick = () => go('prop', { prop: b.dataset.prop }));
@@ -1237,8 +1242,8 @@ VIEWS.prop = () => {
   if (!S.year) S.year = y;
   const cur0 = mainCurrency();
   return `
-  <div class="crumbs"><button data-nav="props">عقاراتي</button><span>›</span><span>${esc(p.name)}</span></div>
-  <div class="h-sec"><h1>${esc(p.name)}</h1>${can('props') ? `<div class="flex"><button class="btn small" data-act="editp">تعديل</button><button class="btn small primary" data-act="addu">${I.plus}وحدة</button></div>` : ''}</div>
+  <div class="crumbs"><button data-nav="props">${T("عقاراتي")}</button><span>›</span><span>${esc(p.name)}</span></div>
+  <div class="h-sec"><h1>${esc(p.name)}</h1>${can('props') ? `<div class="flex"><button class="btn small" data-act="editp">${T("تعديل")}</button><button class="btn small primary" data-act="addu">${I.plus}${T("وحدة")}</button></div>` : ''}</div>
   ${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}
   ${yearChips()}
   ${netKpis(netOf(d => d.property_id === p.id, S.year), cur0)}
@@ -1249,10 +1254,10 @@ VIEWS.prop = () => {
       const bills = S.docs.filter(d => d.unit_id === u.id && (d.kind === 'electricity' || d.kind === 'water') && (d.bill_month || '').startsWith(y));
       const sum = bills.reduce((s, d) => s + (+d.amount || 0), 0);
       return `<button class="pcard c3d" data-unit="${u.id}"><span class="n">${esc(u.name)}</span>
-        <span class="s">${lease ? 'المستأجر: ' + esc(lease.tenant || '—') : 'بدون عقد حالي'}${late ? ` <span class="tag warn">متأخر ${late.n}</span>` : ''}</span>
-        <span class="s">فواتير ${y}: <bdi class="num">${fmtN(sum, mainCurrency())}</bdi>${u.utilities_paid_by === 'tenant' ? ' (على المستأجر)' : ''}</span>
-        <span class="s">صافي الوحدة: <bdi class="num ${un.net < 0 ? 'neg' : 'pos'}">${fmtN(un.net, cur0)}</bdi></span></button>`;
-    }).join('')}</div>` : `<div class="empty c3d"><strong>ما فيه وحدات</strong>أضف أول وحدة (شقة، محل، فيلا).</div>`}
+        <span class="s">${lease ? (T("المستأجر:") + " ") + esc(lease.tenant || '—') : T("بدون عقد حالي")}${late ? ` <span class="tag warn">${T("متأخر")} ${late.n}</span>` : ''}</span>
+        <span class="s">${T("فواتير")} ${y}: <bdi class="num">${fmtN(sum, mainCurrency())}</bdi>${u.utilities_paid_by === 'tenant' ? (" " + T("(على المستأجر)")) : ''}</span>
+        <span class="s">${T("صافي الوحدة")}: <bdi class="num ${un.net < 0 ? 'neg' : 'pos'}">${fmtN(un.net, cur0)}</bdi></span></button>`;
+    }).join('')}</div>` : `<div class="empty c3d"><strong>${T("ما فيه وحدات")}</strong>${T("أضف أول وحدة (شقة، محل، فيلا).")}</div>`}
   ${bind(() => {
     bindYears();
     $$('[data-unit]').forEach(b => b.onclick = () => go('unit', { unit: b.dataset.unit }));
@@ -1281,21 +1286,21 @@ VIEWS.unit = () => {
   const y = today().slice(0, 4);
   const sumY = k => bills.filter(d => d.kind === k && (d.bill_month || '').startsWith(y)).reduce((s, d) => s + (+d.amount || 0), 0);
   return `
-  <div class="crumbs"><button data-nav="props">عقاراتي</button><span>›</span>${p ? `<button data-pp="${p.id}">${esc(p.name)}</button><span>›</span>` : ''}<span>${esc(u.name)}</span></div>
-  <div class="h-sec"><h1>${esc(u.name)}</h1>${can('props') ? '<button class="btn small" data-act="editu">تعديل الوحدة</button>' : ''}</div>
+  <div class="crumbs"><button data-nav="props">${T("عقاراتي")}</button><span>›</span>${p ? `<button data-pp="${p.id}">${esc(p.name)}</button><span>›</span>` : ''}<span>${esc(u.name)}</span></div>
+  <div class="h-sec"><h1>${esc(u.name)}</h1>${can('props') ? `<button class="btn small" data-act="editu">${T("تعديل الوحدة")}</button>` : ''}</div>
   <div class="kpis">
-    <div class="kpi c3d"><div class="v num">${lease ? fmtN(lease.monthly_rent, cur) : '—'}</div><div class="l">الإيجار الشهري</div></div>
-    <div class="kpi c3d"><div class="v num">${fmtN(sumY('electricity'), cur)}</div><div class="l">كهرباء ${y}</div></div>
-    <div class="kpi c3d"><div class="v num">${fmtN(sumY('water'), cur)}</div><div class="l">ماء ${y}</div></div>
+    <div class="kpi c3d"><div class="v num">${lease ? fmtN(lease.monthly_rent, cur) : '—'}</div><div class="l">${T("الإيجار الشهري")}</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(sumY('electricity'), cur)}</div><div class="l">${T("كهرباء")} ${y}</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(sumY('water'), cur)}</div><div class="l">${T("ماء")} ${y}</div></div>
   </div>
-  <div class="panel c3d"><div class="flex"><div class="grow"><strong>${lease ? 'العقد: ' + esc(lease.tenant || 'بدون اسم') : 'ما فيه عقد مربوط'}</strong>
-    <div class="meta">${lease ? `رقم ${esc(lease.contract_no || '—')} · من ${fmtD(lease.start_date)} إلى ${fmtD(lease.end_date)}` : 'ارفع عقد الإيجار، وإذا فيه نفس رقم حساب الكهرباء بينربط تلقائياً. أو افتح العقد واختر الوحدة.'}</div>
-    <div class="meta">حساب الكهرباء: <bdi>${esc(u.elec_account || '—')}</bdi> · الماء: <bdi>${esc(u.water_account || '—')}</bdi> · الفواتير على ${u.utilities_paid_by === 'tenant' ? 'المستأجر' : 'المالك'}</div></div>
-    ${lease ? `<button class="btn small" data-open="${lease.id}">العقد</button>` : ''}</div></div>
-  ${lease && lease.lease_role === 'landlord' ? `<div class="h-sec"><h2>جدول الإيجار</h2></div><div class="c3d table-wrap" id="sched"><div class="skeleton"></div></div>` : ''}
-  <div class="h-sec"><h2>فواتير الكهرباء والماء</h2><button class="btn ghost small" data-act="alldocs">كل مستندات الوحدة</button></div>
-  ${bills.length ? `<div class="rows c3d">${bills.slice(0, 24).map(rowHtml).join('')}</div>` : '<div class="panel c3d muted">ما فيه فواتير مربوطة بهذي الوحدة.</div>'}
-  ${other.length ? `<div class="h-sec"><h2>سندات ومستندات أخرى</h2></div><div class="rows c3d">${other.slice(0, 30).map(rowHtml).join('')}</div>` : ''}
+  <div class="panel c3d"><div class="flex"><div class="grow"><strong>${lease ? (T("العقد:") + " ") + esc(lease.tenant || T("بدون اسم")) : T("ما فيه عقد مربوط")}</strong>
+    <div class="meta">${lease ? `${T("رقم")} ${esc(lease.contract_no || '—')} · ${T("من")} ${fmtD(lease.start_date)} ${T("إلى")} ${fmtD(lease.end_date)}` : T("ارفع عقد الإيجار، وإذا فيه نفس رقم حساب الكهرباء بينربط تلقائياً. أو افتح العقد واختر الوحدة.")}</div>
+    <div class="meta">${T("حساب الكهرباء")}: <bdi>${esc(u.elec_account || '—')}</bdi> · ${T("الماء")}: <bdi>${esc(u.water_account || '—')}</bdi> · ${T("الفواتير على")} ${u.utilities_paid_by === 'tenant' ? T("المستأجر") : T("المالك")}</div></div>
+    ${lease ? `<button class="btn small" data-open="${lease.id}">${T("العقد")}</button>` : ''}</div></div>
+  ${lease && lease.lease_role === 'landlord' ? `<div class="h-sec"><h2>${T("جدول الإيجار")}</h2></div><div class="c3d table-wrap" id="sched"><div class="skeleton"></div></div>` : ''}
+  <div class="h-sec"><h2>${T("فواتير الكهرباء والماء")}</h2><button class="btn ghost small" data-act="alldocs">${T("كل مستندات الوحدة")}</button></div>
+  ${bills.length ? `<div class="rows c3d">${bills.slice(0, 24).map(rowHtml).join('')}</div>` : `<div class="panel c3d muted">${T("ما فيه فواتير مربوطة بهذي الوحدة.")}</div>`}
+  ${other.length ? `<div class="h-sec"><h2>${T("سندات ومستندات أخرى")}</h2></div><div class="rows c3d">${other.slice(0, 30).map(rowHtml).join('')}</div>` : ''}
   ${bind(() => {
     bindRows();
     $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
@@ -1310,28 +1315,28 @@ async function loadSchedule(lease) {
   const { data, error } = await sb.from('rent_schedule').select('installment,due_date,paid_amount,status,monthly_rent').eq('lease_id', lease.id).order('installment');
   if (!$('#sched')) return;
   if (error) { box.innerHTML = `<p class="err" style="padding:12px">${esc(errMsg(error))}</p>`; return; }
-  if (!data.length) { box.innerHTML = '<p class="muted" style="padding:12px">ما قدرنا نحسب الجدول: تأكد من تاريخ البداية والنهاية والإيجار الشهري في العقد.</p>'; return; }
-  const ST = { paid: 'مدفوع', late: 'متأخر', partial: 'جزئي', upcoming: 'قادم', cancelled: 'ملغي' };
-  const cur = lease.currency || 'OMR';
+  if (!data.length) { box.innerHTML = `<p class="muted" style="padding:12px">${T("ما قدرنا نحسب الجدول: تأكد من تاريخ البداية والنهاية والإيجار الشهري في العقد.")}</p>`; return; }
+  const ST = { paid: T("مدفوع"), late: T("متأخر"), partial: T("جزئي"), upcoming: T("قادم"), cancelled: T("ملغي") };
+  const cur = lease.currency || DEF_CUR;
   const paid = data.reduce((s, r) => s + (+r.paid_amount || 0), 0);
   const late = data.filter(r => r.status === 'late');
-  box.innerHTML = `<div style="padding:12px 12px 0" class="flex"><span class="chip ok">المدفوع ${fmtN(paid, cur)}</span>${late.length ? `<span class="chip bad">${late.length} متأخر · ${fmtN(late.reduce((s, r) => s + (r.monthly_rent - r.paid_amount), 0), cur)}</span>` : ''}</div>
-    <table class="t"><thead><tr><th>#</th><th>الاستحقاق</th><th>المبلغ</th><th>المدفوع</th><th>الحالة</th></tr></thead><tbody>
+  box.innerHTML = `<div style="padding:12px 12px 0" class="flex"><span class="chip ok">${T("المدفوع")} ${fmtN(paid, cur)}</span>${late.length ? `<span class="chip bad">${late.length} ${T("متأخر")} · ${fmtN(late.reduce((s, r) => s + (r.monthly_rent - r.paid_amount), 0), cur)}</span>` : ''}</div>
+    <table class="t"><thead><tr><th>#</th><th>${T("الاستحقاق")}</th><th>${T("المبلغ")}</th><th>${T("المدفوع")}</th><th>${T("الحالة")}</th></tr></thead><tbody>
     ${data.map(r => `<tr><td>${r.installment}</td><td>${fmtD(r.due_date)}</td><td class="num">${fmtN(r.monthly_rent, cur)}</td><td class="num">${fmtN(r.paid_amount, cur)}</td><td><span class="st ${r.status}">${ST[r.status]}</span></td></tr>`).join('')}
     </tbody></table>`;
 }
 function editProp(p) {
-  const el = sheet(`<h2>${p ? 'تعديل العقار' : 'عقار جديد'}</h2>
+  const el = sheet(`<h2>${p ? T("تعديل العقار") : T("عقار جديد")}</h2>
     <form id="pf" class="fields">
-      <div class="field full"><label>الاسم</label><input name="name" maxlength="80" required value="${esc(p ? p.name : '')}" placeholder="مثلاً: عمارة الخوض" autofocus></div>
-      <div class="field"><label>المدينة</label><input name="city" maxlength="60" value="${esc(p ? p.city || '' : '')}"></div>
-      <div class="field full"><label>ملاحظات</label><textarea name="notes" maxlength="500">${esc(p ? p.notes || '' : '')}</textarea></div>
+      <div class="field full"><label>${T("الاسم")}</label><input name="name" maxlength="80" required value="${esc(p ? p.name : '')}" placeholder="${T("مثلاً: عمارة الخوض")}" autofocus></div>
+      <div class="field"><label>${T("المدينة")}</label><input name="city" maxlength="60" value="${esc(p ? p.city || '' : '')}"></div>
+      <div class="field full"><label>${T("ملاحظات")}</label><textarea name="notes" maxlength="500">${esc(p ? p.notes || '' : '')}</textarea></div>
     </form>
-    <div class="actions-row"><button class="btn primary" data-s>حفظ</button>${p && isOwner() ? '<button class="btn danger" data-d>حذف العقار</button>' : ''}<button class="btn ghost" data-c>إلغاء</button></div><p class="err" id="perr"></p>`);
+    <div class="actions-row"><button class="btn primary" data-s>${T("حفظ")}</button>${p && isOwner() ? `<button class="btn danger" data-d>${T("حذف العقار")}</button>` : ''}<button class="btn ghost" data-c>${T("إلغاء")}</button></div><p class="err" id="perr"></p>`);
   el.querySelector('[data-c]').onclick = closeSheet;
   el.querySelector('[data-s]').onclick = async () => {
     const f = $('#pf'); const row = { name: f.name.value.trim(), city: f.city.value.trim() || null, notes: f.notes.value.trim() || null };
-    if (!row.name) { $('#perr').textContent = 'اكتب اسم العقار'; return; }
+    if (!row.name) { $('#perr').textContent = T("اكتب اسم العقار"); return; }
     const r = p ? await sb.from('properties').update(row).eq('id', p.id).select().single()
                 : await sb.from('properties').insert({ ...row, workspace_id: S.ws.id }).select().single();
     if (r.error) { $('#perr').textContent = errMsg(r.error); return; }
@@ -1339,31 +1344,31 @@ function editProp(p) {
   };
   const d = el.querySelector('[data-d]');
   if (d) d.onclick = async () => {
-    if (!confirm('حذف العقار يحذف وحداته (المستندات ما تنحذف، بس تنفك من الوحدة). متأكد؟')) return;
+    if (!confirm(T("حذف العقار يحذف وحداته (المستندات ما تنحذف، بس تنفك من الوحدة). متأكد؟"))) return;
     const { error } = await sb.from('properties').delete().eq('id', p.id);
     if (error) { $('#perr').textContent = errMsg(error); return; }
     closeSheet(); await reload(); go('props');
   };
 }
 function editUnit(u, propId) {
-  const el = sheet(`<h2>${u ? 'تعديل الوحدة' : 'وحدة جديدة'}</h2>
+  const el = sheet(`<h2>${u ? T("تعديل الوحدة") : T("وحدة جديدة")}</h2>
     <form id="uf" class="fields">
-      <div class="field full"><label>اسم / رقم الوحدة</label><input name="name" maxlength="60" required value="${esc(u ? u.name : '')}" placeholder="مثلاً: شقة 3" autofocus></div>
-      <div class="field"><label>رقم حساب الكهرباء</label><input name="elec_account" dir="ltr" inputmode="numeric" maxlength="40" value="${esc(u ? u.elec_account || '' : '')}"></div>
-      <div class="field"><label>رقم حساب الماء</label><input name="water_account" dir="ltr" inputmode="numeric" maxlength="40" value="${esc(u ? u.water_account || '' : '')}"></div>
-      <div class="field full"><label>فواتير الكهرباء والماء على</label><select name="utilities_paid_by">
-        <option value="owner" ${!u || u.utilities_paid_by === 'owner' ? 'selected' : ''}>المالك (تنحسب مصروف)</option>
-        <option value="tenant" ${u && u.utilities_paid_by === 'tenant' ? 'selected' : ''}>المستأجر (للعلم فقط)</option></select></div>
-      <div class="field full"><label>ملاحظات</label><textarea name="notes" maxlength="500">${esc(u ? u.notes || '' : '')}</textarea></div>
+      <div class="field full"><label>${T("اسم / رقم الوحدة")}</label><input name="name" maxlength="60" required value="${esc(u ? u.name : '')}" placeholder="${T("مثلاً: شقة")} 3" autofocus></div>
+      <div class="field"><label>${T("رقم حساب الكهرباء")}</label><input name="elec_account" dir="ltr" inputmode="numeric" maxlength="40" value="${esc(u ? u.elec_account || '' : '')}"></div>
+      <div class="field"><label>${T("رقم حساب الماء")}</label><input name="water_account" dir="ltr" inputmode="numeric" maxlength="40" value="${esc(u ? u.water_account || '' : '')}"></div>
+      <div class="field full"><label>${T("فواتير الكهرباء والماء على")}</label><select name="utilities_paid_by">
+        <option value="owner" ${!u || u.utilities_paid_by === 'owner' ? 'selected' : ''}>${T("المالك (تنحسب مصروف)")}</option>
+        <option value="tenant" ${u && u.utilities_paid_by === 'tenant' ? 'selected' : ''}>${T("المستأجر (للعلم فقط)")}</option></select></div>
+      <div class="field full"><label>${T("ملاحظات")}</label><textarea name="notes" maxlength="500">${esc(u ? u.notes || '' : '')}</textarea></div>
     </form>
-    <p class="meta">الفواتير والعقود اللي فيها نفس رقم الحساب تنربط بهذي الوحدة تلقائياً، حتى القديمة.</p>
-    <div class="actions-row"><button class="btn primary" data-s>حفظ</button>${u && isOwner() ? '<button class="btn danger" data-d>حذف</button>' : ''}<button class="btn ghost" data-c>إلغاء</button></div><p class="err" id="uerr"></p>`);
+    <p class="meta">${T("الفواتير والعقود اللي فيها نفس رقم الحساب تنربط بهذي الوحدة تلقائياً، حتى القديمة.")}</p>
+    <div class="actions-row"><button class="btn primary" data-s>${T("حفظ")}</button>${u && isOwner() ? `<button class="btn danger" data-d>${T("حذف")}</button>` : ''}<button class="btn ghost" data-c>${T("إلغاء")}</button></div><p class="err" id="uerr"></p>`);
   el.querySelector('[data-c]').onclick = closeSheet;
   el.querySelector('[data-s]').onclick = async () => {
     const f = $('#uf');
     const row = { name: f.name.value.trim(), elec_account: toLatin(f.elec_account.value).trim() || null, water_account: toLatin(f.water_account.value).trim() || null,
       utilities_paid_by: f.utilities_paid_by.value, notes: f.notes.value.trim() || null };
-    if (!row.name) { $('#uerr').textContent = 'اكتب اسم الوحدة'; return; }
+    if (!row.name) { $('#uerr').textContent = T("اكتب اسم الوحدة"); return; }
     const r = u ? await sb.from('units').update(row).eq('id', u.id).select().single()
                 : await sb.from('units').insert({ ...row, workspace_id: S.ws.id, property_id: propId }).select().single();
     if (r.error) { $('#uerr').textContent = errMsg(r.error); return; }
@@ -1371,29 +1376,29 @@ function editUnit(u, propId) {
   };
   const d = el.querySelector('[data-d]');
   if (d) d.onclick = async () => {
-    if (!confirm('حذف الوحدة؟ المستندات تبقى بس تنفك من الوحدة.')) return;
+    if (!confirm(T("حذف الوحدة؟ المستندات تبقى بس تنفك من الوحدة."))) return;
     const { error } = await sb.from('units').delete().eq('id', u.id);
     if (error) { $('#uerr').textContent = errMsg(error); return; }
     closeSheet(); await reload(); go('prop', { prop: propId });
   };
 }
 
-/* ---------- اسأل دفترك ---------- */
-const ASK_EX = ['كم صرفت على الكهرباء هذي السنة؟', 'مين متأخر بالإيجار؟', 'كم دخل الإيجار في 2025 لكل عقار؟', 'أكثر مورد صرفت عنده؟', 'أي ضمانات بتنتهي قريب؟'];
+/* ---------- اسأل Kaydly ---------- */
+const ASK_EX = [T("كم صرفت على الكهرباء هذي السنة؟"), T("مين متأخر بالإيجار؟"), T("كم دخل الإيجار في 2025 لكل عقار؟"), T("أكثر مورد صرفت عنده؟"), T("أي ضمانات بتنتهي قريب؟")];
 VIEWS.ask = () => {
   const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   return `
-  <div class="h-sec"><h1>اسأل دفترك</h1>${S.chat.length ? '<button class="btn ghost small" data-act="askclr">محادثة جديدة</button>' : ''}</div>
-  <p class="muted" style="margin-top:0">اسأل بالعربي عن فواتيرك وعقودك ومصاريفك. الأرقام تنحسب بدقة من مستنداتك، مع روابط للمستندات.</p>
+  <div class="h-sec"><h1>${T("اسأل")} Kaydly</h1>${S.chat.length ? `<button class="btn ghost small" data-act="askclr">${T("محادثة جديدة")}</button>` : ''}</div>
+  <p class="muted" style="margin-top:0">${T("اسأل بالعربي عن فواتيرك وعقودك ومصاريفك. الأرقام تنحسب بدقة من مستنداتك، مع روابط للمستندات.")}</p>
   <div class="chat">
     ${S.chat.map((c, i) => `<div class="msg me">${esc(c.q)}</div>
       <div class="msg bot ${c.err ? 'err' : ''}">${c.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : esc(c.a).replace(/\n/g, '<br>')}
         ${c.refs && c.refs.length ? `<div class="refs">${c.refs.map(id => S.byId.get(id)).filter(Boolean).slice(0, 6).map(d => `<button class="chip" data-open="${d.id}">${esc((d.description || KIND[d.kind]).slice(0, 40))} · <bdi class="num">${fmtN(docAmount(d), d.currency)}</bdi></button>`).join('')}</div>` : ''}</div>`).join('')}
   </div>
   ${!S.chat.length ? `<div class="filters-row wrap">${ASK_EX.map(q => `<button class="chip" data-ex="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-  <form id="askf" class="askbar c3d"><input class="input" id="askq" maxlength="500" placeholder="اكتب سؤالك…" autocomplete="off" ${!S.online ? 'disabled' : ''}>
-    <button class="btn primary" type="submit" ${!S.online ? 'disabled' : ''}>اسأل</button></form>
-  <p class="meta">كل سؤال ينحسب من رصيد القراءات (${S.usage} / ${lim[1]} هذا الشهر).${!S.online ? ' · يحتاج إنترنت' : ''}</p>
+  <form id="askf" class="askbar c3d"><input class="input" id="askq" maxlength="500" placeholder="${T("اكتب سؤالك…")}" autocomplete="off" ${!S.online ? 'disabled' : ''}>
+    <button class="btn primary" type="submit" ${!S.online ? 'disabled' : ''}>${T("اسأل")}</button></form>
+  <p class="meta">${T("كل سؤال ينحسب من رصيد القراءات")} (${S.usage} / ${lim[1]} ${T("هذا الشهر).")}${!S.online ? (" " + T("· يحتاج إنترنت")) : ''}</p>
   ${bind(() => {
     $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
     $$('[data-ex]').forEach(b => b.onclick = () => askNow(b.dataset.ex));
@@ -1410,7 +1415,7 @@ async function askNow(q) {
   const { data, error } = await sb.functions.invoke('ask', { body: { workspace_id: S.ws.id, question: q, history } });
   item.pending = false;
   if (error) {
-    let m = 'تعذر الحصول على جواب، جرّب مرة ثانية';
+    let m = T("تعذر الحصول على جواب، جرّب مرة ثانية");
     try { const j = await error.context.json(); m = j.error || m; } catch (e) {}
     item.a = m; item.err = true; logEvent('warn', 'ask', error.context && error.context.status, m);
   } else { item.a = data.answer; item.refs = data.refs || []; S.usage++; }
@@ -1422,19 +1427,19 @@ VIEWS.export = () => {
   const years = [...new Set(S.docs.map(d => (d.bill_month || d.doc_date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
   if (!years.length) years.push(today().slice(0, 4));
   return `
-  <h1>تصدير للمحاسب</h1>
+  <h1>${T("تصدير للمحاسب")}</h1>
   <div class="panel c3d list-tight">
-    <p style="margin:0">ملف Excel فيه: كل المستندات بتفاصيلها، ملخص شهري للدخل والمصاريف والضريبة، وجدول الإيجارات.</p>
-    <div class="field"><label>السنة</label><select id="ey">${years.map(y => `<option>${y}</option>`).join('')}<option value="all">كل السنوات</option></select></div>
-    <button class="btn primary" data-act="xlsx">${I.dl}تنزيل ملف Excel</button>
-    <p class="meta">فيه بعد تقرير ضريبة المشتريات لكل ربع سنة، والفواتير اللي فيها ضريبة بدون رقم ضريبي.</p>
+    <p style="margin:0">${T("ملف Excel فيه: كل المستندات بتفاصيلها، ملخص شهري للدخل والمصاريف والضريبة، وجدول الإيجارات.")}</p>
+    <div class="field"><label>${T("السنة")}</label><select id="ey">${years.map(y => `<option>${y}</option>`).join('')}<option value="all">${T("كل السنوات")}</option></select></div>
+    <button class="btn primary" data-act="xlsx">${I.dl}${T("تنزيل ملف")} Excel</button>
+    <p class="meta">${T("فيه بعد تقرير ضريبة المشتريات لكل ربع سنة، والفواتير اللي فيها ضريبة بدون رقم ضريبي.")}</p>
   </div>
   <div class="panel c3d list-tight">
-    <strong>لبرامج المحاسبة</strong>
-    <p style="margin:0">ملف CSV جاهز للاستيراد في QuickBooks وZoho Books وXero وأغلب البرامج.</p>
-    <button class="btn" data-act="csv">${I.dl}تنزيل CSV</button>
+    <strong>${T("لبرامج المحاسبة")}</strong>
+    <p style="margin:0">${T("ملف CSV جاهز للاستيراد في QuickBooks وZoho Books وXero وأغلب البرامج.")}</p>
+    <button class="btn" data-act="csv">${I.dl}${T("تنزيل")} CSV</button>
   </div>
-  <p class="meta">تقدر تضيف محاسبك كموظف بصلاحية «محاسب»: يشوف ويصدّر بدون ما يعدّل شي. من الإعدادات ← الموظفين.</p>
+  <p class="meta">${T("تقدر تضيف محاسبك كموظف بصلاحية «محاسب»: يشوف ويصدّر بدون ما يعدّل شي. من الإعدادات ← الموظفين.")}</p>
   ${bind(() => { $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); $('[data-act=csv]').onclick = () => exportCsv($('#ey').value); })}`;
 };
 function exportCsv(year) {
@@ -1446,10 +1451,10 @@ function exportCsv(year) {
       return [d.doc_date || d.bill_month || '', d.direction === 'in' ? 'Income' : 'Expense', d.party || d.tenant || '', d.description || KIND[d.kind], d.doc_no || d.contract_no || '',
         docSvcName(d), a.toFixed(dec), t.toFixed(dec), (a - t).toFixed(dec), d.currency, d.vat_no || '']; }));
   saveBlob(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `daftar-${year}.csv`);
-  toast(`انحفظ ${docs.length} سطر ✓`);
+  toast(`${T("انحفظ")} ${docs.length} ${T("سطر")} ✓`);
 }
 async function exportXlsx(year, btn) {
-  if (!window.XLSX) { toast('مكتبة Excel ما تحملت، حدّث الصفحة'); return; }
+  if (!window.XLSX) { toast(T("مكتبة Excel ما تحملت، حدّث الصفحة")); return; }
   btn.disabled = true;
   try {
     const inY = d => year === 'all' || (d.bill_month || d.doc_date || d.start_date || '').startsWith(year);
@@ -1459,7 +1464,7 @@ async function exportXlsx(year, btn) {
       'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',
       'الوصف': d.description || '', 'الجهة': d.party || '', 'رقم المستند': d.doc_no || '', 'المبلغ': n(docAmount(d)), 'العملة': d.currency,
       'الضريبة': n(d.vat_amount), 'الرقم الضريبي': d.vat_no || '', 'رقم الحساب': d.account_no || '', 'رقم العقد': d.contract_no || '',
-      'المستأجر': d.tenant || '', 'العقار / الوحدة': unitName(d.unit_id) || d.property_text || '', 'يحتاج مراجعة': d.needs_review ? 'نعم' : '', 'ملاحظة': d.note || ''
+      'المستأجر': d.tenant || '', 'العقار / الوحدة': unitName(d.unit_id) || d.property_text || '', 'يحتاج مراجعة': d.needs_review ? T("نعم") : '', 'ملاحظة': d.note || ''
     }));
     const mon = new Map();
     for (const d of docs) {
@@ -1470,14 +1475,14 @@ async function exportXlsx(year, btn) {
     }
     const sum = [...mon].sort().map(([k, r]) => ({ 'الشهر': k, 'الدخل': +r.in.toFixed(3), 'المصاريف': +r.out.toFixed(3), 'الصافي': +(r.in - r.out).toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3) }));
     const sch = await sb.from('rent_schedule').select('tenant,contract_no,unit_id,installment,due_date,monthly_rent,paid_amount,status').eq('workspace_id', S.ws.id).order('due_date');
-    const ST = { paid: 'مدفوع', late: 'متأخر', partial: 'جزئي', upcoming: 'قادم', cancelled: 'ملغي' };
+    const ST = { paid: T("مدفوع"), late: T("متأخر"), partial: T("جزئي"), upcoming: T("قادم"), cancelled: T("ملغي") };
     const rent = (sch.data || []).filter(r => year === 'all' || r.due_date.startsWith(year)).map(r => ({
       'المستأجر': r.tenant || '', 'رقم العقد': r.contract_no || '', 'الوحدة': unitName(r.unit_id), 'القسط': r.installment, 'الاستحقاق': r.due_date,
       'الإيجار': n(r.monthly_rent), 'المدفوع': n(r.paid_amount), 'الحالة': ST[r.status] }));
     const qm = new Map();
     for (const d of docs) {
       if (d.direction !== 'out') continue; const dt = d.doc_date || d.bill_month; const a = docAmount(d); if (!dt || a == null) continue;
-      const k = dt.slice(0, 4) + ' - الربع ' + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1);
+      const k = dt.slice(0, 4) + (" " + T("- الربع") + " ") + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1);
       const r = qm.get(k) || { n: 0, tot: 0, vat: 0, nv: 0, miss: 0 };
       r.n++; r.tot += +a; if (d.vat_amount) { r.vat += +d.vat_amount; r.nv++; if (!d.vat_no) r.miss++; } qm.set(k, r);
     }
@@ -1486,18 +1491,18 @@ async function exportXlsx(year, btn) {
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
     const add = (data, name, empty) => { const sh = XLSX.utils.json_to_sheet(data.length ? data : [{ '': empty }]); XLSX.utils.book_append_sheet(wb, sh, name); };
-    add(sum, 'الملخص الشهري', 'لا يوجد');
-    add(rows, 'المستندات', 'لا يوجد');
-    add(rent, 'الإيجارات', 'لا توجد عقود');
-    add(vatQ, 'الضريبة ربع سنوي', 'لا يوجد');
-    add(vatMiss, 'ضريبة بدون رقم ضريبي', 'كل الفواتير سليمة ✓');
+    add(sum, T("الملخص الشهري"), T("لا يوجد"));
+    add(rows, T("المستندات"), T("لا يوجد"));
+    add(rent, T("الإيجارات"), T("لا توجد عقود"));
+    add(vatQ, T("الضريبة ربع سنوي"), T("لا يوجد"));
+    add(vatMiss, T("ضريبة بدون رقم ضريبي"), T("كل الفواتير سليمة ✓"));
     const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const a = document.createElement('a');
     a.href = url; a.download = `daftar-${year === 'all' ? 'all' : year}.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast('تم تجهيز الملف ✓');
+    toast(T("تم تجهيز الملف ✓"));
   } catch (e) { toast(errMsg(e)); }
   btn.disabled = false;
 }
@@ -1520,7 +1525,8 @@ async function loadMembers() {
   if (S.view === 'more' || S.view === 'home') render(true);
 }
 async function loadMoreExtras() {
-  const [s, w] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,user_id,created_at')]);
+  const [s, w, ad] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,user_id,created_at'), sb.rpc('is_platform_admin')]);
+  S.isAdmin = !ad.error && ad.data === true;
   if (!s.error) S.wsSum = s.data;
   if (!w.error) S.waLinks = w.data;
   if (S.view === 'more') render(true);
@@ -1529,79 +1535,83 @@ VIEWS.more = () => {
   const plan = PLAN[effPlan(S.ws)] || PLAN.free;
   const inviteUrl = t => location.origin + location.pathname + '#join=' + t;
   return `
-  <h1>الإعدادات</h1>
+  <h1>${T("الإعدادات")}</h1>
   <div class="panel c3d list-tight">
-    <div class="flex"><div class="grow"><strong>${esc(S.ws.name)}</strong><div class="meta">صلاحيتك: ${S.role === 'owner' ? 'مالك' : esc(permSummary({ role: S.role, perms: S.perms }))} · الخطة: ${plan[0]} (${plan[1]} قراءة شهرياً، حتى ${plan[2]} مستخدم)</div></div>
-      ${isOwner() ? '<button class="btn small" data-act="rename">تغيير الاسم</button>' : ''}</div>
-    <div class="usage"><div class="flex"><span class="grow">القراءات هذا الشهر</span><bdi class="num">${S.usage} / ${plan[1]}</bdi></div><div class="progress"><i style="width:${Math.min(100, S.usage / plan[1] * 100)}%"></i></div></div>
+    <div class="flex"><div class="grow"><strong>${esc(S.ws.name)}</strong><div class="meta">${T("صلاحيتك")}: ${S.role === 'owner' ? T("مالك") : esc(permSummary({ role: S.role, perms: S.perms }))} · ${T("الخطة")}: ${plan[0]} (${plan[1]} ${T("قراءة شهرياً، حتى")} ${plan[2]} ${T("مستخدم)")}</div></div>
+      ${isOwner() ? `<button class="btn small" data-act="rename">${T("تغيير الاسم")}</button>` : ''}</div>
+    <div class="usage"><div class="flex"><span class="grow">${T("القراءات هذا الشهر")}</span><bdi class="num">${S.usage} / ${plan[1]}</bdi></div><div class="progress"><i style="width:${Math.min(100, S.usage / plan[1] * 100)}%"></i></div></div>
   </div>
-  ${trialDays(S.ws) > 0 ? `<div class="banner ok-b">🎁 تجربتك المجانية شغالة: باقي <strong>${trialDays(S.ws)} يوم</strong> بكل ميزات الخطة الاحترافية.</div>` : ''}
-  <div class="h-sec"><h2>الخدمات</h2><button class="btn small" data-act="svcedit">${isOwner() ? 'تعديل وإضافة' : 'عرض'}</button></div>
+  ${trialDays(S.ws) > 0 ? `<div class="banner ok-b">🎁 ${T("تجربتك المجانية شغالة: باقي")} <strong>${trialDays(S.ws)} ${T("يوم")}</strong> ${T("بكل ميزات الخطة الاحترافية.")}</div>` : ''}
+  <div class="h-sec"><h2>${T("الخدمات")}</h2><button class="btn small" data-act="svcedit">${isOwner() ? T("تعديل وإضافة") : T("عرض")}</button></div>
   <div class="panel c3d"><div class="filters-row wrap" style="margin:0">${svcTiles().map(t => `<span class="chip ${t.key.startsWith('cat:') ? 'cat' : 'on'}">${esc(t.name)}</span>`).join('')}</div></div>
-  <div class="h-sec"><h2>الموظفين والصلاحيات</h2></div>
+  <div class="h-sec"><h2>${T("الموظفين والصلاحيات")}</h2></div>
   <div class="rows c3d">${(S.membersFor === S.ws.id ? S.members : []).map(m => `<div class="user-row"><span class="avatar">${esc((m.display_name || m.email || '?')[0].toUpperCase())}</span>
-      <div class="grow"><div><bdi>${esc(m.display_name || m.email || '')}</bdi>${m.user_id === S.user.id ? ' <span class="tag t">أنت</span>' : ''}</div>
-      <div class="role">${m.role === 'owner' ? 'مالك · كل الصلاحيات' : esc(permSummary(m))}</div></div>
-      ${isOwner() && m.user_id !== S.user.id ? `<button class="btn small" data-perm="${m.user_id}">الصلاحيات</button>` : ''}</div>`).join('') || '<div class="skeleton"></div>'}</div>
+      <div class="grow"><div><bdi>${esc(m.display_name || m.email || '')}</bdi>${m.user_id === S.user.id ? ` <span class="tag t">${T("أنت")}</span>` : ''}</div>
+      <div class="role">${m.role === 'owner' ? T("مالك · كل الصلاحيات") : esc(permSummary(m))}</div></div>
+      ${isOwner() && m.user_id !== S.user.id ? `<button class="btn small" data-perm="${m.user_id}">${T("الصلاحيات")}</button>` : ''}</div>`).join('') || '<div class="skeleton"></div>'}</div>
   ${isOwner() && S.membersFor === S.ws.id ? `
-  <div class="panel c3d list-tight"><strong>${I.users} أضف موظف</strong>
-    <p class="meta" style="margin:0">اكتب اسمه وبريده وحدد وش يقدر يسوي. بيوصله رابط، يفتحه ويدخل ببريده، ويشتغل على طول بالصلاحيات اللي حددتها.</p>
-    <button class="btn primary" data-act="addstaff">${I.plus}موظف جديد</button>
-    <p class="meta">خطتك تسمح بـ ${plan[2]} ${plan[2] === 1 ? 'مستخدم (أنت فقط). رقّي الخطة عشان تضيف موظفين.' : 'مستخدمين.'}</p>
-    ${S.invites.map(i => `<div class="list-tight" style="border-top:1px solid var(--line);padding-top:10px"><div class="flex"><span class="grow"><bdi>${esc(i.display_name || i.email)}</bdi> · ${esc(permSummary(i))} · بانتظار الدخول</span>
-      <button class="btn small" data-share="${i.token}">مشاركة</button><button class="btn small ghost" data-unv="${i.id}">إلغاء</button></div>
+  <div class="panel c3d list-tight"><strong class="flex" style="gap:8px"><span style="width:22px;height:22px;display:inline-flex">${I.users}</span> ${T("أضف موظف")}</strong>
+    <p class="meta" style="margin:0">${T("اكتب اسمه وبريده وحدد وش يقدر يسوي. بيوصله رابط، يفتحه ويدخل ببريده، ويشتغل على طول بالصلاحيات اللي حددتها.")}</p>
+    <button class="btn primary" data-act="addstaff">${I.plus}${T("موظف جديد")}</button>
+    <p class="meta">${T("خطتك تسمح بـ")} ${plan[2]} ${plan[2] === 1 ? T("مستخدم (أنت فقط). رقّي الخطة عشان تضيف موظفين.") : T("مستخدمين.")}</p>
+    ${S.invites.map(i => `<div class="list-tight" style="border-top:1px solid var(--line);padding-top:10px"><div class="flex"><span class="grow"><bdi>${esc(i.display_name || i.email)}</bdi> · ${esc(permSummary(i))} · ${T("بانتظار الدخول")}</span>
+      <button class="btn small" data-share="${i.token}">${T("مشاركة")}</button><button class="btn small ghost" data-unv="${i.id}">${T("إلغاء")}</button></div>
       <div class="linkbox">${esc(inviteUrl(i.token))}</div></div>`).join('')}
   </div>` : ''}
-  <div class="h-sec"><h2>${S.wss.some(w => w.plan === 'office') ? 'عملائي ومساحاتي' : 'مساحاتي'}</h2><button class="btn small" data-act="newws">${I.plus}مساحة جديدة</button></div>
-  ${S.wss.some(w => w.plan === 'office') ? '<p class="meta" style="margin-top:0">خطة المكاتب: سوِّ مساحة لكل عميل، وادعه بصلاحية «محرر» عشان يرفع فواتيره من جواله. كل عميل منفصل عن الثاني.</p>' : ''}
+  <div class="h-sec"><h2>${S.wss.some(w => w.plan === 'office') ? T("عملائي ومساحاتي") : T("مساحاتي")}</h2><button class="btn small" data-act="newws">${I.plus}${T("مساحة جديدة")}</button></div>
+  ${S.wss.some(w => w.plan === 'office') ? `<p class="meta" style="margin-top:0">${T("خطة المكاتب: سوِّ مساحة لكل عميل، وادعه بصلاحية «محرر» عشان يرفع فواتيره من جواله. كل عميل منفصل عن الثاني.")}</p>` : ''}
   <div class="rows c3d">${S.wss.map(w => { const s = (S.wsSum || []).find(x => x.id === w.id); return `<button class="row" data-ws="${w.id}" style="min-height:56px"><span class="r-main"><span class="r-desc">${esc(w.name)}</span>
-    <span class="r-meta">${ROLE[w.role]}${s ? ` · ${s.docs} مستند${s.review ? ` · <span class="tag warn">${s.review} مراجعة</span>` : ''}${s.alerts ? ` · <span class="tag warn">${s.alerts} تنبيه</span>` : ''}${s.last_at ? ` · آخر رفع ${fmtD(s.last_at.slice(0, 10))}` : ''}` : ''}</span></span>${w.id === S.ws.id ? '<span class="chip ok">مفتوحة</span>' : ''}</button>`; }).join('')}</div>
-  ${can('upload') ? `<div class="h-sec"><h2>واتساب</h2></div>
+    <span class="r-meta">${ROLE[w.role]}${s ? ` · ${s.docs} ${T("مستند")}${s.review ? ` · <span class="tag warn">${s.review} ${T("مراجعة")}</span>` : ''}${s.alerts ? ` · <span class="tag warn">${s.alerts} ${T("تنبيه")}</span>` : ''}${s.last_at ? ` · ${T("آخر رفع")} ${fmtD(s.last_at.slice(0, 10))}` : ''}` : ''}</span></span>${w.id === S.ws.id ? `<span class="chip ok">${T("مفتوحة")}</span>` : ''}</button>`; }).join('')}</div>
+  ${can('upload') ? `<div class="h-sec"><h2>${T("واتساب")}</h2></div>
   <div class="panel c3d list-tight wa-panel">
-    <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم دفتر. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.</p></div>
-    ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">مربوط ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">فك الربط</button></div>`; }).join('')}
-    <form id="waf" class="addcat"><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="+968 9xxxxxxx" maxlength="20"><button class="btn primary" type="submit">ربط الرقم</button></form>
-    ${CFG.WA_NUMBER ? '' : '<p class="meta" style="margin:0">رقم دفتر الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.</p>'}
+    <div class="flex"><span class="wa-ic" aria-hidden="true">💬</span><p class="grow" style="margin:0">${T("أضف رقم الواتساب حقك، وأرسل صورة أي فاتورة لرقم Kaydly. نقرأها ونحفظها هنا في خدمتها الصحيحة بكل تفاصيلها، وتظهر في اللوحة مباشرة.")}</p></div>
+    ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">${T("مربوط")} ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">${T("فك الربط")}</button></div>`; }).join('')}
+    <form id="waf" class="addcat"><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="+968 9xxxxxxx" maxlength="20"><button class="btn primary" type="submit">${T("ربط الرقم")}</button></form>
+    ${CFG.WA_NUMBER ? '' : `<p class="meta" style="margin:0">${T("رقم Kaydly الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.")}</p>`}
     <div id="wabox"></div>
-    <p class="meta" style="margin:0">نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.</p>
+    <p class="meta" style="margin:0">${T("نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.")}</p>
   </div>` : ''}
-  <div class="h-sec"><h2>الخطط والأسعار</h2></div>
+  <div class="h-sec"><h2>${T("الخطط والأسعار")}</h2></div>
   ${plansHtml()}
-  <div class="h-sec"><h2>🔒 خصوصيتك وبياناتك</h2></div>
+  <div class="h-sec"><h2>🔒 ${T("خصوصيتك وبياناتك")}</h2></div>
   <div class="panel c3d list-tight">
-    <div><strong>مين يقدر يشوف «${esc(S.ws.name)}»؟</strong>
-      <p class="meta" style="margin:2px 0 0">${(S.membersFor === S.ws.id ? S.members : []).map(m => `${esc(m.display_name || m.email || '')} (${m.role === 'owner' ? 'مالك' : esc(permSummary(m))})`).join('، ') || '…'}. ما فيه أي أحد ثاني.</p></div>
-    ${(S.waLinks || []).some(l => l.workspace_id === S.ws.id) ? `<div><strong>أرقام واتساب ترسل لهذي المساحة</strong><p class="meta" style="margin:2px 0 0" dir="ltr">${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => '+' + esc(l.phone)).join('، ')}</p></div>` : ''}
+    <div><strong>${T("مين يقدر يشوف")} «${esc(S.ws.name)}»؟</strong>
+      <p class="meta" style="margin:2px 0 0">${(S.membersFor === S.ws.id ? S.members : []).map(m => `${esc(m.display_name || m.email || '')} (${m.role === 'owner' ? T("مالك") : esc(permSummary(m))})`).join('، ') || '…'}. ${T("ما فيه أي أحد ثاني.")}</p></div>
+    ${(S.waLinks || []).some(l => l.workspace_id === S.ws.id) ? `<div><strong>${T("أرقام واتساب ترسل لهذي المساحة")}</strong><p class="meta" style="margin:2px 0 0" dir="ltr">${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => '+' + esc(l.phone)).join('، ')}</p></div>` : ''}
     <ul class="priv-list">
-      <li>كل مساحة معزولة داخل قاعدة البيانات نفسها، والصلاحيات محمية هناك، مو بس في الشاشة.</li>
-      <li>صور الفواتير خاصة، وتنفتح برابط مؤقت يخلص بعد 15 دقيقة.</li>
-      <li>الخوادم: Supabase على Amazon (مومباي)، والبيانات مشفرة وهي محفوظة وهي تنتقل.</li>
-      <li>القراءة الذكية عن طريق Anthropic، وبياناتك ما تُستخدم في تدريب النماذج.</li>
+      <li>${T("كل مساحة معزولة داخل قاعدة البيانات نفسها، والصلاحيات محمية هناك، مو بس في الشاشة.")}</li>
+      <li>${T("صور الفواتير خاصة، وتنفتح برابط مؤقت يخلص بعد 15 دقيقة.")}</li>
+      <li>${T("الخوادم: Supabase على Amazon (مومباي)، والبيانات مشفرة وهي محفوظة وهي تنتقل.")}</li>
+      <li>${T("القراءة الذكية عن طريق Anthropic، وبياناتك ما تُستخدم في تدريب النماذج.")}</li>
     </ul>
-    <div class="actions-row" style="margin:0"><button class="btn" data-act="backup">${I.dl}نسخة كاملة مع الصور</button><button class="btn" data-act="signoutall">تسجيل خروج من كل الأجهزة</button></div>
-    <p class="meta">النسخة الكاملة ملف ZIP فيه كل الفواتير بصورها، وجدول بكل البيانات، ونسخة للاسترجاع. تقدر تنزّلها في أي وقت، حتى لو ألغيت الاشتراك.</p>
-    <div class="flex"><a class="btn small ghost" href="privacy.html">سياسة الخصوصية كاملة</a><span class="grow"></span><button class="btn small danger" data-act="delacc">حذف حسابي نهائياً</button></div>
+    <div class="actions-row" style="margin:0"><button class="btn" data-act="backup">${I.dl}${T("نسخة كاملة مع الصور")}</button><button class="btn" data-act="signoutall">${T("تسجيل خروج من كل الأجهزة")}</button></div>
+    <p class="meta">${T("النسخة الكاملة ملف ZIP فيه كل الفواتير بصورها، وجدول بكل البيانات، ونسخة للاسترجاع. تقدر تنزّلها في أي وقت، حتى لو ألغيت الاشتراك.")}</p>
+    <div class="flex"><a class="btn small ghost" href="privacy.html">${T("سياسة الخصوصية كاملة")}</a><span class="grow"></span><button class="btn small danger" data-act="delacc">${T("حذف حسابي نهائياً")}</button></div>
   </div>
-  <div class="h-sec"><h2>أسئلة شائعة</h2><button class="btn small ghost" data-nav="faq">الكل</button></div>
+  <div class="h-sec"><h2>${T("أسئلة شائعة")}</h2><button class="btn small ghost" data-nav="faq">${T("الكل")}</button></div>
   <div class="rows c3d">${FAQ.slice(0, 4).map(faqItem).join('')}</div>
-  <div class="panel c3d list-tight"><div class="flex"><span class="wa-ic" aria-hidden="true">📲</span><span class="grow"><strong>ثبّت دفتر على جوالك</strong><span class="meta" style="display:block">يفتح مثل التطبيق، على الآيفون والأندرويد.</span></span><button class="btn small primary" data-act="install">طريقة التثبيت</button></div></div>
+  <div class="panel c3d list-tight"><div class="flex"><span class="wa-ic" aria-hidden="true">📲</span><span class="grow"><strong>${T("ثبّت Kaydly على جوالك")}</strong><span class="meta" style="display:block">${T("يفتح مثل التطبيق، على الآيفون والأندرويد.")}</span></span><button class="btn small primary" data-act="install">${T("طريقة التثبيت")}</button></div></div>
   <div class="actions-row">
-    <button class="btn" data-nav="export">${I.dl}تصدير للمحاسب</button>
-    <button class="btn" data-act="theme">المظهر: ${({ light: 'فاتح', dark: 'داكن' })[lsGet('theme')] || 'تلقائي'}</button>
+    <button class="btn" data-nav="export">${I.dl}${T("تصدير للمحاسب")}</button>
+    <button class="btn" data-act="lang">🌐 ${esc(T.names[T.lang()] || T.lang())}</button>
+    <button class="btn" data-act="cur">💱 ${DEF_CUR}</button>
+    ${S.isAdmin ? `<button class="btn primary" data-nav="admin">📊 ${T("لوحة المدير")}</button>` : ''}
+    <button class="btn" data-act="theme">${T("المظهر")}: ${({ light: T("فاتح"), dark: T("داكن") })[lsGet('theme')] || T("تلقائي")}</button>
   </div>
-  <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">تسجيل خروج</button></div></div>
-  <p class="meta" style="text-align:center">دفتر 4.3 · بياناتك خاصة بمساحتك ومحمية · <a href="privacy.html">الخصوصية</a></p>
+  <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">${T("تسجيل خروج")}</button></div></div>
+  <p class="meta" style="text-align:center">Kaydly 5.0 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
   const a = s => $(`[data-act=${s}]`);
   a('logout').onclick = async () => { stopRealtime(); await sb.auth.signOut(); S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); };
   a('newws').onclick = () => renderOnboard(true);
+  a('cur').onclick = openCurrency;
   a('theme').onclick = () => { const t = lsGet('theme'); const n = !t ? 'light' : t === 'light' ? 'dark' : null; lsSet('theme', n); applyTheme(); render(true); };
   $$('[data-ws]').forEach(b => b.onclick = () => { if (b.dataset.ws !== S.ws.id) openWorkspace(b.dataset.ws); });
   const rn = a('rename');
   if (rn) rn.onclick = async () => {
-    const name = (prompt('اسم المساحة', S.ws.name) || '').trim();
+    const name = (prompt(T("اسم المساحة"), S.ws.name) || '').trim();
     if (!name || name === S.ws.name) return;
     const { error } = await sb.from('workspaces').update({ name: name.slice(0, 80) }).eq('id', S.ws.id);
     if (error) return toast(errMsg(error));
@@ -1616,25 +1626,25 @@ function bindMore() {
     e.preventDefault();
     let ph = toLatin($('#waph').value).replace(/\D/g, '').replace(/^00/, '');
     if (ph.length === 8) ph = '968' + ph;
-    if (ph.length < 10 || ph.length > 15) return toast('اكتب رقم الواتساب صحيح، مثل 9xxxxxxx');
-    if (!CFG.WA_NUMBER) return toast('رقم دفتر على الواتساب قيد التفعيل، بنبلغك أول ما يجهز');
+    if (ph.length < 10 || ph.length > 15) return toast(T("اكتب رقم الواتساب صحيح، مثل 9xxxxxxx"));
+    if (!CFG.WA_NUMBER) return toast(T("رقم Kaydly على الواتساب قيد التفعيل، بنبلغك أول ما يجهز"));
     let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
     if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
     if (r.error) return toast(errMsg(r.error));
     const num = String(CFG.WA_NUMBER).replace(/\D/g, '');
-    $('#wabox').innerHTML = `<div class="banner">آخر خطوة: أرسل هالرمز من رقمك <bdi dir="ltr">+${esc(ph)}</bdi> لرقم دفتر<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">صالح 15 دقيقة</span></div>
-      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent('ربط ' + r.data)}" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>`;
+    $('#wabox').innerHTML = `<div class="banner">${T("آخر خطوة: أرسل هالرمز من رقمك")} <bdi dir="ltr">+${esc(ph)}</bdi> ${T("لرقم")} Kaydly<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">${T("صالح 15 دقيقة")}</span></div>
+      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent((T("ربط") + " ") + r.data)}" target="_blank" rel="noopener">${T("افتح واتساب وأرسل الرمز")}</a>`;
   };
   $$('[data-wax]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('wa_links').delete().eq('phone', b.dataset.wax);
     if (error) return toast(errMsg(error));
-    toast('انفك الربط'); loadMoreExtras();
+    toast(T("انفك الربط")); loadMoreExtras();
   });
   a('backup').onclick = e => downloadBackup(e.currentTarget);
   a('signoutall').onclick = async () => {
-    if (!confirm('بيطلع حسابك من كل الأجهزة (الجوالات والكمبيوترات)، وتحتاج تدخل من جديد برمز البريد. متأكد؟')) return;
+    if (!confirm(T("بيطلع حسابك من كل الأجهزة (الجوالات والكمبيوترات)، وتحتاج تدخل من جديد برمز البريد. متأكد؟"))) return;
     await sb.auth.signOut({ scope: 'global' }).catch(() => {});
-    S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); toast('طلعت من كل الأجهزة ✓');
+    S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); toast(T("طلعت من كل الأجهزة ✓"));
   };
   a('install').onclick = installApp;
   $$('[data-upg]').forEach(b => b.onclick = () => upgrade(b.dataset.upg));
@@ -1645,41 +1655,41 @@ function bindMore() {
 function plansHtml() {
   const cur = effPlan(S.ws);
   return `<div class="plans">${PLANS.map(p => `<div class="plan c3d ${p.id === cur ? 'cur' : ''} ${p.best ? 'best' : ''}">
-    ${p.best ? '<span class="plan-badge">الأكثر طلباً</span>' : ''}
-    <strong>${esc(p.name)}</strong>
-    <div class="plan-price"><bdi class="num">${p.price ? fmtN(p.price, 'OMR') : '0'}</bdi> <small>${p.price ? 'ر.ع / شهر' : 'مجاناً'}</small></div>
-    <span class="meta">${esc(p.note)}</span>
-    <ul><li>${p.scans.toLocaleString('en-US')} قراءة ذكية بالشهر</li><li>${p.users === 1 ? 'مستخدم واحد' : 'حتى ' + p.users + ' مستخدمين'}</li></ul>
-    ${p.id === cur ? `<span class="chip ok">${trialDays(S.ws) > 0 ? 'تجربتك الحالية' : 'خطتك الحالية'}</span>` : p.price && isOwner() ? `<button class="btn small ${p.best ? 'primary' : ''}" data-upg="${p.id}">اختر ${esc(p.name)}</button>` : ''}
+    ${p.best ? `<span class="plan-badge">${T("الأكثر طلباً")}</span>` : ''}
+    <strong>${esc(T(p.name))}</strong>
+    <div class="plan-price"><bdi class="num">${p.price ? '$' + fmtN(p.price, 'USD') : '0'}</bdi> <small>${p.price ? T("/ شهر") : T("مجاناً")}</small></div>
+    <span class="meta">${esc(T(p.note))}</span>
+    <ul><li>${p.scans.toLocaleString('en-US')} ${T("قراءة ذكية بالشهر")}</li><li>${p.users === 1 ? T("مستخدم واحد") : T("حتى {n} مستخدمين", { n: p.users })}</li></ul>
+    ${p.id === cur ? `<span class="chip ok">${trialDays(S.ws) > 0 ? T("تجربتك الحالية") : T("خطتك الحالية")}</span>` : p.price && isOwner() ? `<button class="btn small ${p.best ? 'primary' : ''}" data-upg="${p.id}">${T("اختر")} ${esc(T(p.name))}</button>` : ''}
   </div>`).join('')}</div>`;
 }
 function upgrade(id) {
   const p = PLANS.find(x => x.id === id); if (!p) return;
-  const msg = `أبغى أرقّي مساحة «${S.ws.name}» في دفتر للخطة ${p.name} (${fmtN(p.price, 'OMR')} ر.ع شهرياً).`;
+  const msg = `${T("أبغى أرقّي مساحة")} «${S.ws.name}» ${T("في Kaydly للخطة")} ${T(p.name)} ($${fmtN(p.price, 'USD')} / ${T("شهر).")}`;
   if (CFG.SUPPORT_WA) { window.open(`https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); return; }
-  toast('الدفع من داخل التطبيق قريباً. نبلغك أول ما يجهز.', 5000);
+  toast(T("الدفع من داخل التطبيق قريباً. نبلغك أول ما يجهز."), 5000);
 }
-const faqItem = (f, i) => `<details class="faq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`;
+const faqItem = (f, i) => `<details class="faq"><summary>${esc(T(f.q))}</summary><p>${esc(T(f.a))}</p></details>`;
 function bindFaq() { $$('details.faq').forEach(d => d.ontoggle = () => { if (d.open) $$('details.faq').forEach(o => { if (o !== d) o.open = false; }); }); }
 VIEWS.faq = () => {
   const groups = [...new Set(FAQ.map(f => f.g))];
-  return `<h1>أسئلة شائعة</h1>
-  ${groups.map(g => `<div class="h-sec"><h2>${esc(g)}</h2></div><div class="rows c3d">${FAQ.filter(f => f.g === g).map(faqItem).join('')}</div>`).join('')}
-  <div class="panel c3d list-tight"><strong>سؤالك مو موجود؟</strong><p class="meta" style="margin:0">اسأل «دفترك» عن بياناتك، أو تواصل معنا.</p>
-    ${CFG.SUPPORT_WA ? `<a class="btn primary" href="https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}" target="_blank" rel="noopener">راسلنا على واتساب</a>` : ''}</div>
+  return `<h1>${T("أسئلة شائعة")}</h1>
+  ${groups.map(g => `<div class="h-sec"><h2>${esc(T(g))}</h2></div><div class="rows c3d">${FAQ.filter(f => f.g === g).map(faqItem).join('')}</div>`).join('')}
+  <div class="panel c3d list-tight"><strong>${T("سؤالك مو موجود؟")}</strong><p class="meta" style="margin:0">${T("اسأل Kaydly عن بياناتك، أو تواصل معنا.")}</p>
+    ${CFG.SUPPORT_WA ? `<a class="btn primary" href="https://wa.me/${String(CFG.SUPPORT_WA).replace(/\D/g, '')}" target="_blank" rel="noopener">${T("راسلنا على واتساب")}</a>` : ''}</div>
   ${bind(bindFaq)}`;
 };
 // التثبيت: الأندرويد يطلع نافذة التثبيت، والآيفون نعرض له الخطوات
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 async function installApp() {
-  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r && r.outcome === 'accepted') toast('انثبت ✓ تلقاه في شاشة جوالك'); return; }
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; if (r && r.outcome === 'accepted') toast(T("انثبت ✓ تلقاه في شاشة جوالك")); return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const el = sheet(`<div class="flex"><h2 class="grow">ثبّت دفتر على جوالك</h2><button class="btn small ghost" data-x>إغلاق</button></div>
-    ${matchMedia('(display-mode: standalone)').matches ? '<div class="banner ok-b">دفتر مثبت عندك ✓</div>' : ''}
-    <div class="panel ${ios ? 'hl' : ''}"><strong>الآيفون والآيباد</strong><ol><li>افتح الموقع في <b>Safari</b>.</li><li>اضغط زر المشاركة <b>⬆︎</b> تحت.</li><li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم «إضافة».</li></ol></div>
-    <div class="panel ${ios ? '' : 'hl'}"><strong>الأندرويد</strong><ol><li>افتح الموقع في <b>Chrome</b> أو <b>Edge</b>.</li><li>اضغط النقاط الثلاث <b>⋮</b>.</li><li>اختر <b>«تثبيت التطبيق»</b> أو «إضافة إلى الشاشة الرئيسية».</li></ol></div>
-    <p class="meta">بعد التثبيت يفتح بدون شريط المتصفح، مثل أي تطبيق.</p>`);
+  const el = sheet(`<div class="flex"><h2 class="grow">${T("ثبّت Kaydly على جوالك")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    ${matchMedia('(display-mode: standalone)').matches ? `<div class="banner ok-b">Kaydly ${T("مثبت عندك")} ✓</div>` : ''}
+    <div class="panel ${ios ? 'hl' : ''}"><strong>${T("الآيفون والآيباد")}</strong><ol><li>${T("افتح الموقع في")} <b>Safari</b>.</li><li>${T("اضغط زر المشاركة")} <b>⬆︎</b> ${T("تحت.")}</li><li>${T("اختر")} <b>${T("«إضافة إلى الشاشة الرئيسية»")}</b> ${T("ثم «إضافة».")}</li></ol></div>
+    <div class="panel ${ios ? '' : 'hl'}"><strong>${T("الأندرويد")}</strong><ol><li>${T("افتح الموقع في")} <b>Chrome</b> ${T("أو")} <b>Edge</b>.</li><li>${T("اضغط النقاط الثلاث")} <b>⋮</b>.</li><li>${T("اختر")} <b>${T("«تثبيت التطبيق»")}</b> ${T("أو «إضافة إلى الشاشة الرئيسية».")}</li></ol></div>
+    <p class="meta">${T("بعد التثبيت يفتح بدون شريط المتصفح، مثل أي تطبيق.")}</p>`);
   el.querySelector('[data-x]').onclick = closeSheet;
 }
 
@@ -1717,37 +1727,37 @@ function saveBlob(blob, name) {
 }
 const docSvcName = d => d.category_id ? catName(d.category_id) : (SERVICES[KIND_SVC[d.kind]] || {}).name || '';
 function docsCsvRows(docs) {
-  return [['التاريخ', 'الشهر', 'النوع', 'الخدمة', 'يُحسب كـ', 'الجهة', 'الوصف', 'رقم المستند', 'المبلغ', 'الضريبة', 'الرقم الضريبي', 'العملة', 'رقم الحساب', 'رقم العقد', 'المستأجر', 'العقار / الوحدة', 'ملاحظة', 'الصورة']]
+  return [[T("التاريخ"), T("الشهر"), T("النوع"), T("الخدمة"), T("يُحسب كـ"), T("الجهة"), T("الوصف"), T("رقم المستند"), T("المبلغ"), T("الضريبة"), T("الرقم الضريبي"), T("العملة"), T("رقم الحساب"), T("رقم العقد"), T("المستأجر"), T("العقار / الوحدة"), T("ملاحظة"), T("الصورة")]]
     .concat(docs.map(d => [d.doc_date || '', d.bill_month ? d.bill_month.slice(0, 7) : '', KIND[d.kind] || d.kind, docSvcName(d), DIR[d.direction], d.party || '', d.description || '', d.doc_no || '',
       docAmount(d) ?? '', d.vat_amount ?? '', d.vat_no || '', d.currency, d.account_no || '', d.contract_no || '', d.tenant || '', unitName(d.unit_id) || d.property_text || '', d.note || '', d._file || '']));
 }
 function permSummary(m) {
-  if (m.role === 'owner') return 'مالك';
+  if (m.role === 'owner') return T("مالك");
   const p = m.perms;
   const has = k => p && typeof p[k] === 'boolean' ? p[k] : (ROLE_P[m.role] || []).includes(k);
   const on = PERMS.filter(([k]) => has(k)).map(([, l]) => l);
   const sv = p && Array.isArray(p.services) ? p.services.map(x => x.startsWith('c:') ? catName(x.slice(2)) : (SERVICES[x] || {}).name).filter(Boolean) : null;
-  return (on.length ? on.join('، ') : 'يشوف بس') + (sv ? ' · في: ' + sv.join('، ') : '');
+  return (on.length ? on.join('، ') : T("يشوف بس")) + (sv ? (" " + T("· في:") + " ") + sv.join('، ') : '');
 }
 function staffSheet(m) {
   const isNew = !m;
   const base = m ? (m.perms || Object.fromEntries(PERMS.map(([k]) => [k, (ROLE_P[m.role] || []).includes(k)]))) : PRESETS.entry[1];
   const svcs = svcTiles().map(t => ({ key: t.key.startsWith('cat:') ? 'c:' + t.key.slice(4) : t.key.slice(4), name: t.name }));
   const limited = Array.isArray(base.services);
-  const el = sheet(`<div class="flex"><h2 class="grow">${isNew ? 'موظف جديد' : 'صلاحيات ' + esc(m.display_name || m.email)}</h2><button class="btn small ghost" data-x>إغلاق</button></div>
+  const el = sheet(`<div class="flex"><h2 class="grow">${isNew ? T("موظف جديد") : (T("صلاحيات") + " ") + esc(m.display_name || m.email)}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
     <form id="stf" class="list-tight">
-      ${isNew ? `<div class="fields"><div class="field"><label>اسمه</label><input name="dname" maxlength="60" required placeholder="مثلاً: أحمد"></div>
-        <div class="field"><label>بريده الإلكتروني</label><input name="email" type="email" dir="ltr" required></div></div>` : ''}
-      <div><strong>جاهزة:</strong><div class="filters-row wrap">${Object.entries(PRESETS).map(([k, [l]]) => `<button type="button" class="chip" data-preset="${k}">${l}</button>`).join('')}</div></div>
+      ${isNew ? `<div class="fields"><div class="field"><label>${T("اسمه")}</label><input name="dname" maxlength="60" required placeholder="${T("مثلاً: أحمد")}"></div>
+        <div class="field"><label>${T("بريده الإلكتروني")}</label><input name="email" type="email" dir="ltr" required></div></div>` : ''}
+      <div><strong>${T("جاهزة")}:</strong><div class="filters-row wrap">${Object.entries(PRESETS).map(([k, [l]]) => `<button type="button" class="chip" data-preset="${k}">${l}</button>`).join('')}</div></div>
       ${PERMS.map(([k, l, h]) => `<label class="switch-row"><span class="grow"><strong>${l}</strong><span class="meta">${h}</span></span><input type="checkbox" class="switch" name="p_${k}" ${base[k] ? 'checked' : ''}></label>`).join('')}
-      <div class="panel" style="padding:12px"><strong>يشوف أي خدمات؟</strong>
-        <label class="check"><input type="radio" name="scope" value="all" ${limited ? '' : 'checked'}> كل الخدمات</label>
-        <label class="check"><input type="radio" name="scope" value="some" ${limited ? 'checked' : ''}> خدمات محددة فقط</label>
+      <div class="panel" style="padding:12px"><strong>${T("يشوف أي خدمات؟")}</strong>
+        <label class="check"><input type="radio" name="scope" value="all" ${limited ? '' : 'checked'}> ${T("كل الخدمات")}</label>
+        <label class="check"><input type="radio" name="scope" value="some" ${limited ? 'checked' : ''}> ${T("خدمات محددة فقط")}</label>
         <div class="filters-row wrap" id="svsel" ${limited ? '' : 'hidden'}>${svcs.map(x => `<label class="chip"><input type="checkbox" name="sv" value="${esc(x.key)}" ${limited && base.services.includes(x.key) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></div>
     </form>
-    <div class="actions-row"><button class="btn primary" data-save>${isNew ? 'إنشاء الحساب وإرسال الرابط' : 'حفظ الصلاحيات'}</button>
-      ${!isNew ? '<button class="btn danger" data-rm>إزالة من المساحة</button>' : ''}</div>
-    ${S.v42 ? '' : '<div class="banner warn">الصلاحيات المفصلة تحتاج تحديث قاعدة البيانات (نسخة 4.2). الحين بتنحفظ كصلاحية عامة.</div>'}
+    <div class="actions-row"><button class="btn primary" data-save>${isNew ? T("إنشاء الحساب وإرسال الرابط") : T("حفظ الصلاحيات")}</button>
+      ${!isNew ? `<button class="btn danger" data-rm>${T("إزالة من المساحة")}</button>` : ''}</div>
+    ${S.v42 ? '' : `<div class="banner warn">${T("الصلاحيات المفصلة تحتاج تحديث قاعدة البيانات (نسخة 4.2). الحين بتنحفظ كصلاحية عامة.")}</div>`}
     <p class="err" id="sterr"></p>`);
   const f = $('#stf', el);
   el.querySelector('[data-x]').onclick = closeSheet;
@@ -1762,15 +1772,15 @@ function staffSheet(m) {
   el.querySelector('[data-save]').onclick = async e => {
     const btn = e.currentTarget; const er = $('#sterr', el); er.textContent = '';
     const p = read();
-    if (p.services && !p.services.length) { er.textContent = 'اختر خدمة وحدة على الأقل'; return; }
+    if (p.services && !p.services.length) { er.textContent = T("اختر خدمة وحدة على الأقل"); return; }
     btn.disabled = true;
     try {
       if (isNew) {
         const email = f.email.value.trim().toLowerCase(); const dname = f.dname.value.trim();
-        if (!dname) throw new Error('اكتب اسم الموظف');
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('اكتب البريد بشكل صحيح');
+        if (!dname) throw new Error(T("اكتب اسم الموظف"));
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(T("اكتب البريد بشكل صحيح"));
         const plan = PLAN[effPlan(S.ws)] || PLAN.free;
-        if (S.members.length + S.invites.length >= plan[2]) throw new Error(`خطتك تسمح بـ ${plan[2]} مستخدم فقط. رقّي الخطة عشان تضيف موظفين.`);
+        if (S.members.length + S.invites.length >= plan[2]) throw new Error(`${T("خطتك تسمح بـ")} ${plan[2]} ${T("مستخدم فقط. رقّي الخطة عشان تضيف موظفين.")}`);
         let r = await sb.from('invites').insert(Object.assign({ workspace_id: S.ws.id, email, role: roleOf(p) }, S.v42 ? { perms: p, display_name: dname } : {})).select('token').single();
         if (r.error) throw r.error;
         await loadMembers(); closeSheet();
@@ -1779,16 +1789,16 @@ function staffSheet(m) {
         const row = { role: roleOf(p) }; if (S.v42) row.perms = p;
         const { error } = await sb.from('members').update(row).eq('workspace_id', S.ws.id).eq('user_id', m.user_id);
         if (error) throw error;
-        toast('تم حفظ الصلاحيات ✓'); closeSheet(); loadMembers();
+        toast(T("تم حفظ الصلاحيات ✓")); closeSheet(); loadMembers();
       }
     } catch (x) { er.textContent = errMsg(x); btn.disabled = false; }
   };
   const rm = el.querySelector('[data-rm]');
   if (rm) rm.onclick = async () => {
-    if (!confirm('إزالة هذا الموظف من المساحة؟ ما بيقدر يدخلها بعدين.')) return;
+    if (!confirm(T("إزالة هذا الموظف من المساحة؟ ما بيقدر يدخلها بعدين."))) return;
     const { error } = await sb.from('members').delete().eq('workspace_id', S.ws.id).eq('user_id', m.user_id);
     if (error) return toast(errMsg(error));
-    toast('تمت الإزالة'); closeSheet(); loadMembers();
+    toast(T("تمت الإزالة")); closeSheet(); loadMembers();
   };
 }
 async function downloadBackup(btn) {
@@ -1799,21 +1809,21 @@ async function downloadBackup(btn) {
     const withImg = docs.filter(d => d.image_path);
     let n = 0, failed = 0;
     for (const d of withImg) {
-      n++; if (n % 5 === 1) toast(`نجهز النسخة… الصورة ${n} من ${withImg.length}`, 60000);
+      n++; if (n % 5 === 1) toast(`${T("نجهز النسخة… الصورة")} ${n} ${T("من")} ${withImg.length}`, 60000);
       const r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true }));
       if (r.error || !r.data) { failed++; continue; }
       const ext = d.image_path.split('.').pop();
-      const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || 'بدون-تاريخ'}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id.slice(0, 8)}.${ext}`;
+      const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || T("بدون-تاريخ")}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id.slice(0, 8)}.${ext}`;
       d._file = name;
       files.push({ name, data: new Uint8Array(await r.data.arrayBuffer()) });
     }
-    files.push({ name: 'المستندات.csv', data: enc.encode(toCsv(docsCsvRows(docs))) });
+    files.push({ name: T("المستندات.csv"), data: enc.encode(toCsv(docsCsvRows(docs))) });
     const out = { app: 'daftar', version: '4.3', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
       services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
     files.push({ name: 'backup.json', data: enc.encode(JSON.stringify(out, null, 1)) });
-    files.push({ name: 'اقرأني.txt', data: enc.encode(`نسخة كاملة من مساحة «${S.ws.name}» في دفتر\nتاريخ النسخة: ${today()}\n\n- photos: صور كل الفواتير والمستندات\n- المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند\n- backup.json: نسخة كاملة للاسترجاع\n`) });
+    files.push({ name: T("اقرأني.txt"), data: enc.encode(`${T("نسخة كاملة من مساحة")} «${S.ws.name}» ${T("في")} Kaydly\n${T("تاريخ النسخة")}: ${today()}\n\n- photos: ${T("صور كل الفواتير والمستندات")}\n- ${T("المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند")}\n- backup.json: ${T("نسخة كاملة للاسترجاع")}\n`) });
     saveBlob(makeZip(files), `daftar-${today()}.zip`);
-    toast(failed ? `تم تنزيل النسخة ✓ (${failed} صورة ما انحملت)` : 'تم تنزيل النسخة ✓', 5000);
+    toast(failed ? `${T("تم تنزيل النسخة")} ✓ (${failed} ${T("صورة ما انحملت)")}` : T("تم تنزيل النسخة ✓"), 5000);
   } catch (e) { toast(errMsg(e)); }
   btn.disabled = false;
 }
@@ -1823,9 +1833,9 @@ async function deleteAccount() {
     const { data } = await sb.from('members').select('user_id').eq('workspace_id', w.id).eq('role', 'owner');
     if ((data || []).length <= 1) solo.push(w);
   }
-  const v = prompt(`حذف الحساب نهائياً${solo.length ? `، ومعه ${solo.length === 1 ? 'مساحة' : 'مساحات'}: ${solo.map(w => w.name).join('، ')} بكل مستنداتها وصورها` : ''}.\nما يمكن التراجع. نزّل نسخة قبل إذا تحتاجها.\n\nاكتب كلمة: حذف`);
-  if ((v || '').trim() !== 'حذف') return;
-  toast('جاري الحذف…', 20000);
+  const v = prompt(`${T("حذف الحساب نهائياً")}${solo.length ? `${T("، ومعه")} ${solo.length === 1 ? T("مساحة") : T("مساحات")}: ${solo.map(w => w.name).join('، ')} ${T("بكل مستنداتها وصورها")}` : ''}.\n${T("ما يمكن التراجع. نزّل نسخة قبل إذا تحتاجها.")}\n\n${T("اكتب كلمة: حذف")}`);
+  if ((v || '').trim() !== T("حذف")) return;
+  toast(T("جاري الحذف…"), 20000);
   try {
     for (const w of solo) {
       for (let i = 0; i < 50; i++) {
@@ -1839,17 +1849,103 @@ async function deleteAccount() {
     await IDB.clear('cache'); await IDB.clear('queue');
     await sb.auth.signOut().catch(() => {});
     S.ws = null; lsSet('ws', null);
-    renderLogin(); toast('انحذف حسابك وبياناتك. شكراً لاستخدامك دفتر', 6000);
+    renderLogin(); toast(T("انحذف حسابك وبياناتك. شكراً لاستخدامك Kaydly"), 6000);
   } catch (e) { toast(errMsg(e)); }
 }
 async function shareInvite(token, email, name) {
   const url = location.origin + location.pathname + '#join=' + token;
-  const text = `${name ? 'هلا ' + name + '، ' : ''}أضفتك في «${S.ws.name}» على تطبيق دفتر. افتح الرابط وسجّل دخولك${email ? ' ببريدك ' + email : ''}:\n${url}`;
+  const text = `${name ? (T("هلا") + " ") + name + '، ' : ''}${T("أضفتك في")} «${S.ws.name}» ${T("على تطبيق Kaydly. افتح الرابط وسجّل دخولك")}${email ? (" " + T("ببريدك") + " ") + email : ''}:\n${url}`;
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); toast('انسخ رابط الدعوة، أرسله له بالواتساب'); } catch (e) { toast('انسخ الرابط من المربع'); }
+  try { await navigator.clipboard.writeText(text); toast(T("انسخ رابط الدعوة، أرسله له بالواتساب")); } catch (e) { toast(T("انسخ الرابط من المربع")); }
 }
+/* ---------- اللغة والعملة ---------- */
+document.addEventListener('click', e => { const b = e.target.closest('[data-act=lang]'); if (b) { e.preventDefault(); openLanguages(); } });
+function openLanguages() {
+  const cur = T.lang();
+  const list = Object.entries(T.names).sort((a, b) => a[0] === cur ? -1 : b[0] === cur ? 1 : 0);
+  const el = sheet(`<div class="flex"><h2 class="grow">🌐 ${T("اللغة")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    <p class="meta">${T("اختر لغتك. أي لغة ثانية تنترجم تلقائياً أول مرة تختارها.")}</p>
+    <div class="lang-grid">${list.map(([c, n]) => `<button class="btn small ${c === cur ? 'primary' : ''}" data-l="${c}" lang="${c}">${esc(n)}</button>`).join('')}</div>`);
+  el.querySelector('[data-x]').onclick = closeSheet;
+  el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => T.set(b.dataset.l));
+}
+function openCurrency() {
+  const el = sheet(`<div class="flex"><h2 class="grow">💱 ${T("العملة الأساسية")}</h2><button class="btn small ghost" data-x>${T("إغلاق")}</button></div>
+    <p class="meta">${T("تنستخدم للمستندات الجديدة. كل مستند يقدر يكون بعملة مختلفة.")}</p>
+    <div class="lang-grid">${Object.keys(CUR_AR).map(c => `<button class="btn small ${c === DEF_CUR ? 'primary' : ''}" data-c="${c}">${c} <span class="meta">${esc(CUR_AR[c])}</span></button>`).join('')}</div>`);
+  el.querySelector('[data-x]').onclick = closeSheet;
+  el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { lsSet('kaydly.cur', b.dataset.c); location.reload(); });
+}
+
+/* ---------- لوحة مدير النظام: أرقام عامة فقط، بدون أي محتوى ---------- */
+const fmtB = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB';
+function gauge(label, used, limit, fmt) {
+  const pct = limit ? Math.min(100, Math.round(used / limit * 100)) : 0;
+  const lv = pct >= 85 ? 'bad' : pct >= 70 ? 'warn' : 'ok';
+  return `<div class="gauge ${lv}"><div class="flex"><strong class="grow">${label}</strong><bdi class="num">${fmt(used)} / ${fmt(limit)}</bdi></div>
+    <div class="gbar"><i style="width:${pct}%"></i></div><span class="meta"><bdi class="num">${pct}%</bdi> ${lv === 'bad' ? '🔴 ' + T("لازم نرقّي الحين") : lv === 'warn' ? '🟠 ' + T("قربنا من الحد، جهّز الترقية") : '🟢 ' + T("الوضع ممتاز")}</span></div>`;
+}
+async function loadAdmin() {
+  const { data, error } = await sb.rpc('admin_stats');
+  S.admin = error ? { err: errMsg(error) } : data;
+  if (S.view === 'admin') render(true);
+}
+VIEWS.admin = () => {
+  if (!S.admin) { loadAdmin(); return `<h1>📊 ${T("لوحة المدير")}</h1><div class="panel c3d">${T("جاري التحميل…")}</div>`; }
+  const a = S.admin;
+  if (a.err) return `<h1>📊 ${T("لوحة المدير")}</h1><div class="banner">${esc(a.err)}</div>`;
+  const n = x => `<bdi class="num">${(+x || 0).toLocaleString('en-US')}</bdi>`;
+  const maxS = Math.max(1, ...a.signups.map(x => x.n));
+  const growth = a.users_7d / 7; // متوسط التسجيل اليومي
+  const daysLeft = growth > 0 ? Math.floor((a.users_limit - a.users) / growth) : null;
+  const warn = [];
+  if (a.db_bytes / a.db_limit_bytes >= .7) warn.push(T("قاعدة البيانات قربت تمتلي. رقّي Supabase للخطة الأعلى (Pro أو أكبر)."));
+  if (a.storage_bytes / a.storage_limit_bytes >= .7) warn.push(T("مساحة الصور قربت تمتلي. رقّي التخزين في Supabase."));
+  if (daysLeft != null && daysLeft < 30) warn.push(T("بهالسرعة بنوصل حد المستخدمين خلال {n} يوم.", { n: daysLeft }));
+  return `<div class="h-sec"><h1>📊 ${T("لوحة المدير")}</h1><button class="btn small" data-act="adrefresh">${T("تحديث")}</button></div>
+  <p class="meta">${T("أرقام عامة عن النظام كله. ما تبين محتوى أي مستند ولا بيانات أي مستخدم.")}</p>
+  ${warn.length ? `<div class="banner">${warn.map(w => '⚠️ ' + esc(w)).join('<br>')}</div>` : `<div class="banner ok-b">✓ ${T("كل المؤشرات سليمة. ما يحتاج ترقية الحين.")}</div>`}
+  <div class="kpis">
+    <div class="kpi c3d"><span class="meta">${T("المستخدمين")}</span><strong>${n(a.users)}</strong><span class="meta">+${n(a.users_24h)} ${T("اليوم")} · +${n(a.users_7d)} ${T("الأسبوع")}</span></div>
+    <div class="kpi c3d"><span class="meta">${T("نشطين هالأسبوع")}</span><strong>${n(a.active_7d)}</strong></div>
+    <div class="kpi c3d"><span class="meta">${T("المساحات")}</span><strong>${n(a.workspaces)}</strong><span class="meta">${n(a.trials)} ${T("في التجربة")}</span></div>
+    <div class="kpi c3d"><span class="meta">${T("المستندات")}</span><strong>${n(a.docs)}</strong><span class="meta">+${n(a.docs_24h)} ${T("اليوم")}</span></div>
+    <div class="kpi c3d"><span class="meta">${T("قراءات هالشهر")}</span><strong>${n(a.scans_month)}</strong></div>
+  </div>
+  <div class="h-sec"><h2>${T("السعة")} <span class="meta">(${esc(a.plan_name)})</span></h2></div>
+  <div class="panel c3d list-tight">
+    ${gauge(T("قاعدة البيانات"), a.db_bytes, a.db_limit_bytes, fmtB)}
+    ${gauge(T("صور المستندات"), a.storage_bytes, a.storage_limit_bytes, fmtB)}
+    ${gauge(T("المستخدمين"), a.users, a.users_limit, x => (+x).toLocaleString('en-US'))}
+  </div>
+  <div class="h-sec"><h2>${T("التسجيل آخر 14 يوم")}</h2></div>
+  <div class="panel c3d"><div class="spark">${a.signups.map(x => `<i title="${x.d}: ${x.n}" style="height:${Math.max(3, x.n / maxS * 100)}%"></i>`).join('')}</div></div>
+  <div class="h-sec"><h2>${T("الخطط")}</h2></div>
+  <div class="panel c3d list-tight">${Object.entries(a.plans || {}).map(([k, v]) => `<div class="flex"><span class="grow">${esc((PLAN[k] || [k])[0])}</span>${n(v)}</div>`).join('') || T("ما فيه بيانات")}</div>
+  <div class="h-sec"><h2>${T("اللغات الجاهزة")}</h2></div>
+  <div class="panel c3d">${['ar'].concat(a.langs || []).map(l => `<span class="chip">${esc(T.names[l] || l)}</span>`).join(' ')}</div>
+  <div class="h-sec"><h2>${T("بعد ما ترقّي الخادم")}</h2></div>
+  <form class="panel c3d list-tight" id="adlim">
+    <p class="meta" style="margin:0">${T("حدّث الحدود هنا عشان المؤشرات تحسب صح.")}</p>
+    <div class="field"><label>${T("اسم الخطة")}</label><input name="plan" value="${esc(a.plan_name)}" maxlength="60"></div>
+    <div class="field"><label>${T("قاعدة البيانات (MB)")}</label><input name="db" type="number" min="100" value="${Math.round(a.db_limit_bytes / 1048576)}"></div>
+    <div class="field"><label>${T("التخزين (MB)")}</label><input name="st" type="number" min="100" value="${Math.round(a.storage_limit_bytes / 1048576)}"></div>
+    <div class="field"><label>${T("حد المستخدمين")}</label><input name="us" type="number" min="1" value="${a.users_limit}"></div>
+    <button class="btn primary" type="submit">${T("حفظ")}</button>
+  </form>
+  ${bind(() => {
+    $('[data-act=adrefresh]').onclick = () => { S.admin = null; render(true); };
+    $('#adlim').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      const { error } = await sb.rpc('admin_set_limits', { p_db_mb: +f.get('db'), p_storage_mb: +f.get('st'), p_users: +f.get('us'), p_plan: f.get('plan') });
+      if (error) return toast(errMsg(error));
+      toast(T("انحفظ")); S.admin = null; render(true);
+    };
+  })}`;
+};
+
 function applyTheme() { const t = lsGet('theme'); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 
 applyTheme();
-boot().catch(e => { console.error(e); $('#app').innerHTML = `<div class="setup c3d"><h1>تعذر التشغيل</h1><p>${esc(errMsg(e))}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`; });
+boot().catch(e => { console.error(e); $('#app').innerHTML = `<div class="setup c3d"><h1>${T("تعذر التشغيل")}</h1><p>${esc(errMsg(e))}</p><button class="btn" onclick="location.reload()">${T("إعادة المحاولة")}</button></div>`; });
 })();

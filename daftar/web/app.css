@@ -427,3 +427,23 @@ details.faq p{margin:0;padding:0 16px 14px;color:var(--muted);line-height:1.8}
 .priv-list{margin:0;padding-inline-start:20px;font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 .panel.hl{outline:2px solid var(--brand-2)}
 .panel ol{margin:6px 0 0;padding-inline-start:20px;line-height:1.9}
+
+/* ===== 5.0: اللغات ولوحة المدير ===== */
+html[dir=ltr]{--font:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--display:"Readex Pro",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+html:not([lang=ar]):not([lang=fa]):not([lang=ur]):not([lang=en]):not([lang=fr]):not([lang=es]):not([lang=de]):not([lang=pt]):not([lang=it]){--font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;--display:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+@media (min-width:980px){
+  html[dir=ltr] .nav{right:auto;left:max(18px,env(safe-area-inset-left,0))}
+  html[dir=ltr] main,html[dir=ltr] .topbar{padding-right:max(16px,env(safe-area-inset-right,0));padding-left:130px}
+}
+.lang-grid{display:flex;flex-wrap:wrap;gap:8px;max-height:60vh;overflow:auto;padding:2px}
+.lang-grid .btn{flex:0 0 auto}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:8px}
+.kpi{background:var(--surface);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.kpi strong{font-family:var(--display);font-size:28px;line-height:1.2}
+.gauge{display:flex;flex-direction:column;gap:6px}
+.gbar{height:12px;border-radius:99px;background:var(--line,#DCE4EE);overflow:hidden}
+.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3EE0B4,#0B8F6E)}
+.gauge.warn .gbar i{background:linear-gradient(90deg,#FFD25A,#E7860C)}
+.gauge.bad .gbar i{background:linear-gradient(90deg,#FF9A8F,#D93A3A)}
+.spark{display:flex;align-items:flex-end;gap:4px;height:90px}
+.spark i{flex:1;background:linear-gradient(180deg,#3EE0B4,#0B8F6E);border-radius:6px 6px 2px 2px;min-height:3px}

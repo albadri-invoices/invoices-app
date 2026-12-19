@@ -4,3 +4,5 @@ supabase/.temp/
 supabase/.branches/
 .env
 *.local
+tools/node_modules/
+tools/package-lock.json
