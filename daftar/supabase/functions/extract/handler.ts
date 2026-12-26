@@ -42,7 +42,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     log({ ev: "breaker_open" });
     return json({ error: "خدمة القراءة مشغولة الحين، بنعيد المحاولة تلقائياً بعد شوي" }, 503);
   }
-  let body: { workspace_id?: string; data?: string; media_type?: string; key?: string };
+  let body: { workspace_id?: string; data?: string; media_type?: string; key?: string; currency?: string };
   try {
     body = await req.json();
   } catch {
@@ -64,11 +64,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let model = "fast";
   try {
     let raw = JSON.parse(await deps.readDoc("fast", media, PROMPT, SCHEMA)) as Raw;
-    let doc = toDoc(raw);
+    const fb = String(body.currency || "OMR");
+    let doc = toDoc(raw, fb);
     if (needsSecondPass(doc)) {
       try {
         const raw2 = JSON.parse(await deps.readDoc("strong", media, PROMPT, SCHEMA)) as Raw;
-        const doc2 = toDoc(raw2);
+        const doc2 = toDoc(raw2, fb);
         // نعتمد القراءة الثانية إذا ما كانت أسوأ
         if (doc2.review_reasons.length <= doc.review_reasons.length) {
           raw = raw2;

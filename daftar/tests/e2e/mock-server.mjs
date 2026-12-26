@@ -175,6 +175,21 @@ const server = http.createServer(async (req, res) => {
       if (!f || !(await storageCheck(c, 'select', m[1], name))) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
       res.writeHead(200, { 'content-type': f.type || 'image/jpeg' }); return res.end(f.data);
     }
+    // قائمة الملفات (مثل Supabase: البادئة + بحث بالاسم)
+    m = p.match(/^\/storage\/v1\/object\/list\/([^/]+)$/);
+    if (m && req.method === 'POST') {
+      const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });
+      const { prefix = '', search = '', limit = 100 } = JSON.parse(body.toString() || '{}');
+      const out = [];
+      for (const k of files.keys()) {
+        if (!k.startsWith(m[1] + '/' + (prefix ? prefix + '/' : ''))) continue;
+        const name = k.slice(m[1].length + 1 + (prefix ? prefix.length + 1 : 0));
+        if (name.includes('/') || (search && !name.startsWith(search))) continue;
+        if (await storageCheck(c, 'select', m[1], (prefix ? prefix + '/' : '') + name)) out.push({ name, id: crypto.randomUUID() });
+        if (out.length >= limit) break;
+      }
+      return send(res, 200, out);
+    }
     m = p.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
     if (m && req.method === 'POST') {
       const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });

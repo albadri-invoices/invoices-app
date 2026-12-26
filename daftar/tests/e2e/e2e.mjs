@@ -23,7 +23,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|ERR_INTERNET_DISCONNECTED|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
-page.on('response', (r) => { if (r.status() >= 500) console.log('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + r.url().slice(0, 140)); });
+page.on('response', (r) => { if (r.status() >= 500 || r.status() === 403) console.log('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + r.url().slice(0, 140)); });
 const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: false });
 
 async function img(label, color) {
@@ -182,6 +182,90 @@ ok(/\.xml$/.test(x0.image_path || '') && (await db.query('select 1 from storage.
 await page.setInputFiles('.drop input[type=file]', [{ name: 'not-invoice.xml', mimeType: 'text/xml', buffer: Buffer.from('<root><a>1</a></root>', 'utf8') }]);
 await waitQueueDone();
 ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e.textContent))), 'non-invoice XML rejected with a clear reason');
+
+// ---------- 7ج) 5.3: أصل الفاتورة ما يضيع، العملات منفصلة، مركز الضريبة، العقد الحالي ----------
+{
+  const wsId = (await db.query("select id from workspaces where name = 'عقارات العائلة'")).rows[0].id;
+  const aiCount = async () => (await state()).log.filter((l) => l.startsWith('AI ')).length;
+  // أ) سند 150 انحفظ بس أصله ضاع (انقطاع قبل اكتمال الرفع في النسخ القديمة)
+  const f150 = await img('receipt-150', '#eef7ff');
+  await ai([R({ invoice_no: 'S-150', date: '2026-12-02', vendor: 'مؤسسة الأمل', amount: '150.000' })]);
+  await page.setInputFiles('.drop input[type=file]', [f150]);
+  await waitQueueDone();
+  const d150 = (await db.query("select id, image_path from documents where doc_no = 'S-150'")).rows[0];
+  ok(d150 && d150.image_path && (await state()).files.includes('docs/' + d150.image_path), 'original uploaded before the record is saved');
+  const token = await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/auth-token/.test(k)) return JSON.parse(localStorage.getItem(k)).access_token; });
+  await fetch(BASE + 'storage/v1/object/docs', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: [d150.image_path] }) });
+  await db.query('update documents set image_path = null where id = $1', [d150.id]);
+  ok(!(await state()).files.includes('docs/' + d150.image_path), 'simulated: record saved without its original');
+  const a0 = await aiCount();
+  await page.click('[data-act=qclear]');
+  await page.setInputFiles('.drop input[type=file]', [f150]);
+  await waitQueueDone();
+  const r150 = (await db.query("select id, image_path from documents where doc_no = 'S-150'")).rows;
+  ok(r150.length === 1 && r150[0].id === d150.id && r150[0].image_path && (await state()).files.includes('docs/' + r150[0].image_path),
+    'same file again repaired the same record (one record, original attached): ' + JSON.stringify(r150));
+  ok((await aiCount()) === a0, 'repair used no AI read');
+  ok(await page.$$eval('.q-item.ok', (els) => els.some((e) => e.textContent.includes('انصلح'))), 'upload list says the record was repaired');
+
+  // ب) عقار فيه دخل بالريال العماني ومصروف بالدولار: ما ينجمعون
+  const pc = (await db.query("insert into properties (workspace_id, name) values ($1, 'عقار العملات') returning id", [wsId])).rows[0].id;
+  const uc = (await db.query("insert into units (workspace_id, property_id, name) values ($1, $2, 'C-1') returning id", [wsId, pc])).rows[0].id;
+  await db.query(`insert into documents (workspace_id, kind, direction, direction_manual, amount, currency, doc_date, unit_id, description)
+    values ($1, 'invoice', 'in', true, 180, 'OMR', '2026-12-05', $2, 'دخل'), ($1, 'invoice', 'out', true, 20, 'USD', '2026-12-06', $2, 'مصروف')`, [wsId, uc]);
+  // ج) عقد مستقبلي لوحدة ثانية: ما يعتبر عقد حالي
+  const uf = (await db.query("insert into units (workspace_id, property_id, name) values ($1, $2, 'C-2') returning id", [wsId, pc])).rows[0].id;
+  await db.query(`insert into documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id)
+    values ($1, 'lease', 'FUT-1', 'مستأجر قادم', current_date + 40, current_date + 400, 90, $2)`, [wsId, uf]);
+  // د) فواتير ضريبة: 100 + 5 = 105، مدفوع مقدماً 40 والمتبقي 65، وإشعار دائن 10 + 0.5
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, paid_amount, balance_due, currency)
+    values ($1, 'invoice', 'VAT-105', 'مورد الضريبة', 'OM1100099999', '2026-12-08', 100, 5, 105, 40, 65, 'OMR')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, currency, doc_subtype)
+    values ($1, 'invoice', 'CN-105', 'مورد الضريبة', 'OM1100099999', '2026-12-09', 10, 0.5, 10.5, 'OMR', 'credit_note')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, vat_amount, amount, currency)
+    values ($1, 'invoice', 'NOVAT-1', 'مورد بدون رقم', '2026-12-10', 1, 21, 'OMR')`, [wsId]);
+  ok((await db.query("select direction from documents where doc_no = 'CN-105'")).rows[0].direction === 'in', 'credit note counts as income (reduces expenses)');
+  await page.reload(); await page.waitForSelector('.hero');
+  await page.click('[data-nav=props]');
+  await page.click(`[data-prop="${pc}"]`);
+  await page.waitForSelector('.kpis');
+  const kp = await page.$$eval('.kpis[data-cur]', (els) => els.map((e) => [e.dataset.cur, e.innerText]));
+  const pt = await page.textContent('#main');
+  ok(kp.length === 2 && kp.some(([c, t]) => c === 'OMR' && t.includes('180.000')) && kp.some(([c, t]) => c === 'USD' && t.includes('20.00')) && !pt.includes('160.000'),
+    'OMR 180 income and USD 20 expense shown separately, not 160: ' + JSON.stringify(kp));
+  const c2 = await page.$eval(`[data-unit="${uf}"]`, (e) => e.textContent);
+  ok(c2.includes('بدون عقد حالي'), 'future lease is not shown as the current lease');
+  await shot('24-currencies');
+  // مركز الضريبة
+  await page.click('[data-nav=more]').catch(() => {});
+  await page.evaluate(() => document.querySelector('[data-nav=export]') && document.querySelector('[data-nav=export]').click());
+  await page.waitForSelector('[data-nav=vat]');
+  await page.click('[data-nav=vat]');
+  await page.waitForSelector('#vatf');
+  await page.click('[data-vm=y]');
+  await page.selectOption('#vy', '2026').catch(() => {});
+  await page.waitForSelector('[data-vatcur=OMR]');
+  const vt = await page.$eval('[data-vatcur=OMR] [data-vattotal]', (e) => e.textContent.trim());
+  const vp = await page.$eval('[data-vatcur=OMR] [data-vatpaid]', (e) => +e.textContent.replace(/,/g, ''));
+  const rowsTxt = await page.textContent('#vatt');
+  ok(rowsTxt.includes('VAT-105') || rowsTxt.includes('مورد الضريبة'), 'VAT center lists each invoice');
+  ok(rowsTxt.includes('مرتجع') && rowsTxt.includes('ضريبة بدون رقم ضريبي'), 'VAT center marks the credit note and the invoice missing a VAT number');
+  const vRow = await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => t.innerText).find((t) => t.includes('65.000')) || '');
+  ok(/100\.000/.test(vRow) && /5\.000/.test(vRow) && /105\.000/.test(vRow) && /40\.000/.test(vRow) && /65\.000/.test(vRow) && /\b5\b/.test(vRow),
+    'invoice row: 100 before VAT, 5%, VAT 5, total 105, paid 40, remaining 65: ' + vRow.replace(/\s+/g, ' '));
+  const vtn = +vt.replace(/,/g, '');
+  ok(Math.abs(vp - (vtn - 5 * 65 / 105)) < 0.01, `VAT on actual payments counts only the paid part of the 105 invoice (total ${vtn}, paid-part ${vp})`);
+  await shot('25-vat-center');
+  await page.screenshot({ path: `${OUT}/25b-vat-center-full.png`, fullPage: true });
+  await page.click('#vatt tbody tr');
+  await page.waitForSelector('#df');
+  ok(true, 'opening an invoice from the VAT report works');
+  await shot('25c-vat-invoice');
+  await page.click('.sheet .x, [data-close]').catch(() => page.keyboard.press('Escape'));
+  await page.goto(BASE); await page.waitForSelector('.hero');
+  await page.click('.nav .fab');
+  console.log('  VAT total shown: ' + vt);
+}
 
 // ---------- 8) المراجعة والتعديل ----------
 await ai([R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.5 }), R({ invoice_no: '', date: '2026-11-10', vendor: 'بقالة', amount: '3.200', confidence: 0.6 })]);

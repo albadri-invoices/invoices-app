@@ -123,7 +123,7 @@ const S = {
   f: { q: '', kind: 'all', review: false, unit: '' },
   queue: [], qRunning: false, loading: false, online: navigator.onLine, chan: null,
   chat: [], wsSum: null, waLinks: null, year: null, cb: { fails: 0, until: 0 },
-  cats: [], activity: [], fresh: new Set(), perms: null, v42: true, upCat: ''
+  cats: [], activity: [], fresh: new Set(), perms: null, v42: true, v53: true, upCat: ''
 };
 // الصلاحيات: المالك كل شي، والموظف حسب اللي حدده المالك (أو حسب دوره إذا ما تحدد)
 const can = p => S.role === 'owner' || (S.perms && typeof S.perms[p] === 'boolean' ? S.perms[p] : (ROLE_P[S.role] || []).includes(p));
@@ -403,7 +403,10 @@ const DOC_COLS = 'id,workspace_id,kind,direction,direction_manual,doc_no,doc_dat
   'account_no,consumer_no,total_payable,ref_no,service,paid_amount,contract_no,landlord,tenant,property_text,start_date,end_date,monthly_rent,months,' +
   'cancel_date,lease_role,warranty_until,property_id,unit_id,linked_id,link_note,link_issue,review_reasons,reviewed,needs_review,note,image_path,source,created_at,updated_at,created_by';
 // قبل تحديث قاعدة البيانات لنسخة 4.2 ما فيه عمود الخدمة؛ نشتغل بدونه
-const docCols = () => S.v42 ? DOC_COLS + ',category_id' : DOC_COLS;
+const V53_COLS = ['net_amount', 'balance_due', 'due_date', 'doc_subtype'];
+const docCols = () => (S.v42 ? DOC_COLS + ',category_id' : DOC_COLS) + (S.v53 ? ',' + V53_COLS.join(',') : '');
+// قبل تحديث قاعدة البيانات 5.3 نشيل الحقول الجديدة من الحفظ
+const dropV53 = row => { if (!S.v53) for (const k of V53_COLS) delete row[k]; return row; };
 
 async function fetchAll(build) {
   let out = [];
@@ -444,29 +447,32 @@ async function reload() {
   reloadP = (async () => {
     try {
       const month = today().slice(0, 7) + '-01';
-      const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }));
+      const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id'));
       const extra = S.v42 ? Promise.all([
         sb.from('categories').select('id,name,icon,keywords,created_at').eq('workspace_id', ws).order('created_at'),
         sb.from('activity').select('*').eq('workspace_id', ws).order('at', { ascending: false }).limit(60)
       ]) : Promise.resolve([{ data: [] }, { data: [] }]);
       const [docs, props, units, alerts, usage, [cats, act]] = await Promise.all([
-        getDocs().catch(async e => { if (S.v42 && missingCol(e)) { S.v42 = false; return getDocs(); } throw e; }),
+        getDocs().catch(async e => { if (S.v53 && missingCol(e)) { S.v53 = false; return getDocs(); } throw e; })
+          .catch(async e => { if (S.v42 && missingCol(e)) { S.v42 = false; return getDocs(); } throw e; }),
         sb.from('properties').select('*').eq('workspace_id', ws).order('name'),
         sb.from('units').select('*').eq('workspace_id', ws).order('name'),
         sb.from('alerts').select('*').eq('workspace_id', ws),
         sb.from('usage_monthly').select('scans').eq('workspace_id', ws).eq('month', month).maybeSingle(),
         extra
       ]);
-      for (const r of [props, units, alerts, usage]) if (r.error) throw r.error;
+      for (const r of [props, units, usage]) if (r.error) throw r.error;
       if (!S.ws || S.ws.id !== ws) return;
       S.docs = docs; S.byId = new Map(docs.map(d => [d.id, d]));
-      S.props = props.data; S.units = units.data; S.alerts = alerts.data;
+      S.props = props.data; S.units = units.data; S.alerts = alerts.error ? S.alerts : alerts.data;
       S.usage = usage.data ? usage.data.scans : 0;
       if (!cats.error) S.cats = cats.data || [];
       if (!act.error) S.activity = act.data || [];
-      S.cachedAt = Date.now();
+      S.cachedAt = Date.now(); S.loadErr = alerts.error ? T("التنبيهات ما تحملت") + ': ' + errMsg(alerts.error) : null;
       IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
     } catch (e) {
+      // ما نعرض أرقام ناقصة كأنها كاملة: نبين إن التحميل فشل
+      S.loadErr = errMsg(e);
       if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
     }
   })();
@@ -513,7 +519,10 @@ function render(keep) {
   const v = VIEWS[S.view] || VIEWS.home;
   // نحفظ اللي كتبه المستخدم لو انعادت الشاشة وهو يكتب (تحديث من الخادم)
   const typed = keep ? $$('#main input[id]:not([type=file]):not([type=checkbox]):not([type=radio])').filter(i => i.value).map(i => [i.id, i.value, document.activeElement === i]) : [];
-  $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${v()}</section>`;
+  const lerr = S.loadErr ? `<div class="panel c3d err-banner" role="alert"><strong>${S.cachedAt ? T("البيانات المعروضة من آخر تحديث، والتحديث الجديد فشل") : T("ما قدرنا نحمّل بياناتك — الأرقام هنا مو كاملة")}</strong>
+    <div class="meta">${esc(S.loadErr)}</div><button class="btn small" data-act="reload">${T("حاول مرة ثانية")}</button></div>` : '';
+  $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${lerr}${v()}</section>`;
+  const rl = $('[data-act=reload]'); if (rl) rl.onclick = () => reload();
   for (const [id, val, foc] of typed) { const i = document.getElementById(id); if (i && !i.value) { i.value = val; if (foc) i.focus(); } }
   bindView();
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -822,10 +831,12 @@ const FD = {
   service: [T("السند لـ"), 'svc'], paid_amount: [T("المبلغ المدفوع"), 'num'], ref_no: [T("رقم الفاتورة المدفوعة"), 'text'],
   contract_no: [T("رقم العقد"), 'text'], landlord: [T("المؤجر"), 'text'], tenant: [T("المستأجر"), 'text'], property_text: [T("العقار (كما في المستند)"), 'text', 1],
   start_date: [T("بداية العقد"), 'date'], end_date: [T("نهاية العقد"), 'date'], monthly_rent: [T("الإيجار الشهري"), 'num'], cancel_date: [T("تاريخ الإلغاء"), 'date'],
-  warranty_until: [T("الضمان ساري حتى"), 'date'], lease_role: [T("أنا في هذا العقد"), 'role']
+  warranty_until: [T("الضمان ساري حتى"), 'date'], lease_role: [T("أنا في هذا العقد"), 'role'],
+  net_amount: [T("المبلغ قبل الضريبة"), 'num'], balance_due: [T("المتبقي"), 'num'], due_date: [T("تاريخ الاستحقاق"), 'date'],
+  doc_subtype: [T("نوع الفاتورة"), 'sub'], inv_paid: [T("المدفوع مقدماً"), 'num']
 };
 const KF = {
-  invoice: ['party', 'doc_no', 'doc_date', 'amount', 'currency', 'vat_amount', 'vat_no', 'warranty_until', 'description'],
+  invoice: ['party', 'doc_no', 'doc_date', 'doc_subtype', 'net_amount', 'vat_amount', 'amount', 'currency', 'vat_no', 'inv_paid', 'balance_due', 'due_date', 'warranty_until', 'description'],
   electricity: ['account_no', 'bill_month', 'doc_no', 'amount', 'total_payable', 'currency', 'party', 'property_text'],
   water: ['account_no', 'bill_month', 'doc_no', 'amount', 'total_payable', 'currency', 'party', 'property_text'],
   receipt: ['service', 'doc_no', 'doc_date', 'paid_amount', 'currency', 'ref_no', 'account_no', 'tenant', 'contract_no', 'bill_month', 'description'],
@@ -833,7 +844,8 @@ const KF = {
   lease_cancel: ['contract_no', 'tenant', 'landlord', 'cancel_date', 'start_date', 'end_date', 'monthly_rent', 'currency'],
   warranty: ['party', 'description', 'doc_date', 'warranty_until'], other: ['description', 'doc_date', 'amount', 'currency', 'party']
 };
-const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent']);
+const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent', 'net_amount', 'balance_due', 'inv_paid']);
+const SUBTYPE = { invoice: T("فاتورة"), credit_note: T("إشعار دائن (مرتجع)"), debit_note: T("إشعار مدين"), receipt: T("إيصال دفع") };
 
 function unitOptions(sel) {
   return `<option value="">— ${T("بدون")} —</option>` + S.props.map(p => {
@@ -842,11 +854,13 @@ function unitOptions(sel) {
   }).join('');
 }
 function fieldHtml(k, d, ro) {
-  const [l, t, full] = FD[k]; const v = d[k];
+  if (!S.v53 && (V53_COLS.includes(k) || k === 'inv_paid')) return '';
+  const [l, t, full] = FD[k]; const v = k === 'inv_paid' ? d.paid_amount : d[k];
   const dis = ro ? 'disabled' : '';
   let input;
   if (t === 'cur') input = `<select name="${k}" ${dis}>${Object.keys(CUR_AR).map(c => `<option ${c === (v || DEF_CUR) ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
   else if (t === 'svc') input = `<select name="${k}" ${dis}><option value="">—</option>${[['electricity', T("كهرباء")], ['water', T("ماء")], ['rent', T("إيجار")], ['other', T("أخرى")]].map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  else if (t === 'sub') input = `<select name="${k}" ${dis}>${Object.entries(SUBTYPE).map(([a, b]) => `<option value="${a}" ${a === (v || 'invoice') ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
   else if (t === 'role') input = `<select name="${k}" ${dis}><option value="">${T("تلقائي")}</option><option value="landlord" ${v === 'landlord' ? 'selected' : ''}>${T("المؤجر (الإيجار دخل لي)")}</option><option value="tenant" ${v === 'tenant' ? 'selected' : ''}>${T("المستأجر (الإيجار مصروف علي)")}</option></select>`;
   else if (t === 'month') input = `<input name="${k}" type="month" value="${esc(v ? v.slice(0, 7) : '')}" ${dis}>`;
   else if (t === 'date') input = `<input name="${k}" type="date" value="${esc(v || '')}" ${dis}>`;
@@ -912,11 +926,13 @@ function readForm(form, base) {
     else if (v === '') v = null;
     o[el.name] = v;
   }
+  // المدفوع مقدماً في الفاتورة ينحفظ في عمود المبلغ المدفوع
+  if ('inv_paid' in o) { o.paid_amount = o.inv_paid; delete o.inv_paid; }
   return o;
 }
 const UPD = ['kind', 'direction', 'doc_no', 'doc_date', 'bill_month', 'description', 'party', 'amount', 'currency', 'vat_amount', 'vat_no', 'account_no',
   'total_payable', 'ref_no', 'service', 'paid_amount', 'contract_no', 'landlord', 'tenant', 'property_text', 'start_date', 'end_date', 'monthly_rent',
-  'cancel_date', 'lease_role', 'warranty_until', 'unit_id', 'note', 'category_id'];
+  'cancel_date', 'lease_role', 'warranty_until', 'unit_id', 'note', 'category_id', ...V53_COLS];
 async function saveDoc(d0, v, btn) {
   const er = $('#derr'); er.textContent = '';
   const row = {};
@@ -934,6 +950,7 @@ async function saveDoc(d0, v, btn) {
     if (v.direction && v.direction !== 'out') row.direction_manual = true;
   }
   if ('lease_role' in row && !row.lease_role) { delete row.lease_role; row.lease_role_manual = false; }
+  dropV53(row);
   btn.disabled = true;
   const q = d0 ? sb.from('documents').update(row).eq('id', d0.id).select(docCols()).single()
                : sb.from('documents').insert(row).select(docCols()).single();
@@ -1139,8 +1156,18 @@ async function processOne(q, ws) {
   // نفس الملف انرفع قبل؟ نوقف قبل ما نصرف قراءة
   const ex = await sb.from('doc_keys').select('document_id').eq('workspace_id', ws).eq('key', 'img|' + p.hash).maybeSingle();
   if (ex.error) throw transient(ex.error, 0);
-  if (ex.data && ex.data.document_id === q.docId) return finishSaved(q, ex.data.document_id, false);
-  if (ex.data) return qUpdate(q, { st: 'dup', msg: T("مكرر — ما انحفظ"), dupMsg: T("نفس الصورة انرفعت قبل"), dupId: ex.data.document_id });
+  if (ex.data) {
+    // المستند محفوظ بس أصله ما وصل (انقطع النت مثلاً): نكمّل رفع الأصل لنفس السجل بدون قراءة جديدة
+    const r = await sb.from('documents').select('id,image_path').eq('id', ex.data.document_id).maybeSingle();
+    if (r.error) throw transient(r.error, 0);
+    if (r.data && !(await originalOk(r.data.image_path))) {
+      const fixed = await attachOriginal(ws, r.data.id, p, r.data.image_path);
+      if (fixed.error) throw transient(fixed.error, 0);
+      return finishSaved(q, r.data.id, null, T("انصلح: انرفع الأصل للمستند المحفوظ"));
+    }
+    if (ex.data.document_id === q.docId) return finishSaved(q, ex.data.document_id, null);
+    return qUpdate(q, { st: 'dup', msg: T("مكرر — ما انحفظ"), dupMsg: T("نفس الصورة انرفعت قبل"), dupId: ex.data.document_id });
+  }
   let doc = null, source = 'ai', extracted = null;
   const z = p.xml ? null : p.qr ? parseZatcaQr(p.qr) : null;
   if (p.xml) { doc = p.xml.doc; source = 'xml'; extracted = p.xml.meta; qUpdate(q, { msg: T("انقرأ ملف الفاتورة الإلكترونية ✓") }); }
@@ -1149,7 +1176,7 @@ async function processOne(q, ws) {
     qUpdate(q, { msg: T("جاري القراءة الذكية…") });
     const b64 = await blobToB64(p.blob);
     // المفتاح يمنع الخصم مرتين لو أعدنا نفس الملف (Idempotency)
-    const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64, key: 'img|' + p.hash } });
+    const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64, key: 'img|' + p.hash, currency: DEF_CUR } });
     if (error) {
       let m = T("تعذرت القراءة"), st = 0;
       try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = st ? errMsg(error) : T("ما فيه اتصال بالخادم"); }
@@ -1160,27 +1187,43 @@ async function processOne(q, ws) {
     doc = data.doc; extracted = { model: data.model };
     S.usage++;
   }
-  const id = q.docId || crypto.randomUUID();
+  // المعرّف ثابت لكل ملف في الطابور (محفوظ مع الملف)، عشان إعادة المحاولة ما تسوي سجل ثاني
+  const id = q.docId || (q.docId = crypto.randomUUID());
   const path = `${ws}/${id}.${p.ext}`;
-  const row = Object.assign({}, doc, { id, workspace_id: ws, img_hash: p.hash, image_path: path, source, extracted });
+  // 1) الأصل أول: ما نحفظ سجل بدون أصله
+  const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: true });
+  if (up.error) throw transient(up.error, up.error.statusCode ? +up.error.statusCode : 0);
+  // 2) السجل
+  const row = dropV53(Object.assign({}, doc, { id, workspace_id: ws, img_hash: p.hash, image_path: path, source, extracted }));
   if (q.cat && S.v42) row.category_id = q.cat;
   delete row.needs_review;
   const ins = await sb.from('documents').insert(row).select(docCols()).single();
   if (ins.error) {
     // المحاولة السابقة انحفظت بس الرد ما وصل: نفس المعرّف موجود = نجاح
-    if ((ins.error.code === 'PT409' && ins.error.details === id) || ins.error.code === '23505') return finishSaved(q, id, false);
+    if ((ins.error.code === 'PT409' && ins.error.details === id) || ins.error.code === '23505') return finishSaved(q, id, null);
+    // مكرر أو مرفوض: نشيل الأصل اللي رفعناه عشان ما يبقى ملف بدون سجل
+    if (ins.error.code === 'PT409' || /^PT4|^42|^23|^22/.test(ins.error.code || '')) sb.storage.from('docs').remove([path]).catch(() => {});
     if (ins.error.code === 'PT409') return qUpdate(q, { st: 'dup', title: doc.description, msg: T("مكرر — ما انحفظ"), dupMsg: ins.error.message, dupId: ins.error.details || null });
     throw transient(ins.error, /^PT4|^42|^23|^22/.test(ins.error.code || '') ? 400 : 0);
   }
-  const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: false });
-  let d = ins.data;
-  if (up.error) {
-    const r = await sb.from('documents').update({ image_path: null }).eq('id', id).select(docCols()).single();
-    if (r.data) d = r.data;
-  }
-  finishSaved(q, d, up.error);
+  finishSaved(q, ins.data, null);
 }
-async function finishSaved(q, d, upErr) {
+// الأصل موجود ويفتح؟
+async function originalOk(path) {
+  if (!path) return false;
+  const i = path.lastIndexOf('/');
+  const { data, error } = await sb.storage.from('docs').list(path.slice(0, i), { search: path.slice(i + 1), limit: 2 });
+  if (error) return true; // ما نقدر نتأكد: ما نعدّل شي
+  return (data || []).some(f => f.name === path.slice(i + 1));
+}
+async function attachOriginal(ws, id, p, oldPath) {
+  const path = oldPath && oldPath.startsWith(ws + '/') ? oldPath : `${ws}/${id}.${p.ext}`;
+  const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: true });
+  if (up.error) return up;
+  if (path === oldPath) return {};
+  return sb.from('documents').update({ image_path: path }).eq('id', id);
+}
+async function finishSaved(q, d, upErr, note) {
   if (typeof d === 'string') {
     const r = await sb.from('documents').select(docCols()).eq('id', d).maybeSingle();
     if (!r.data) return qUpdate(q, { st: 'ok', msg: T("انحفظ ✓"), docId: d });
@@ -1188,7 +1231,7 @@ async function finishSaved(q, d, upErr) {
   }
   const up = { error: upErr };
   S.byId.set(d.id, d); if (!S.docs.some(x => x.id === d.id)) S.docs.unshift(d);
-  const msg = [KIND[d.kind], d.unit_id ? (T("انربط بـ") + " ") + unitName(d.unit_id) : '', d.needs_review ? T("يحتاج مراجعة") : T("انحفظ ✓"), up.error ? T("(الصورة ما انرفعت)") : '']
+  const msg = [note || '', KIND[d.kind], d.unit_id ? (T("انربط بـ") + " ") + unitName(d.unit_id) : '', d.needs_review ? T("يحتاج مراجعة") : T("انحفظ ✓"), up.error ? T("(الصورة ما انرفعت)") : '']
     .filter(Boolean).join(' · ');
   qUpdate(q, { st: 'ok', title: d.description || q.name, msg, docId: d.id, rev: d.needs_review });
 }
@@ -1232,7 +1275,11 @@ function parseUblXml(text) {
   const taxes = kids(root, 'TaxTotal').map(t => kid(t, 'TaxAmount')).filter(Boolean);
   const taxEl = taxes.find(t => (t.getAttribute('currencyID') || '').toUpperCase() === cur) || taxes[0];
   const mon = kid(root, 'LegalMonetaryTotal');
-  const total = num(txt(mon, 'PayableAmount')) ?? num(txt(mon, 'TaxInclusiveAmount'));
+  const total = num(txt(mon, 'TaxInclusiveAmount')) ?? num(txt(mon, 'PayableAmount'));
+  const net = num(txt(mon, 'TaxExclusiveAmount'));
+  const prepaid = num(txt(mon, 'PrepaidAmount'));
+  const payable = num(txt(mon, 'PayableAmount'));
+  const due = txt(root, 'DueDate').slice(0, 10) || txt(root, 'PaymentMeans', 'PaymentDueDate').slice(0, 10);
   const no = txt(root, 'ID'), date = txt(root, 'IssueDate').slice(0, 10);
   const line = kids(root, root.localName === 'CreditNote' ? 'CreditNoteLine' : root.localName === 'DebitNote' ? 'DebitNoteLine' : 'InvoiceLine')[0];
   const item = txt(line, 'Item', 'Name');
@@ -1242,12 +1289,15 @@ function parseUblXml(text) {
   if (!okDate) why.push(T("التاريخ غير مقروء"));
   if (total == null) why.push(T("المبلغ غير موجود في الملف"));
   const credit = root.localName === 'CreditNote' || txt(root, 'InvoiceTypeCode') === '381';
+  const debit = root.localName === 'DebitNote' || txt(root, 'InvoiceTypeCode') === '383';
   if (credit) why.push(T("إشعار دائن (مرتجع): راجع اتجاه المبلغ"));
+  if (total != null && net != null && taxEl && Math.abs(net + (num(taxEl.textContent) || 0) - total) > 0.011) why.push(T("المبلغ قبل الضريبة + الضريبة ما يساوي الإجمالي"));
   const qrRef = kids(root, 'AdditionalDocumentReference').find(r => txt(r, 'ID') === 'QR');
   const qr = qrRef ? txt(qrRef, 'Attachment', 'EmbeddedDocumentBinaryObject') : '';
   const desc = [item, party].filter(Boolean).join(' — ');
   return {
-    doc: { kind: 'invoice', direction: credit ? 'in' : 'out', currency: cur || DEF_CUR, party: party.slice(0, 120) || null, doc_no: no.slice(0, 60) || null,
+    doc: { kind: 'invoice', doc_subtype: credit ? 'credit_note' : debit ? 'debit_note' : 'invoice', net_amount: net, due_date: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
+      paid_amount: prepaid > 0 ? prepaid : null, balance_due: prepaid > 0 ? payable : null, currency: cur || DEF_CUR, party: party.slice(0, 120) || null, doc_no: no.slice(0, 60) || null,
       doc_date: okDate ? date : null, amount: total, vat_amount: taxEl ? num(taxEl.textContent) : null, vat_no: vatNo.slice(0, 30) || null,
       description: (desc || T("فاتورة إلكترونية")).slice(0, 160), review_reasons: why },
     meta: { via: 'xml', ubl: root.localName, uuid: txt(root, 'UUID').slice(0, 60) || undefined, type: txt(root, 'InvoiceTypeCode').slice(0, 10) || undefined, qr: qr ? qr.slice(0, 4000) : undefined }
@@ -1256,16 +1306,24 @@ function parseUblXml(text) {
 
 /* ---------- العقارات والوحدات ---------- */
 // صافي الدخل: الإيجار والدخل ناقص المصاريف، لسنة معيّنة
+// كل عملة لحالها: ما نجمع ريال على دولار
 function netOf(pred, year) {
-  let inc = 0, exp = 0;
+  const by = {};
   for (const d of S.docs) {
     if ((d.direction !== 'in' && d.direction !== 'out') || !pred(d)) continue;
     const dt = d.bill_month || d.doc_date; const a = docAmount(d);
     if (!dt || a == null || (year !== 'all' && !dt.startsWith(year))) continue;
-    if (d.direction === 'in') inc += +a; else exp += +a;
+    const c = d.currency || DEF_CUR; const r = by[c] || (by[c] = { inc: 0, exp: 0, net: 0 });
+    if (d.direction === 'in') r.inc += +a; else r.exp += +a;
+    r.net = r.inc - r.exp;
   }
-  return { inc, exp, net: inc - exp };
+  const curs = Object.keys(by).sort((a, b) => (a === mainCurrency() ? -1 : b === mainCurrency() ? 1 : a.localeCompare(b)));
+  const main = by[curs[0]] || { inc: 0, exp: 0, net: 0 };
+  return { inc: main.inc, exp: main.exp, net: main.net, cur: curs[0] || mainCurrency(), by, curs };
 }
+// المبلغ الصافي بكل العملات: «180.000 ر.ع · −20.00 $»
+const netAll = n => n.curs.length > 1 ? n.curs.map(c => `<bdi class="num ${n.by[c].net < 0 ? 'neg' : 'pos'}">${fmtN(n.by[c].net, c)} ${CUR_AR[c] || c}</bdi>`).join(' · ')
+  : `<bdi class="num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, n.cur)}</bdi>`;
 function yearsList() {
   const ys = new Set([today().slice(0, 4)]);
   for (const d of S.docs) { const y = (d.bill_month || d.doc_date || '').slice(0, 4); if (/^\d{4}$/.test(y)) ys.add(y); }
@@ -1273,10 +1331,11 @@ function yearsList() {
 }
 const yearChips = () => `<div class="filters-row">${yearsList().map(y => `<button class="chip" data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}<button class="chip" data-year="all" aria-pressed="${S.year === 'all'}">${T("كل السنوات")}</button></div>`;
 const bindYears = () => $$('[data-year]').forEach(b => b.onclick = () => { S.year = b.dataset.year; render(true); });
-const netKpis = (n, cur) => `<div class="kpis">
-    <div class="kpi c3d"><div class="v num">${fmtN(n.inc, cur)}</div><div class="l">${T("الدخل")}</div></div>
-    <div class="kpi c3d"><div class="v num">${fmtN(n.exp, cur)}</div><div class="l">${T("المصاريف")}</div></div>
-    <div class="kpi c3d"><div class="v num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, cur)}</div><div class="l">${T("الصافي")}</div></div></div>`;
+const netKpis = n => (n.curs.length ? n.curs : [n.cur]).map(c => { const r = n.by[c] || n; const tag = n.curs.length > 1 ? ` (${CUR_AR[c] || c})` : '';
+  return `<div class="kpis" data-cur="${c}">
+    <div class="kpi c3d"><div class="v num">${fmtN(r.inc, c)}</div><div class="l">${T("الدخل")}${tag}</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(r.exp, c)}</div><div class="l">${T("المصاريف")}${tag}</div></div>
+    <div class="kpi c3d"><div class="v num ${r.net < 0 ? 'neg' : 'pos'}">${fmtN(r.net, c)}</div><div class="l">${T("الصافي")}${tag}</div></div></div>`; }).join('');
 VIEWS.props = () => {
   if (!S.year) S.year = today().slice(0, 4);
   const cur = mainCurrency();
@@ -1292,9 +1351,9 @@ VIEWS.props = () => {
   ${S.props.length ? yearChips() : ''}
   ${S.props.length ? `<div class="cards">${all.map(({ p, s }) => `<button class="pcard c3d" data-prop="${p.id}">
       <span class="n">${esc(p.name)}</span><span class="s">${p.city ? esc(p.city) + ' · ' : ''}${s.n} ${T("وحدة")} ${s.late ? `<span class="tag warn">${s.late} ${T("متأخر")}</span>` : ''}</span>
-      <span class="s">${T("صافي")} ${S.year === 'all' ? T("كل السنوات") : S.year}: <bdi class="num ${s.net.net < 0 ? 'neg' : 'pos'}">${fmtN(s.net.net, cur)}</bdi></span></button>`).join('')}</div>
+      <span class="s">${T("صافي")} ${S.year === 'all' ? T("كل السنوات") : S.year}: ${netAll(s.net)}</span></button>`).join('')}</div>
     ${all.length > 1 ? `<div class="h-sec"><h2>${T("مقارنة العقارات")}</h2><span class="muted" style="font-size:13px">${T("الصافي")}</span></div>
-    <div class="panel c3d"><div class="bars">${all.sort((a, b) => b.s.net.net - a.s.net.net).map(({ p, s }) => `<div class="bar-row"><span>${esc(p.name)}</span><div class="bar ${s.net.net < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(s.net.net) / mx * 100)}%"></i></div><bdi class="num">${fmtN(s.net.net, cur)}</bdi></div>`).join('')}</div></div>` : ''}`
+    <div class="panel c3d"><div class="bars">${all.sort((a, b) => b.s.net.net - a.s.net.net).map(({ p, s }) => `<div class="bar-row"><span>${esc(p.name)}</span><div class="bar ${s.net.net < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(s.net.net) / mx * 100)}%"></i></div>${netAll(s.net)}</div>`).join('')}</div></div>` : ''}`
     : `<div class="empty c3d"><strong>${T("ما أضفت عقارات بعد")}</strong>${T("أضف العمارة أو البيت، وبعدين الوحدات (شقق، محلات) مع رقم حساب الكهرباء والماء لكل وحدة.")}
       ${T("الفواتير والعقود اللي فيها نفس رقم الحساب تنربط فيها تلقائياً.")}</div>`}
   ${bind(() => {
@@ -1315,7 +1374,7 @@ VIEWS.prop = () => {
   <div class="h-sec"><h1>${esc(p.name)}</h1>${can('props') ? `<div class="flex"><button class="btn small" data-act="editp">${T("تعديل")}</button><button class="btn small primary" data-act="addu">${I.plus}${T("وحدة")}</button></div>` : ''}</div>
   ${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}
   ${yearChips()}
-  ${netKpis(netOf(d => d.property_id === p.id, S.year), cur0)}
+  ${netKpis(netOf(d => d.property_id === p.id, S.year))}
   ${us.length ? `<div class="cards">${us.map(u => {
       const un = netOf(d => d.unit_id === u.id, S.year);
       const lease = currentLease(u.id);
@@ -1325,7 +1384,7 @@ VIEWS.prop = () => {
       return `<button class="pcard c3d" data-unit="${u.id}"><span class="n">${esc(u.name)}</span>
         <span class="s">${lease ? (T("المستأجر:") + " ") + esc(lease.tenant || '—') : T("بدون عقد حالي")}${late ? ` <span class="tag warn">${T("متأخر")} ${late.n}</span>` : ''}</span>
         <span class="s">${T("فواتير")} ${y}: <bdi class="num">${fmtN(sum, mainCurrency())}</bdi>${u.utilities_paid_by === 'tenant' ? (" " + T("(على المستأجر)")) : ''}</span>
-        <span class="s">${T("صافي الوحدة")}: <bdi class="num ${un.net < 0 ? 'neg' : 'pos'}">${fmtN(un.net, cur0)}</bdi></span></button>`;
+        <span class="s">${T("صافي الوحدة")}: ${netAll(un)}</span></button>`;
     }).join('')}</div>` : `<div class="empty c3d"><strong>${T("ما فيه وحدات")}</strong>${T("أضف أول وحدة (شقة، محل، فيلا).")}</div>`}
   ${bind(() => {
     bindYears();
@@ -1339,14 +1398,21 @@ function currentLease(unitId) {
   const ls = S.docs.filter(d => d.kind === 'lease' && d.unit_id === unitId)
     .sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
   const cancelled = id => S.docs.some(c => c.kind === 'lease_cancel' && c.linked_id === id && c.cancel_date && c.cancel_date <= t);
-  return ls.find(l => (!l.end_date || l.end_date >= t) && !cancelled(l.id)) || ls[0] || null;
+  // الحالي فقط: بدأ، وما انتهى، وما انلغى. العقد المستقبلي أو المنتهي ما يعتبر حالي
+  return ls.find(l => l.start_date && l.start_date <= t && (!l.end_date || l.end_date >= t) && !cancelled(l.id)) || null;
+}
+// آخر عقد للوحدة (حتى لو منتهي أو قادم): للعرض فقط
+function lastLease(unitId) {
+  return S.docs.filter(d => d.kind === 'lease' && d.unit_id === unitId).sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')))[0] || null;
 }
 VIEWS.unit = () => {
   const u = S.units.find(x => x.id === S.unitId);
   if (!u) return VIEWS.props();
   const p = S.props.find(x => x.id === u.property_id);
   const cur = mainCurrency();
-  const lease = currentLease(u.id);
+  const lease0 = currentLease(u.id);
+  const lease = lease0 || lastLease(u.id);
+  const leaseTag = lease && !lease0 ? ` <span class="tag warn">${lease.start_date > today() ? T("قادم") : T("منتهي أو ملغي")}</span>` : '';
   const leases = S.docs.filter(d => d.kind === 'lease' && d.unit_id === u.id);
   const ids = new Set(leases.map(l => l.id));
   const bills = S.docs.filter(d => d.unit_id === u.id && (d.kind === 'electricity' || d.kind === 'water'))
@@ -1358,11 +1424,11 @@ VIEWS.unit = () => {
   <div class="crumbs"><button data-nav="props">${T("عقاراتي")}</button><span>›</span>${p ? `<button data-pp="${p.id}">${esc(p.name)}</button><span>›</span>` : ''}<span>${esc(u.name)}</span></div>
   <div class="h-sec"><h1>${esc(u.name)}</h1>${can('props') ? `<button class="btn small" data-act="editu">${T("تعديل الوحدة")}</button>` : ''}</div>
   <div class="kpis">
-    <div class="kpi c3d"><div class="v num">${lease ? fmtN(lease.monthly_rent, cur) : '—'}</div><div class="l">${T("الإيجار الشهري")}</div></div>
+    <div class="kpi c3d"><div class="v num">${lease0 ? fmtN(lease0.monthly_rent, lease0.currency || cur) : '—'}</div><div class="l">${T("الإيجار الشهري")}</div></div>
     <div class="kpi c3d"><div class="v num">${fmtN(sumY('electricity'), cur)}</div><div class="l">${T("كهرباء")} ${y}</div></div>
     <div class="kpi c3d"><div class="v num">${fmtN(sumY('water'), cur)}</div><div class="l">${T("ماء")} ${y}</div></div>
   </div>
-  <div class="panel c3d"><div class="flex"><div class="grow"><strong>${lease ? (T("العقد:") + " ") + esc(lease.tenant || T("بدون اسم")) : T("ما فيه عقد مربوط")}</strong>
+  <div class="panel c3d"><div class="flex"><div class="grow"><strong>${lease ? (T("العقد:") + " ") + esc(lease.tenant || T("بدون اسم")) : T("ما فيه عقد مربوط")}</strong>${leaseTag}
     <div class="meta">${lease ? `${T("رقم")} ${esc(lease.contract_no || '—')} · ${T("من")} ${fmtD(lease.start_date)} ${T("إلى")} ${fmtD(lease.end_date)}` : T("ارفع عقد الإيجار، وإذا فيه نفس رقم حساب الكهرباء بينربط تلقائياً. أو افتح العقد واختر الوحدة.")}</div>
     <div class="meta">${T("حساب الكهرباء")}: <bdi>${esc(u.elec_account || '—')}</bdi> · ${T("الماء")}: <bdi>${esc(u.water_account || '—')}</bdi> · ${T("الفواتير على")} ${u.utilities_paid_by === 'tenant' ? T("المستأجر") : T("المالك")}</div></div>
     ${lease ? `<button class="btn small" data-open="${lease.id}">${T("العقد")}</button>` : ''}</div></div>
@@ -1499,9 +1565,14 @@ VIEWS.export = () => {
   <h1>${T("تصدير للمحاسب")}</h1>
   <div class="panel c3d list-tight">
     <p style="margin:0">${T("ملف Excel فيه: كل المستندات بتفاصيلها، ملخص شهري للدخل والمصاريف والضريبة، وجدول الإيجارات.")}</p>
-    <div class="field"><label>${T("السنة")}</label><select id="ey">${years.map(y => `<option>${y}</option>`).join('')}<option value="all">${T("كل السنوات")}</option></select></div>
+    <div class="field"><label>${T("السنة")}</label><select id="ey">${years.map(y => `<option ${y === today().slice(0, 4) ? 'selected' : ''}>${y}</option>`).join('')}<option value="all">${T("كل السنوات")}</option></select></div>
     <button class="btn primary" data-act="xlsx">${I.dl}${T("تنزيل ملف")} Excel</button>
     <p class="meta">${T("فيه بعد تقرير ضريبة المشتريات لكل ربع سنة، والفواتير اللي فيها ضريبة بدون رقم ضريبي.")}</p>
+  </div>
+  <div class="panel c3d list-tight">
+    <strong>${T("مركز تحليل الضريبة")}</strong>
+    <p style="margin:0">${T("الضريبة في كل فاتورة ومجموعها حسب الشهر أو الربع أو السنة، حسب المورد والخدمة والعقار، مع تنبيه للفواتير الناقصة.")}</p>
+    <button class="btn" data-nav="vat">${T("افتح مركز الضريبة")}</button>
   </div>
   <div class="panel c3d list-tight">
     <strong>${T("لبرامج المحاسبة")}</strong>
@@ -1511,6 +1582,103 @@ VIEWS.export = () => {
   <p class="meta">${T("تقدر تضيف محاسبك كموظف بصلاحية «محاسب»: يشوف ويصدّر بدون ما يعدّل شي. من الإعدادات ← الموظفين.")}</p>
   ${bind(() => { $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); $('[data-act=csv]').onclick = () => exportCsv($('#ey').value); })}`;
 };
+
+/* ---------- مركز تحليل الضريبة ---------- */
+// ضريبة المشتريات: فاتورة مشتريات (+)، إشعار دائن من المورد (−). المبيعات ما تدخل هنا
+const isCredit = d => d.doc_subtype === 'credit_note';
+const vatSign = d => d.kind === 'invoice' && isCredit(d) ? -1 : d.direction === 'out' ? 1 : 0;
+function vatRows(docs) {
+  return docs.filter(d => (d.kind === 'invoice' || d.vat_amount != null) && d.amount != null && (d.direction === 'out' || isCredit(d))).map(d => {
+    const sg = vatSign(d) || 1, vat = d.vat_amount != null ? +d.vat_amount : null;
+    const net = d.net_amount != null ? +d.net_amount : vat != null ? +d.amount - vat : null;
+    const rate = vat != null && net > 0 ? Math.round(vat / net * 1000) / 10 : null;
+    const paid = d.paid_amount != null ? +d.paid_amount : null;
+    const left = d.balance_due != null ? +d.balance_due : paid != null ? +d.amount - paid : null;
+    const warn = [];
+    if (vat == null) warn.push(T("ما فيها مبلغ ضريبة"));
+    if (vat && !d.vat_no) warn.push(T("ضريبة بدون رقم ضريبي"));
+    if (d.net_amount != null && vat != null && Math.abs(+d.net_amount + vat - +d.amount) > 0.011) warn.push(T("المجموع ما يطابق"));
+    if (rate != null && ![0, 5, 10, 15].some(r => Math.abs(rate - r) <= 0.2)) warn.push(T("نسبة غير معتادة"));
+    return { d, sg, net, vat, rate, total: +d.amount, paid, left, cur: d.currency || DEF_CUR, warn };
+  });
+}
+const vatXlsxRow = r => ({ 'التاريخ': r.d.doc_date || r.d.bill_month || '', 'النوع': SUBTYPE[r.d.doc_subtype] || KIND[r.d.kind], 'المورد': r.d.party || '',
+  'الرقم الضريبي': r.d.vat_no || '', 'رقم الفاتورة': r.d.doc_no || '', 'العملة': r.cur, 'قبل الضريبة': r.net == null ? null : r.sg * r.net,
+  'النسبة %': r.rate, 'الضريبة': r.vat == null ? null : r.sg * r.vat, 'الإجمالي': r.sg * r.total, 'المدفوع': r.paid, 'المتبقي': r.left,
+  'الخدمة': docSvcName(r.d), 'العقار / الوحدة': unitName(r.d.unit_id) || '', 'ملاحظات': r.warn.join('، ') });
+function vatPeriod() {
+  const p = S.vat || (S.vat = { mode: 'q', y: today().slice(0, 4), q: Math.floor((+today().slice(5, 7) - 1) / 3) + 1, m: today().slice(0, 7), from: '', to: '', q2: '', cur: '' });
+  if (p.mode === 'y') return [p.y + '-01-01', p.y + '-12-31'];
+  if (p.mode === 'm') return [p.m + '-01', p.m + '-31'];
+  if (p.mode === 'c') return [p.from || '0000', p.to || '9999'];
+  const s0 = String((p.q - 1) * 3 + 1).padStart(2, '0'), e0 = String(p.q * 3).padStart(2, '0');
+  return [`${p.y}-${s0}-01`, `${p.y}-${e0}-31`];
+}
+VIEWS.vat = () => {
+  const [from, to] = vatPeriod(); const p = S.vat;
+  const inP = d => { const dt = d.doc_date || d.bill_month || ''; return dt && dt >= from && dt <= to; };
+  let rows = vatRows(S.docs.filter(inP));
+  const curs = [...new Set(rows.map(r => r.cur))].sort();
+  if (p.cur && curs.includes(p.cur)) rows = rows.filter(r => r.cur === p.cur);
+  const q = (p.q2 || '').trim().toLowerCase();
+  if (q) rows = rows.filter(r => [r.d.party, r.d.vat_no, r.d.doc_no, r.d.description].some(x => String(x || '').toLowerCase().includes(q)));
+  rows.sort((a, b) => String(b.d.doc_date || '').localeCompare(String(a.d.doc_date || '')));
+  // المجاميع لكل عملة لحالها
+  const tot = {};
+  for (const r of rows) { const t = tot[r.cur] || (tot[r.cur] = { n: 0, net: 0, vat: 0, total: 0, paid: 0, vatPaid: 0, warn: 0 });
+    t.n++; t.net += r.sg * (r.net || 0); t.vat += r.sg * (r.vat || 0); t.total += r.sg * r.total; if (r.warn.length) t.warn++;
+    // ضريبة تقديرية على المدفوع فعلاً: بنسبة المدفوع من الإجمالي (للمتابعة فقط، مو أساس محاسبي)
+    const paidPart = r.left != null ? Math.max(0, r.total - r.left) : r.paid != null ? r.paid : r.total;
+    t.paid += r.sg * paidPart; if (r.vat != null && r.total) t.vatPaid += r.sg * r.vat * Math.min(1, paidPart / r.total); }
+  const by = (key, label) => { const m = new Map(); for (const r of rows) { const k = (key(r) || T("غير محدد")) + '|' + r.cur; const v = m.get(k) || 0; m.set(k, v + r.sg * (r.vat || 0)); }
+    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `<div class="bar-row"><span>${esc(k.split('|')[0])}</span><bdi class="num">${fmtN(v, k.split('|')[1])} ${CUR_AR[k.split('|')[1]] || ''}</bdi></div>`).join('') || `<p class="muted">${label}</p>`; };
+  const years = yearsList();
+  return `
+  <div class="crumbs"><button data-nav="export">${T("التقارير")}</button><span>›</span><span>${T("مركز الضريبة")}</span></div>
+  <h1>${T("مركز تحليل الضريبة")}</h1>
+  <p class="meta">${T("ضريبة المشتريات المسجلة في فواتيرك. للمتابعة والتجهيز للمحاسب فقط: مو إقرار ضريبي رسمي، وما يعني إن المبلغ قابل للاسترداد.")}</p>
+  <div class="panel c3d list-tight" id="vatf">
+    <div class="filters-row wrap">${[['m', T("شهر")], ['q', T("ربع سنة")], ['y', T("سنة")], ['c', T("فترة")]].map(([k, l]) => `<button class="chip" data-vm="${k}" aria-pressed="${p.mode === k}">${l}</button>`).join('')}</div>
+    <div class="fields">
+      ${p.mode !== 'm' && p.mode !== 'c' ? `<div class="field"><label>${T("السنة")}</label><select id="vy">${years.map(y => `<option ${y === p.y ? 'selected' : ''}>${y}</option>`).join('')}</select></div>` : ''}
+      ${p.mode === 'q' ? `<div class="field"><label>${T("الربع")}</label><select id="vq">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === +p.q ? 'selected' : ''}>Q${n}</option>`).join('')}</select></div>` : ''}
+      ${p.mode === 'm' ? `<div class="field"><label>${T("الشهر")}</label><input id="vmo" type="month" value="${p.m}"></div>` : ''}
+      ${p.mode === 'c' ? `<div class="field"><label>${T("من")}</label><input id="vfr" type="date" value="${p.from}"></div><div class="field"><label>${T("إلى")}</label><input id="vto" type="date" value="${p.to}"></div>` : ''}
+      ${curs.length > 1 ? `<div class="field"><label>${T("العملة")}</label><select id="vcur"><option value="">${T("كل العملات")}</option>${curs.map(c => `<option ${c === p.cur ? 'selected' : ''}>${c}</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label>${T("بحث")}</label><input id="vsq" value="${esc(p.q2 || '')}" placeholder="${T("المورد، الرقم الضريبي، رقم الفاتورة")}"></div>
+    </div></div>
+  ${Object.keys(tot).length ? Object.entries(tot).map(([c, t]) => `<div class="kpis" data-vatcur="${c}">
+    <div class="kpi c3d"><div class="v num">${fmtN(t.net, c)}</div><div class="l">${T("قبل الضريبة")} (${CUR_AR[c] || c})</div></div>
+    <div class="kpi c3d"><div class="v num" data-vattotal>${fmtN(t.vat, c)}</div><div class="l">${T("ضريبة مسجلة في الفواتير")}</div></div>
+    <div class="kpi c3d"><div class="v num">${fmtN(t.total, c)}</div><div class="l">${T("الإجمالي شامل الضريبة")}</div></div>
+    <div class="kpi c3d"><div class="v num" data-vatpaid>${fmtN(t.vatPaid, c)}</div><div class="l">${T("ضريبة تقابل المدفوع فعلاً (تقديري)")}</div></div></div>
+    ${t.warn ? `<p class="meta"><span class="tag warn">${t.warn}</span> ${T("فواتير تحتاج انتباه (رقم ضريبي ناقص، ضريبة ناقصة، أو أرقام متعارضة)")}</p>` : ''}`).join('')
+    : `<div class="empty c3d"><strong>${T("ما فيه فواتير مشتريات في هذي الفترة")}</strong></div>`}
+  ${rows.length ? `<div class="h-sec"><h2>${T("حسب المورد")}</h2></div><div class="panel c3d"><div class="bars">${by(r => r.d.party, '')}</div></div>
+  <div class="h-sec"><h2>${T("حسب الخدمة والعقار")}</h2></div><div class="panel c3d"><div class="bars">${by(r => docSvcName(r.d) + (r.d.unit_id ? ' · ' + unitName(r.d.unit_id) : ''), '')}</div></div>
+  <div class="h-sec"><h2>${T("كل فاتورة")}</h2><button class="btn small" data-act="vatx">${I.dl}Excel</button></div>
+  <div class="c3d table-wrap"><table class="t" id="vatt"><thead><tr><th>${T("التاريخ")}</th><th>${T("المورد")}</th><th>${T("الرقم الضريبي")}</th><th>${T("قبل الضريبة")}</th><th>%</th><th>${T("الضريبة")}</th><th>${T("الإجمالي")}</th><th>${T("المدفوع")}</th><th>${T("المتبقي")}</th><th></th></tr></thead><tbody>
+  ${rows.slice(0, 300).map(r => `<tr data-open="${r.d.id}" class="${r.warn.length ? 'warnrow' : ''}"><td>${fmtD(r.d.doc_date)}${isCredit(r.d) ? ` <span class="tag">${T("مرتجع")}</span>` : ''}</td><td>${esc(r.d.party || '—')}</td><td><bdi>${esc(r.d.vat_no || '—')}</bdi></td>
+    <td class="num">${r.net == null ? '—' : fmtN(r.sg * r.net, r.cur)}</td><td class="num">${r.rate == null ? '—' : r.rate}</td><td class="num">${r.vat == null ? '—' : fmtN(r.sg * r.vat, r.cur)}</td>
+    <td class="num">${fmtN(r.sg * r.total, r.cur)} <small>${CUR_AR[r.cur] || r.cur}</small></td><td class="num">${r.paid == null ? '—' : fmtN(r.paid, r.cur)}</td><td class="num">${r.left == null ? '—' : fmtN(r.left, r.cur)}</td>
+    <td>${r.warn.map(w => `<span class="tag warn">${esc(w)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>
+  ${rows.length > 300 ? `<p class="meta">${T("يظهر أول 300 فاتورة؛ ملف Excel فيه الكل")} (${rows.length})</p>` : ''}` : ''}
+  <p class="meta">${T("المدفوع فعلاً محسوب من «المدفوع مقدماً» و«المتبقي» في الفاتورة إذا مكتوبين، وإلا نعتبر الفاتورة مدفوعة كاملة. الضريبة على المدفوع تقديرية بنفس نسبة المدفوع.")}</p>
+  ${bind(() => {
+    $$('[data-vm]').forEach(b => b.onclick = () => { S.vat.mode = b.dataset.vm; render(true); });
+    const on = (id, k, f = v => v) => { const e = $('#' + id); if (e) e.onchange = () => { S.vat[k] = f(e.value); render(true); }; };
+    on('vy', 'y'); on('vq', 'q', Number); on('vmo', 'm'); on('vfr', 'from'); on('vto', 'to'); on('vcur', 'cur'); on('vsq', 'q2');
+    $$('#vatt [data-open]').forEach(t => t.onclick = () => openDoc(t.dataset.open));
+    const x = $('[data-act=vatx]'); if (x) x.onclick = () => exportVat(rows, from, to);
+  })}`;
+};
+function exportVat(rows, from, to) {
+  if (!window.XLSX) { toast(T("مكتبة Excel ما تحملت، حدّث الصفحة")); return; }
+  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: ['ar', 'ur', 'fa'].includes(T.lang()) }] };
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows.map(vatXlsxRow) : [{ '': T("لا يوجد") }]), T("الضريبة لكل فاتورة"));
+  const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  saveBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `vat-${from}_${to}.xlsx`);
+}
 function exportCsv(year) {
   const inY = d => year === 'all' || (d.bill_month || d.doc_date || d.start_date || '').startsWith(year);
   const docs = S.docs.filter(d => inY(d) && (d.direction === 'in' || d.direction === 'out') && docAmount(d) != null)
@@ -1539,23 +1707,27 @@ async function exportXlsx(year, btn) {
     for (const d of docs) {
       if (d.direction !== 'in' && d.direction !== 'out') continue;
       const dt = d.bill_month || d.doc_date; const a = docAmount(d); if (!dt || a == null) continue;
-      const k = dt.slice(0, 7); const r = mon.get(k) || { in: 0, out: 0, vat: 0 };
-      r[d.direction] += +a; if (d.direction === 'out' && d.vat_amount) r.vat += +d.vat_amount; mon.set(k, r);
+      // كل عملة في سطر لحالها
+      const k = dt.slice(0, 7) + '|' + (d.currency || DEF_CUR); const r = mon.get(k) || { in: 0, out: 0, vat: 0 };
+      r[d.direction] += +a; if (d.vat_amount) r.vat += (vatSign(d) * +d.vat_amount); mon.set(k, r);
     }
-    const sum = [...mon].sort().map(([k, r]) => ({ 'الشهر': k, 'الدخل': +r.in.toFixed(3), 'المصاريف': +r.out.toFixed(3), 'الصافي': +(r.in - r.out).toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3) }));
-    const sch = await sb.from('rent_schedule').select('tenant,contract_no,unit_id,installment,due_date,monthly_rent,paid_amount,status').eq('workspace_id', S.ws.id).order('due_date');
+    const sum = [...mon].sort().map(([k, r]) => ({ 'الشهر': k.split('|')[0], 'العملة': k.split('|')[1], 'الدخل': +r.in.toFixed(3), 'المصاريف': +r.out.toFixed(3), 'الصافي': +(r.in - r.out).toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3) }));
+    // جدول الإيجار كما كان في نهاية السنة المختارة (أو اليوم)، كل الصفوف بدون حد
+    const asOf = year === 'all' || year >= today().slice(0, 4) ? today() : year + '-12-31';
+    const rentRows = await fetchAll(() => sb.rpc('rent_schedule_asof', { p_ws: S.ws.id, p_date: asOf }).order('lease_id').order('installment'))
+      .catch(async () => (await fetchAll(() => sb.from('rent_schedule').select('lease_id,tenant,contract_no,unit_id,installment,due_date,monthly_rent,paid_amount,status').eq('workspace_id', S.ws.id).order('lease_id').order('installment'))));
     const ST = { paid: T("مدفوع"), late: T("متأخر"), partial: T("جزئي"), upcoming: T("قادم"), cancelled: T("ملغي") };
-    const rent = (sch.data || []).filter(r => year === 'all' || r.due_date.startsWith(year)).map(r => ({
+    const rent = rentRows.filter(r => year === 'all' || r.due_date.startsWith(year)).map(r => ({
       'المستأجر': r.tenant || '', 'رقم العقد': r.contract_no || '', 'الوحدة': unitName(r.unit_id), 'القسط': r.installment, 'الاستحقاق': r.due_date,
-      'الإيجار': n(r.monthly_rent), 'المدفوع': n(r.paid_amount), 'الحالة': ST[r.status] }));
+      'الإيجار': n(r.monthly_rent), 'المدفوع': n(r.paid_amount), 'المتبقي': +(r.monthly_rent - r.paid_amount).toFixed(3), 'العملة': r.currency || '', 'الحالة': ST[r.status], 'كما في تاريخ': asOf }));
     const qm = new Map();
     for (const d of docs) {
       if (d.direction !== 'out') continue; const dt = d.doc_date || d.bill_month; const a = docAmount(d); if (!dt || a == null) continue;
-      const k = dt.slice(0, 4) + (" " + T("- الربع") + " ") + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1);
+      const k = dt.slice(0, 4) + (" " + T("- الربع") + " ") + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1) + '|' + (d.currency || DEF_CUR);
       const r = qm.get(k) || { n: 0, tot: 0, vat: 0, nv: 0, miss: 0 };
       r.n++; r.tot += +a; if (d.vat_amount) { r.vat += +d.vat_amount; r.nv++; if (!d.vat_no) r.miss++; } qm.set(k, r);
     }
-    const vatQ = [...qm].sort().map(([k, r]) => ({ 'الفترة': k, 'عدد المشتريات': r.n, 'إجمالي المشتريات': +r.tot.toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3), 'فواتير فيها ضريبة': r.nv, 'ضريبة بدون رقم ضريبي': r.miss }));
+    const vatQ = [...qm].sort().map(([k, r]) => ({ 'الفترة': k.split('|')[0], 'العملة': k.split('|')[1], 'عدد المشتريات': r.n, 'إجمالي المشتريات': +r.tot.toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3), 'فواتير فيها ضريبة': r.nv, 'ضريبة بدون رقم ضريبي': r.miss }));
     const vatMiss = docs.filter(d => d.vat_amount && !d.vat_no).map(d => ({ 'التاريخ': d.doc_date || '', 'الجهة': d.party || '', 'الوصف': d.description || '', 'المبلغ': n(docAmount(d)), 'الضريبة': n(d.vat_amount) }));
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
@@ -1565,6 +1737,7 @@ async function exportXlsx(year, btn) {
     add(rent, T("الإيجارات"), T("لا توجد عقود"));
     add(vatQ, T("الضريبة ربع سنوي"), T("لا يوجد"));
     add(vatMiss, T("ضريبة بدون رقم ضريبي"), T("كل الفواتير سليمة ✓"));
+    add(vatRows(docs).map(vatXlsxRow), T("الضريبة لكل فاتورة"), T("لا يوجد"));
     const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const a = document.createElement('a');
@@ -1669,7 +1842,7 @@ VIEWS.more = () => {
     <button class="btn" data-act="theme">${T("المظهر")}: ${({ light: T("فاتح"), dark: T("داكن") })[lsGet('theme')] || T("تلقائي")}</button>
   </div>
   <div class="panel c3d"><div class="flex"><span class="grow"><bdi dir="ltr">${esc(S.user.email || '')}</bdi></span><button class="btn small danger" data-act="logout">${T("تسجيل خروج")}</button></div></div>
-  <p class="meta" style="text-align:center">Bills Center 5.2 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
+  <p class="meta" style="text-align:center">Bills Center 5.3 · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
   ${bind(bindMore)}`;
 };
 function bindMore() {
@@ -1877,23 +2050,28 @@ async function downloadBackup(btn) {
     const files = []; const enc = new TextEncoder();
     const docs = S.docs.map(d => ({ ...d }));
     const withImg = docs.filter(d => d.image_path);
-    let n = 0, failed = 0;
+    let n = 0, failed = 0; const missing = [];
     for (const d of withImg) {
       n++; if (n % 5 === 1) toast(`${T("نجهز النسخة… الصورة")} ${n} ${T("من")} ${withImg.length}`, 60000);
-      const r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true }));
-      if (r.error || !r.data) { failed++; continue; }
+      let r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true }));
+      if (r.error || !r.data) r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true })); // محاولة ثانية
+      if (r.error || !r.data) { failed++; missing.push({ id: d.id, file: d.image_path, why: T("تعذر التنزيل") }); continue; }
       const ext = d.image_path.split('.').pop();
       const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || T("بدون-تاريخ")}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id.slice(0, 8)}.${ext}`;
       d._file = name;
       files.push({ name, data: new Uint8Array(await r.data.arrayBuffer()) });
     }
+    for (const d of docs) if (!d.image_path && d.source !== 'manual') missing.push({ id: d.id, file: null, why: T("المستند بدون أصل محفوظ") });
     files.push({ name: T("المستندات.csv"), data: enc.encode(toCsv(docsCsvRows(docs))) });
-    const out = { app: 'daftar', version: '4.3', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
-      services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
+    const complete = !missing.length;
+    const out = { app: 'daftar', version: '5.3', exported_at: new Date().toISOString(), workspace: { id: S.ws.id, name: S.ws.name },
+      complete, counts: { documents: docs.length, properties: S.props.length, units: S.units.length, services: S.cats.length, files: withImg.length - failed, files_missing: missing.length },
+      missing_files: missing, services: svcList(), custom_services: S.cats, properties: S.props, units: S.units, documents: S.docs };
+    if (missing.length) files.push({ name: T("ملفات-ناقصة.csv"), data: enc.encode(toCsv([['id', 'file', 'reason']].concat(missing.map(m => [m.id, m.file || '', m.why])))) });
     files.push({ name: 'backup.json', data: enc.encode(JSON.stringify(out, null, 1)) });
-    files.push({ name: T("اقرأني.txt"), data: enc.encode(`${T("نسخة كاملة من مساحة")} «${S.ws.name}» ${T("في")} Bills Center\n${T("تاريخ النسخة")}: ${today()}\n\n- photos: ${T("صور كل الفواتير والمستندات")}\n- ${T("المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند")}\n- backup.json: ${T("نسخة كاملة للاسترجاع")}\n`) });
-    saveBlob(makeZip(files), `daftar-${today()}.zip`);
-    toast(failed ? `${T("تم تنزيل النسخة")} ✓ (${failed} ${T("صورة ما انحملت)")}` : T("تم تنزيل النسخة ✓"), 5000);
+    files.push({ name: T("اقرأني.txt"), data: enc.encode(`${complete ? T("نسخة كاملة من مساحة") : T("نسخة ناقصة من مساحة")} «${S.ws.name}» ${T("في")} Bills Center\n${T("تاريخ النسخة")}: ${today()}\n\n- photos: ${T("صور كل الفواتير والمستندات")}\n- ${T("المستندات.csv: كل البيانات (يفتح في Excel)، وعمود «الصورة» يقول لك اسم صورة كل مستند")}\n- backup.json: ${T("نسخة كاملة للاسترجاع")}\n`) });
+    saveBlob(makeZip(files), `daftar-${today()}${complete ? '' : '-' + T("ناقصة")}.zip`);
+    toast(complete ? T("تم تنزيل النسخة ✓") : `${T("النسخة ناقصة")}: ${missing.length} ${T("ملف ما انحفظ — التفاصيل في ملفات-ناقصة.csv")}`, 8000);
   } catch (e) { toast(errMsg(e)); }
   btn.disabled = false;
 }

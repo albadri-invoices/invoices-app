@@ -14,10 +14,15 @@ export const PROMPT = [
   'Every field is a string: use "" for anything not present or not readable. Convert Arabic-Indic digits to Western digits.',
   "Dates are YYYY-MM-DD (Gregorian; convert Hijri if only Hijri is printed). Printed dates in the Gulf are usually day-first. Months are YYYY-MM.",
   'Amounts are plain digit strings with a dot for decimals, e.g. "12.500". No currency text, no thousands separators.',
-  "currency: OMR, SAR, AED, BHD, KWD, QAR or USD as printed (Omani documents with 3 decimals and بيسة/ر.ع are OMR).",
+  "currency: the ISO 4217 code printed or clearly implied by the currency symbol/name (e.g. OMR, SAR, AED, BHD, KWD, QAR, USD, EUR, GBP, INR, PKR, EGP, JOD, MYR, PHP, KES, ZAR).",
+  '  Omani documents with 3 decimals and بيسة/ر.ع are OMR. If the currency is not printed and not clearly implied, use "" (never guess).',
   "",
   'For "invoice": invoice_no; date; vendor = seller name; description (max 80 chars, Arabic if the invoice is Arabic, start with vendor name);',
-  "  amount = FINAL total payable including VAT; vat_amount = VAT/ضريبة القيمة المضافة amount; vat_no = seller VAT/tax number (الرقم الضريبي);",
+  "  amount = FINAL invoice total including VAT; net_amount = total before VAT (المبلغ قبل الضريبة / Subtotal / Taxable amount);",
+  "  vat_amount = VAT/ضريبة القيمة المضافة amount; vat_no = seller VAT/tax number (الرقم الضريبي); due_date = payment due date if printed;",
+  "  prepaid_amount = amount already paid / advance / deposit shown on the invoice (المدفوع / دفعة مقدمة), balance_due = amount still due (المتبقي / Balance Due);",
+  '  doc_subtype = "credit_note" for a credit note / إشعار دائن / مرتجع, "debit_note" for a debit note / إشعار مدين, "receipt" for a cash/payment receipt, else "invoice".',
+  "  Copy each number exactly as printed. Never compute a missing number: leave it \"\" if it is not printed.",
   "  warranty_months = warranty period in months if a warranty/ضمان is printed (e.g. 'ضمان سنتين' -> 24).",
   'For "electricity" / "water": invoice_no = Bill No. (رقم الفاتورة); account_no = Account No. (رقم الحساب); consumer_no = Consumer/Premise No. (رقم المشترك);',
   '  bill_month = the "Bill Month / فاتورة شهر" as YYYY-MM; date = Bill Date;',
@@ -39,6 +44,7 @@ export const PROMPT = [
 const S = { type: "string" } as const;
 const FIELDS = [
   "invoice_no", "date", "vendor", "description", "amount", "vat_amount", "vat_no", "warranty_months", "currency",
+  "net_amount", "prepaid_amount", "balance_due", "due_date", "doc_subtype",
   "account_no", "consumer_no", "bill_month", "current_month_dues", "total_payable",
   "bill_no", "service", "paid_amount", "period",
   "contract_no", "landlord", "tenant", "property", "start_date", "end_date", "monthly_rent", "cancel_date",
@@ -69,12 +75,29 @@ export type Doc = {
   contract_no: string | null; landlord: string | null; tenant: string | null; property_text: string | null;
   start_date: string | null; end_date: string | null; monthly_rent: number | null; cancel_date: string | null;
   warranty_until: string | null;
+  net_amount: number | null; balance_due: number | null; due_date: string | null; doc_subtype: string | null;
+  direction?: string;
   note: string | null;
   review_reasons: string[];
 };
 
-const CUR = ["OMR", "SAR", "AED", "BHD", "KWD", "QAR", "USD"];
-const DEC: Record<string, number> = { OMR: 3, BHD: 3, KWD: 3 };
+// نفس قائمة العملات في الواجهة (web/app.js: CUR_AR). اختبار extract_test يتأكد إنهم متطابقين.
+export const CUR = ["OMR", "SAR", "AED", "BHD", "KWD", "QAR", "USD", "EUR", "GBP", "INR", "PKR", "EGP", "JOD", "MAD", "TRY", "IDR", "MYR",
+  "PHP", "CNY", "JPY", "KRW", "NGN", "KES", "ZAR", "BRL", "MXN", "CAD", "AUD", "CHF", "RUB", "BDT"];
+const DEC: Record<string, number> = { OMR: 3, BHD: 3, KWD: 3, JOD: 3, JPY: 0, KRW: 0, IDR: 0 };
+// رموز وأسماء شائعة تُكتب بدل الرمز الدولي
+const CUR_ALIAS: Record<string, string> = {
+  "ر.ع": "OMR", "ر.ع.": "OMR", "ريال عماني": "OMR", "ر.س": "SAR", "ريال سعودي": "SAR", "د.إ": "AED", "درهم": "AED", "AED.": "AED",
+  "د.ب": "BHD", "د.ك": "KWD", "ر.ق": "QAR", "$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "₹": "INR", "RS": "PKR", "E£": "EGP",
+  "ج.م": "EGP", "JD": "JOD", "₺": "TRY", "RP": "IDR", "RM": "MYR", "₱": "PHP", "KSH": "KES", "R": "ZAR", "R$": "BRL", "₦": "NGN", "৳": "BDT",
+};
+export function normCurrency(v: unknown): string | null {
+  const t = String(v ?? "").trim();
+  if (!t) return null;
+  const u = t.toUpperCase();
+  if (CUR.includes(u)) return u;
+  return CUR_ALIAS[t] ?? CUR_ALIAS[u] ?? null;
+}
 
 export function latin(s: unknown): string {
   return String(s ?? "")
@@ -133,19 +156,25 @@ const KIND_AR: Record<string, string> = { electricity: "كهرباء", water: "�
 export function blank(): Doc {
   return {
     kind: "invoice", doc_no: null, doc_date: null, bill_month: null, description: null, party: null,
-    amount: null, currency: "OMR", vat_amount: null, vat_no: null, account_no: null, consumer_no: null, total_payable: null,
+    amount: null, currency: "", vat_amount: null, vat_no: null, account_no: null, consumer_no: null, total_payable: null,
     ref_no: null, service: null, paid_amount: null, contract_no: null, landlord: null, tenant: null, property_text: null,
     start_date: null, end_date: null, monthly_rent: null, cancel_date: null, warranty_until: null, note: null, review_reasons: [],
+    net_amount: null, balance_due: null, due_date: null, doc_subtype: null,
   };
 }
 
 // يحوّل نتيجة القراءة إلى حقول جاهزة للحفظ، مع أسباب المراجعة
-export function toDoc(x: Raw): Doc {
+// fallback = عملة المستخدم الافتراضية: تُستخدم بس إذا العملة مو مكتوبة، ومعها طلب مراجعة
+export function toDoc(x: Raw, fallback = "OMR"): Doc {
   const d = blank();
   const why: string[] = [];
   d.kind = (KINDS as readonly string[]).includes(x.doc_type) ? x.doc_type : "invoice";
-  const cur = String(x.currency || "").toUpperCase().trim();
-  d.currency = CUR.includes(cur) ? cur : "OMR";
+  const cur = normCurrency(x.currency);
+  if (cur) d.currency = cur;
+  else {
+    d.currency = normCurrency(fallback) ?? "OMR";
+    why.push(String(x.currency || "").trim() ? "العملة غير معروفة، تأكد منها" : "العملة غير مكتوبة، تأكد منها");
+  }
   const dec = DEC[d.currency] ?? 2;
   const n = (v: unknown) => num(v, dec);
   if (x.not_invoice) why.push("قد لا يكون مستند مالي");
@@ -158,6 +187,24 @@ export function toDoc(x: Raw): Doc {
     d.amount = n(x.amount);
     d.vat_amount = n(x.vat_amount);
     d.vat_no = str(x.vat_no, 30);
+    d.net_amount = n(x.net_amount);
+    d.due_date = cleanDate(x.due_date);
+    const pre = n(x.prepaid_amount);
+    d.balance_due = n(x.balance_due);
+    if (pre != null && pre > 0) d.paid_amount = pre;
+    const st = String(x.doc_subtype || "").toLowerCase();
+    d.doc_subtype = st === "credit_note" || st === "debit_note" || st === "receipt" ? st : "invoice";
+    if (d.doc_subtype === "credit_note") { d.direction = "in"; why.push("إشعار دائن (مرتجع): راجع اتجاه المبلغ"); }
+    // تحقق مستقل من الأرقام (ما نعتمد على ثقة النموذج)
+    const tol = 10 ** -dec * 2 + 0.01;
+    if (d.amount != null && d.net_amount != null && d.vat_amount != null && Math.abs(d.net_amount + d.vat_amount - d.amount) > tol) {
+      why.push("المبلغ قبل الضريبة + الضريبة ما يساوي الإجمالي");
+    }
+    if (d.amount != null && d.vat_amount != null && (d.vat_amount < 0 || d.vat_amount > d.amount)) why.push("مبلغ الضريبة غير منطقي");
+    if (d.amount != null && d.balance_due != null && d.paid_amount != null && Math.abs(d.amount - d.paid_amount - d.balance_due) > tol) {
+      why.push("الإجمالي − المدفوع ما يساوي المتبقي");
+    }
+    if (d.doc_date && d.due_date && d.due_date < d.doc_date) why.push("تاريخ الاستحقاق قبل تاريخ الفاتورة");
     const wm = num(x.warranty_months, 0);
     if (wm && wm > 0 && wm <= 120 && d.doc_date) d.warranty_until = addMonths(d.doc_date, wm);
     if (!d.doc_no) why.push("رقم الفاتورة غير موجود");
