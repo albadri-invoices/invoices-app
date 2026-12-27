@@ -1,0 +1,50 @@
+ok   rejected with zero writes: amount 105 → 999 without updating the fingerprint — بصمة المستندات ما تطابق: النسخة متعدّلة أو تالفة
+ok   rejected with zero writes: documents fingerprint removed — بصمة المستندات مفقودة
+ok   rejected with zero writes: structure fingerprint removed — بصمة العقارات والوحدات والخدمات مفقودة
+ok   rejected with zero writes: partial backup (complete=false) — النسخة مو كاملة (complete=false)
+ok   rejected with zero writes: partial scope (limited employee) — النسخة جزئية حسب الصلاحية (partial (editor))
+ok   rejected with zero writes: a file missing from the ZIP — ملف ناقص في ZIP: photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg
+ok   rejected with zero writes: a file altered (same size) — بصمة الملف ما تطابق: photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg
+ok   rejected with zero writes: one document removed, fingerprint recomputed (count mismatch) — عدد المستندات (68) ما يطابق المكتوب (69)
+ok   rejected with zero writes: file list shortened (count mismatch) — عدد الملفات (32) ما يطابق المكتوب (33)
+ok   rejected with zero writes: unit renamed without updating the fingerprint — بصمة العقارات والوحدات والخدمات ما تطابق
+ok   rejected with zero writes: link to a document outside the backup, fingerprint recomputed — مستند مربوط بمستند مو في النسخة: 18843894-821d-4743-b52a-97207eb74931
+ok   rejected with zero writes: amount is text "abc" (fingerprint recomputed) — حقل amount غير صالح في 18843894-821d-4743-b52a-97207eb74931: "abc" (لازم رقم)
+ok   rejected with zero writes: impossible date 2026-02-30 (fingerprint recomputed) — حقل doc_date غير صالح في 18843894-821d-4743-b52a-97207eb74931: "2026-02-30" (لازم تاريخ YYYY-MM-DD)
+ok   rejected with zero writes: unknown kind (fingerprint recomputed) — حقل kind غير صالح في 18843894-821d-4743-b52a-97207eb74931: "hack"
+ok   rejected with zero writes: reviewed is "yes" not boolean (fingerprint recomputed) — حقل reviewed غير صالح في 18843894-821d-4743-b52a-97207eb74931: "yes" (لازم true/false)
+ok   rejected with zero writes: created_at removed (report dates would shift) — حقل created_at غير صالح في 18843894-821d-4743-b52a-97207eb74931: undefined (وقت الإضافة الأصلي لازم يكون موجود وصالح)
+ok   rejected with zero writes: same id on a property and a document (both fingerprints recomputed) — معرّف مكرر (مستند و عقار): f846e215-24a1-4d06-80cf-06cc766e2143
+ok   rejected with zero writes: document unit belongs to another property (fingerprint recomputed) — مستند وحدته من عقار ثاني: f44eb813-e434-4fa8-a71e-1a6b5506d5dd
+ok   rejected with zero writes: file path in the list escapes the folder (../) — ملف ناقص في ZIP: ../../evil.jpg
+ok   rejected with zero writes: two list entries point to the same file — ملف مكرر في القائمة: photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg
+ok   rejected with zero writes: extra photo in the ZIP that is not in the list — ملف زايد في ZIP مو في القائمة: photos/extra-file.jpg
+ok   rejected with zero writes: duplicate entry name inside the ZIP — ملف مكرر داخل ZIP: photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg
+ok   rejected with zero writes: ZIP entry with a wrong CRC (corrupt) — CRC ما يطابق (الملف تالف): photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg
+ok   rejected with zero writes: ZIP entry declares a huge size (zip bomb) — ملف أكبر من الحد: photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg (4294967280)
+ok   rejected with zero writes: ZIP entry path traversal (../../etc) — مسار خطر في ZIP: "../../etc/x.txt"
+FAIL rejected with zero writes: amount 1e12 is beyond numeric(14,3) (fingerprint recomputed) — مستند 18843894-821d-4743-b52a-97207eb74931: POST documents: 400 {"code":"22003","details":"A field with precision 14, scale 3 must round to an absolute value less than 10^11.","hint":null,"message":"numeric field overflow"}
+FAIL rejected with zero writes: amount with 4 decimals 12.3456 would be rounded by the DB (fingerprint recomputed) — اختلاف amount في 18843894-821d-4743-b52a-97207eb74931: 12.3456 ≠ 12.346
+ok   rejected with zero writes: amount text with 12 integer digits (fingerprint recomputed) — حقل amount غير صالح في 18843894-821d-4743-b52a-97207eb74931: "123456789012" (لازم رقم)
+FAIL rejected with zero writes: doc_no 61 characters (DB limit 60, fingerprint recomputed) — مستند 18843894-821d-4743-b52a-97207eb74931: POST documents: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"documents\" violates check constraint \"documents_doc_no_check\""}
+FAIL rejected with zero writes: note 501 characters (DB limit 500, fingerprint recomputed) — مستند 18843894-821d-4743-b52a-97207eb74931: POST documents: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"documents\" violates check constraint \"documents_note_check\""}
+ok   rejected with zero writes: pay_role extra_ref is not allowed by the DB (fingerprint recomputed) — حقل pay_role غير صالح في 18843894-821d-4743-b52a-97207eb74931: "extra_ref"
+FAIL rejected with zero writes: service value unknown to the DB (fingerprint recomputed) — مستند 18843894-821d-4743-b52a-97207eb74931: POST documents: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"documents\" violates check constraint \"documents_service_check\""}
+FAIL rejected with zero writes: created_at in the future 2099 (fingerprint recomputed) — مستند 18843894-821d-4743-b52a-97207eb74931: POST documents: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"documents\" violates check constraint \"documents_orig_created_check\""}
+FAIL rejected with zero writes: property name 81 characters (DB limit 80, fingerprint recomputed) — عقار f846e215-24a1-4d06-80cf-06cc766e2143: POST properties: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"properties\" violates check constraint \"properties_name_check\""}
+FAIL rejected with zero writes: unit name 61 characters (DB limit 60, fingerprint recomputed) — وحدة af1c8030-f9be-490a-9675-57bd8903ea93: POST units: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"units\" violates check constraint \"units_name_check\""}
+FAIL rejected with zero writes: unit utilities_paid_by unknown value (fingerprint recomputed) — وحدة af1c8030-f9be-490a-9675-57bd8903ea93: POST units: 400 {"code":"23514","details":null,"hint":null,"message":"new row for relation \"units\" violates check constraint \"units_utilities_paid_by_check\""}
+FAIL rejected with zero writes: two documents with the same image hash (internal conflict, fingerprint recomputed) — مستند 55403566-86c4-40c9-83fb-63c4e07ce969: POST documents: 409 {"code":"PT409","details":"b39fa9f2-6e6a-48f1-ac95-fc3ab0c18bdf","hint":"duplicate","message":"نفس الصورة مرفوعة من قبل"}
+FAIL rejected with zero writes: local header CRC differs from the central directory — 
+FAIL rejected with zero writes: local header size differs from the central directory — 
+ok   rejected with zero writes: stored entry declares 1 byte more than it has — حجم photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg بعد الفك (47072) ما يطابق المكتوب (47073)
+ok   rejected with zero writes: deflate entry declares a smaller size than it inflates to — حجم photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg بعد الفك (47072) ما يطابق المكتوب (47069)
+ok   rejected with zero writes: deflate entry truncated — ما انفك ضغط photos/2026-11-01_كهرباء_f44eb813-e434-4fa8-a71e-1a6b5506d5dd.jpg: Z_BUF_ERROR
+FAIL rejected with zero writes: ZIP file bigger than the size limit — 
+FAIL rejected with zero writes: ZIP with more entries than the limit — 
+FAIL rejected with zero writes: one file bigger than the per-file limit — 
+FAIL rejected with zero writes: total uncompressed size (memory) over the limit — 
+ok   failure mid-restore: everything written is removed (0 docs, 0 units, 0 files left), workspace marked failed, never shown as restored — مستند 2aaa263f-a18f-4904-8b9e-8b05ad9bcff3: POST documents: 409 {"code":"PT409","details":"7963e916-5a7d-4a16-be09-a6b05118d649","hint":"duplicate","message":"فاتورة كهرباء لنفس الحساب 12345678 ونفس ا {"name":"❌ استرجاع فشل (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"f":0}
+ok   partial backup restored only with explicit permission, never reported complete (exit 3, name «عقارات العائلة (مسترجعة) — نسخة جزئية»)
+
+32 passed, 16 failed

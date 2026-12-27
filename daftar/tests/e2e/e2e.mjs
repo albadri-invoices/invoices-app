@@ -849,7 +849,15 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   catch (e) { neg = String(e.stdout || e.message); }
   fs.writeFileSync(`${OUT}/restore-negative.txt`, neg);
   const nm = neg.match(/(\d+) passed, (\d+) failed/);
-  ok(nm && +nm[1] >= 27 && nm[2] === '0', `tampered/partial backups rejected before any write (${nm ? nm[0] : neg.slice(-300)})`);
+  // 5.3.4: 48 حالة (كانت 27): حدود القاعدة، تعارض داخلي، ZIP محلي/فهرس، deflate، والحدود
+  ok(nm && +nm[1] >= 48 && nm[2] === '0', `tampered/partial backups rejected before any write (${nm ? nm[0] : neg.slice(-300)})`);
+  // 5.3.4: الشبكة والإكمال والتنظيف (وسيط يحقن الأعطال)
+  let rp = '';
+  try { rp = execFileSync('node', ['restore-p04.mjs', bkp], { env: { ...process.env, SUPABASE_URL: BASE.replace(/\/$/, ''), SUPABASE_ANON_KEY: anon, ACCESS_TOKEN: ses.access_token } }).toString(); }
+  catch (e) { rp = String(e.stdout || e.message); }
+  fs.writeFileSync(`${OUT}/restore-p04.txt`, rp);
+  const pm = rp.match(/(\d+) passed, (\d+) failed/);
+  ok(pm && +pm[1] >= 16 && pm[2] === '0', `restore survives lost responses and outages, resumes without duplicates, and reports leftovers honestly (${pm ? pm[0] : rp.slice(-300)})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');

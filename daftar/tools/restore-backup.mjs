@@ -2,27 +2,37 @@
 // استرجاع نسخة احتياطية (ZIP من زر «تنزيل نسخة كاملة») إلى مساحة جديدة، والتحقق منها.
 // الاستخدام:
 //   SUPABASE_URL=... SUPABASE_ANON_KEY=... ACCESS_TOKEN=<جلسة المستخدم> node tools/restore-backup.mjs backup.zip ["اسم المساحة"]
+//   ... node tools/restore-backup.mjs --resume backup.zip.restore-journal.jsonl backup.zip   (يكمل استرجاع انقطع)
+//   ... node tools/restore-backup.mjs --cleanup backup.zip.restore-journal.jsonl              (ينظف استرجاع فشل ويتأكد إنه فضى)
 // - ينشئ مساحة جديدة باسم المستخدم (ما يلمس أي مساحة موجودة).
 // - يتأكد من بصمة كل ملف (SHA-256) قبل رفعه، ويرفض النسخة لو ملف تغيّر.
 // - بعد الاسترجاع يقارن كل مستند وكل ملف بالنسخة، ويطبع تقرير JSON. يرجع خطأ لو فيه أي اختلاف.
+// 5.3.4: سجل خطوات (journal) ينكتب قبل أي إرسال فيه المساحة ومعرّفات كل سطر ومسار كل ملف، فلو انقطع الاتصال أو ضاع الرد:
+//   نسأل الخادم بنفس المعرّف بدل ما نعيد الكتابة (ما يتكرر شي)، ونقدر نكمل بـ --resume أو ننظف بـ --cleanup.
+//   رموز الخروج: 0 تم، 1 رفض/فشل وانشال، 3 نسخة جزئية بإذن، 4 انقطع (المساحة باقية «استرجاع جارٍ» وتقدر تكمل).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 
-const [zipPath, wsName] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const opt = (n) => { const i = argv.indexOf(n); if (i < 0) return null; const v = argv[i + 1] || ''; argv.splice(i, 2); return v; };
+const RESUME = opt('--resume'), CLEANUP = opt('--cleanup'), JOURNAL_OPT = opt('--journal');
+const [zipPath, wsName] = argv;
 const URL0 = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, TOKEN = process.env.ACCESS_TOKEN;
-if (!zipPath || !URL0 || !ANON || !TOKEN) { console.error('usage: SUPABASE_URL=.. SUPABASE_ANON_KEY=.. ACCESS_TOKEN=.. node tools/restore-backup.mjs backup.zip [name]'); process.exit(2); }
+if ((!zipPath && CLEANUP == null) || !URL0 || !ANON || !TOKEN) { console.error('usage: SUPABASE_URL=.. SUPABASE_ANON_KEY=.. ACCESS_TOKEN=.. node tools/restore-backup.mjs [--resume journal] backup.zip [name] | --cleanup journal'); process.exit(2); }
 
 // ---- قراءة ZIP (stored أو deflate) مع فحص السلامة والحدود ----
-// حدود: عدد الملفات، حجم كل ملف، والحجم الكلي بعد فك الضغط (حماية من ZIP المنفوخ)، وأسماء مكررة أو مسارات خطرة = رفض
-const LIM = { entries: 60000, file: 30 * 1024 * 1024, total: 4 * 1024 * 1024 * 1024, json: 512 * 1024 * 1024 };
+// حدود: حجم ZIP نفسه، عدد الملفات، حجم كل ملف، والحجم الكلي بعد فك الضغط (= الذاكرة اللي نحجزها)، وأسماء مكررة أو مسارات خطرة = رفض
+// RESTORE_LIMITS='{"zip":..,"entries":..,"file":..,"total":..,"json":..}' يغيّر الحدود (للاختبار أو لمساحة كبيرة)
+const MB = 1024 * 1024;
+const LIM = Object.assign({ zip: 2048 * MB, entries: 60000, file: 30 * MB, total: 3072 * MB, json: 512 * MB }, JSON.parse(process.env.RESTORE_LIMITS || '{}'));
 function readZip(buf) {
   const errs = [];
   let e = buf.length - 22;
   while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
   if (e < 0) throw new Error('ملف ZIP غير صالح');
   const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const out = new Map();
-  if (n > LIM.entries) throw new Error(`ZIP فيه ملفات أكثر من الحد (${n})`);
+  if (n > LIM.entries) throw new Error(`ZIP فيه ملفات أكثر من الحد (${n} > ${LIM.entries})`);
   let total = 0;
   for (let i = 0; i < n; i++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new Error('فهرس ZIP تالف');
@@ -36,17 +46,21 @@ function readZip(buf) {
     if (out.has(name)) { errs.push(`ملف مكرر داخل ZIP: ${name}`); continue; }
     const cap = name === 'backup.json' ? LIM.json : LIM.file;
     if (usize > cap) { errs.push(`ملف أكبر من الحد: ${name} (${usize})`); continue; }
-    total += usize; if (total > LIM.total) throw new Error('حجم ZIP بعد فك الضغط أكبر من الحد');
+    total += usize; if (total > LIM.total) throw new Error(`حجم ZIP بعد فك الضغط أكبر من الحد (${LIM.total})`);
     if (off + 30 > buf.length || buf.readUInt32LE(off) !== 0x04034b50) { errs.push(`ترويسة ملف تالفة: ${name}`); continue; }
+    // 5.3.4: الترويسة المحلية لازم تطابق الفهرس (طريقة الضغط، وإذا ما فيه data descriptor: CRC والأحجام)
+    const lflags = buf.readUInt16LE(off + 6), lmethod = buf.readUInt16LE(off + 8), lcrc = buf.readUInt32LE(off + 14), lcs = buf.readUInt32LE(off + 18), lus = buf.readUInt32LE(off + 22);
+    if (lmethod !== method || (!(lflags & 8) && (lcrc !== crc || lcs !== csize || lus !== usize))) { errs.push(`الترويسة المحلية ما تطابق الفهرس: ${name}`); continue; }
     const lnl = buf.readUInt16LE(off + 26), lxl = buf.readUInt16LE(off + 28);
     if (buf.slice(off + 30, off + 30 + lnl).toString('utf8') !== name) { errs.push(`اسم الملف ما يطابق الفهرس: ${name}`); continue; }
     const s0 = off + 30 + lnl + lxl;
-    if (s0 + csize > buf.length) { errs.push(`ملف مقصوص: ${name}`); continue; }
+    if (s0 + csize > buf.length || s0 + csize > e) { errs.push(`ملف مقصوص: ${name}`); continue; }
+    if (method === 0 && csize !== usize) { errs.push(`ملف غير مضغوط حجمه المكتوب (${usize}) غير حجمه الفعلي (${csize}): ${name}`); continue; }
     const raw = buf.slice(s0, s0 + csize);
     let data;
     try {
       if (method === 0) data = raw;
-      else if (method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: cap + 1 });
+      else if (method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, Math.min(cap, usize) + 1) });
       else { errs.push(`ضغط غير مدعوم ${method}: ${name}`); continue; }
     } catch (x) { errs.push(`ما انفك ضغط ${name}: ${x.code || x.message}`); continue; }
     if (data.length !== usize) { errs.push(`حجم ${name} بعد الفك (${data.length}) ما يطابق المكتوب (${usize})`); continue; }
@@ -57,28 +71,101 @@ function readZip(buf) {
 }
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
+// ---- الشبكة: إعادة المحاولة بس للطلبات اللي تكرارها آمن، والإدخال يتأكد بالمعرّف قبل ما يعيد ----
 const H = { apikey: ANON, Authorization: 'Bearer ' + TOKEN };
-async function rest(method, path, body, extra = {}) {
+const RETRIES = Number(process.env.RESTORE_RETRIES ?? 4), TIMEOUT = Number(process.env.RESTORE_TIMEOUT_MS ?? 60000);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const backoff = (i) => sleep(Math.min(4000, 100 * 2 ** i));
+class NetErr extends Error { constructor(m) { super(m); this.net = true; } }
+const netMsg = (what, e) => `${what}: انقطع الاتصال (${(e && e.cause && e.cause.code) || (e && e.name) || 'network'})`;
+async function http(url, o, what, tries = RETRIES) {
+  let last;
+  for (let i = 0; i <= tries; i++) {
+    if (i) await backoff(i);
+    try {
+      const r = await fetch(url, { ...o, signal: AbortSignal.timeout(TIMEOUT) });
+      const body = Buffer.from(await r.arrayBuffer());
+      if (r.status >= 500 || r.status === 429 || r.status === 408) { last = new NetErr(`${what}: ${r.status} ${body.toString('utf8').slice(0, 200)}`); continue; }
+      return { ok: r.ok, status: r.status, body, text: () => body.toString('utf8'), json: () => JSON.parse(body.toString('utf8') || 'null') };
+    } catch (e) { last = new NetErr(netMsg(what, e)); }
+  }
+  throw last;
+}
+async function rest(method, path, body, extra = {}, tries = RETRIES) {
   if (method !== 'GET') report.writes++;
-  const r = await fetch(URL0 + '/rest/v1/' + path, { method, headers: { ...H, 'content-type': 'application/json', Prefer: 'return=representation', ...extra }, body: body == null ? undefined : JSON.stringify(body) });
-  const t = await r.text(); const j = t ? JSON.parse(t) : null;
-  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${t.slice(0, 300)}`);
-  return j;
+  const r = await http(URL0 + '/rest/v1/' + path, { method, headers: { ...H, 'content-type': 'application/json', Prefer: 'return=representation', ...extra }, body: body == null ? undefined : JSON.stringify(body) }, `${method} ${path.slice(0, 80)}`, tries);
+  const t = r.text();
+  if (!r.ok) { const e = new Error(`${method} ${path.slice(0, 120)}: ${r.status} ${t.slice(0, 300)}`); e.status = r.status; throw e; }
+  try { return t ? JSON.parse(t) : null; } catch { throw new NetErr(`${method} ${path.slice(0, 80)}: رد مقطوع`); }
 }
 async function all(path) {
   let out = [];
   for (let from = 0; ; from += 1000) {
-    const r = await fetch(URL0 + '/rest/v1/' + path, { headers: { ...H, Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } });
-    if (!r.ok) throw new Error(`GET ${path}: ${r.status} ${await r.text()}`);
-    const d = await r.json(); out = out.concat(d); if (d.length < 1000) return out;
+    const d = await rest('GET', path, null, { Range: `${from}-${from + 999}`, 'Range-Unit': 'items' });
+    out = out.concat(d); if (d.length < 1000) return out;
+  }
+}
+async function listFiles(ws) {
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const r = await http(`${URL0}/storage/v1/object/list/docs`, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ prefix: ws, limit: 1000, offset: off }) }, 'قائمة الملفات');
+    if (!r.ok) throw new Error(`قائمة الملفات: ${r.status} ${r.text().slice(0, 200)}`);
+    const d = r.json(); out.push(...d.filter((x) => x.id != null).map((x) => `${ws}/${x.name}`)); if (d.length < 1000) return out;
   }
 }
 const CT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', xml: 'application/xml' };
 
-const report = { ok: false, writes: 0, errors: [] };
-const reject = () => { report.rejected_before_writing = true; console.log(JSON.stringify(report, null, 1)); process.exit(1); };
-let zip;
-try { const z = readZip(fs.readFileSync(zipPath)); zip = z.files; report.errors.push(...z.errors); } catch (x) { report.errors.push(x.message); reject(); }
+// ---- سجل الخطوات: كل سطر ينكتب ويتثبت على القرص (fsync) قبل ما نرسل الطلب اللي يخصه ----
+const JPATH = CLEANUP ?? RESUME ?? JOURNAL_OPT ?? (zipPath + '.restore-journal.jsonl');
+const J = (o) => { const fd = fs.openSync(JPATH, 'a'); fs.writeSync(fd, JSON.stringify({ ...o, at: new Date().toISOString() }) + '\n'); fs.fsyncSync(fd); fs.closeSync(fd); };
+const readJournal = () => fs.readFileSync(JPATH, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const report = { ok: false, writes: 0, errors: [], reconciled: [], retried_network: 0 };
+const print = () => console.log(JSON.stringify(report, null, 1));
+const findWs = async (name) => { const r = await rest('GET', `workspaces?select=id&name=eq.${encodeURIComponent(name)}`); return r.length === 1 ? r[0].id : null; };
+
+// تنظيف مساحة استرجاع فشل: نحذف كل شي فيها، وبعدين نعدّ بنفسنا (ما نصدّق رد الحذف: ممكن 200 وهو حاذف جزء)
+async function cleanupWs(ws, known = []) {
+  const errs = [];
+  const step = async (what, fn) => { try { return await fn(); } catch (e) { errs.push(`${what}: ${e.message}`); return null; } };
+  const listed = (await step('قائمة الملفات', () => listFiles(ws))) || [];
+  const paths = [...new Set([...known, ...listed])].filter((x) => typeof x === 'string' && x.startsWith(ws + '/'));
+  for (let i = 0; i < paths.length; i += 100) await step('حذف ملفات', async () => {
+    report.writes++;
+    const r = await http(`${URL0}/storage/v1/object/docs`, { method: 'DELETE', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: paths.slice(i, i + 100) }) }, 'حذف ملفات');
+    if (!r.ok) throw new Error(`${r.status} ${r.text().slice(0, 200)}`);
+  });
+  for (const t of ['documents', 'units', 'properties', 'categories']) await step(`حذف ${t}`, () => rest('DELETE', `${t}?workspace_id=eq.${ws}`));
+  const left = { files: await step('عدّ الملفات', async () => (await listFiles(ws)).length) };
+  const files_left = left.files ? await step('أسماء الملفات الباقية', () => listFiles(ws)) : [];
+  for (const t of ['documents', 'units', 'properties', 'categories']) left[t] = await step(`عدّ ${t}`, async () => (await all(`${t}?select=id&workspace_id=eq.${ws}`)).length);
+  // null = ما قدرنا نعدّ = ما نقول فاضية
+  const empty = Object.values(left).every((v) => v === 0);
+  const name = empty ? '❌ استرجاع فشل (فاضية، تقدر تحذفها)' : '❌ استرجاع فشل — فيها بقايا (شوف تقرير الاسترجاع)';
+  await step('تسمية المساحة', () => rest('PATCH', `workspaces?id=eq.${ws}`, { name }));
+  J({ t: 'cleanup', ws, empty, left, errors: errs });
+  return { empty, left, files_left: files_left || [], errs, name };
+}
+
+// وضع التنظيف: بس من السجل، بدون النسخة
+if (CLEANUP != null) {
+  const jl = readJournal(); const st = jl.find((x) => x.t === 'start') || {};
+  let ws = (jl.find((x) => x.t === 'ws') || {}).id || null;
+  try { if (!ws && st.temp_name) ws = await findWs(st.temp_name); } catch (e) { report.errors.push(e.message); }
+  if (!ws) { Object.assign(report, { ok: report.errors.length === 0, cleanup: 'ما فيه مساحة انكتبت لهالسجل' }); print(); process.exit(report.ok ? 0 : 1); }
+  const res = await cleanupWs(ws, jl.filter((x) => x.file).map((x) => x.file));
+  Object.assign(report, { ok: res.empty, workspace_id: ws, rolled_back: res.empty, leftovers: res.left, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
+  print(); process.exit(res.empty ? 0 : 1);
+}
+
+const reject = () => { report.rejected_before_writing = true; print(); process.exit(1); };
+let zip, zipSha;
+try {
+  const size = fs.statSync(zipPath).size;
+  if (size > LIM.zip) throw new Error(`حجم ملف ZIP (${size}) أكبر من الحد (${LIM.zip})`);
+  const buf = fs.readFileSync(zipPath); zipSha = sha(buf);
+  const z = readZip(buf); zip = z.files; report.errors.push(...z.errors);
+} catch (x) { report.errors.push(x.message); reject(); }
+if (report.errors.length) reject();
 if (report.errors.length) reject();
 if (!zip.has('backup.json')) { report.errors.push('ما فيه backup.json'); reject(); }
 let b;
@@ -133,12 +220,15 @@ for (const d of docsB) if (d.unit_id && d.property_id) { const u = unitsB.find((
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
 const isTs = (v) => typeof v === 'string' && !isNaN(Date.parse(v)) && /^\d{4}-\d{2}-\d{2}[T ]/.test(v);
-const isNum = (v) => (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && /^-?\d{1,11}(\.\d{1,3})?$/.test(v));
+// 5.3.4: نفس حدود القاعدة numeric(14,3): 11 خانة قبل الفاصلة و3 بعدها بالكثير (القاعدة كانت بتقرّب الزايد بصمت، والتحقق بعدين يفشل بعد الكتابة)
+const isNum = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e11 && /^-?\d+(\.\d{1,3})?$/.test(String(v))) || (typeof v === 'string' && /^-?\d{1,11}(\.\d{1,3})?$/.test(v));
+const clen = (s) => [...s].length; // القاعدة تعدّ حروف، مو وحدات UTF-16
+const TXT_MAX = { doc_no: 60, description: 200, party: 120, currency: 6, vat_no: 30, account_no: 40, consumer_no: 40, ref_no: 60, contract_no: 40, landlord: 120, tenant: 120, property_text: 160, note: 500, img_hash: 64, prepaid_ref: 60 };
 const KINDS = ['invoice', 'electricity', 'water', 'lease', 'lease_cancel', 'receipt', 'warranty', 'other'];
 const T_NUM = ['amount', 'vat_amount', 'paid_amount', 'monthly_rent', 'total_payable', 'net_amount', 'balance_due', 'rounding_amount'];
 const T_DATE = ['doc_date', 'bill_month', 'start_date', 'end_date', 'cancel_date', 'due_date', 'warranty_until'];
 const T_BOOL = ['reviewed', 'direction_manual', 'lease_role_manual', 'currency_confirmed', 'link_manual'];
-const T_ENUM = { direction: ['in', 'out', 'none'], lease_role: ['landlord', 'tenant'], doc_subtype: ['invoice', 'credit_note', 'debit_note', 'receipt'], pay_role: ['prepaid', 'extra', 'extra_ref'] };
+const T_ENUM = { direction: ['in', 'out', 'none'], lease_role: ['landlord', 'tenant'], doc_subtype: ['invoice', 'credit_note', 'debit_note', 'receipt'], pay_role: ['prepaid', 'extra'], service: ['electricity', 'water', 'rent', 'other'], source: ['ai', 'qr', 'xml', 'manual', 'import'] };
 const allIds = new Map();
 const idOk = (o, what) => {
   if (!o || typeof o !== 'object' || Array.isArray(o)) { E(`${what}: سطر مو كائن`); return false; }
@@ -146,9 +236,18 @@ const idOk = (o, what) => {
   if (allIds.has(o.id)) E(`معرّف مكرر (${what} و ${allIds.get(o.id)}): ${o.id}`); else allIds.set(o.id, what);
   return true;
 };
-for (const c of catsB) if (idOk(c, 'خدمة') && (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80)) E(`اسم خدمة غير صالح: ${c.id}`);
-for (const p of propsB) if (idOk(p, 'عقار') && (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 120)) E(`اسم عقار غير صالح: ${p.id}`);
-for (const u of unitsB) if (idOk(u, 'وحدة') && (typeof u.name !== 'string' || !u.name.trim() || u.name.length > 120 || !UUID.test(String(u.property_id)))) E(`وحدة غير صالحة: ${u.id}`);
+// 5.3.4: نفس قيود القاعدة بالضبط (طول الاسم والحقول، القيم المسموحة)، عشان ما ينرفض شي في نص الكتابة
+const optTxt = (v, max) => v == null || (typeof v === 'string' && clen(v) <= max);
+const catNames = new Set();
+for (const c of catsB) if (idOk(c, 'خدمة')) {
+  if (typeof c.name !== 'string' || clen(c.name.trim()) < 1 || clen(c.name.trim()) > 40 || !optTxt(c.icon, 8)
+    || (c.keywords != null && (!Array.isArray(c.keywords) || c.keywords.length > 20 || c.keywords.some((k) => typeof k !== 'string')))) E(`خدمة غير صالحة (الاسم 1-40 حرف، الأيقونة 8، الكلمات 20): ${c.id}`);
+  else if (catNames.has(c.name)) E(`خدمتين بنفس الاسم «${c.name}» (القاعدة ما تقبل التكرار في نفس المساحة)`); else catNames.add(c.name);
+}
+for (const p of propsB) if (idOk(p, 'عقار') && (typeof p.name !== 'string' || clen(p.name) < 1 || clen(p.name) > 80 || !optTxt(p.city, 60) || !optTxt(p.notes, 500))) E(`عقار غير صالح (الاسم 1-80 حرف، المدينة 60، الملاحظات 500): ${p.id}`);
+for (const u of unitsB) if (idOk(u, 'وحدة') && (typeof u.name !== 'string' || clen(u.name) < 1 || clen(u.name) > 60 || !UUID.test(String(u.property_id))
+  || !optTxt(u.elec_account, 40) || !optTxt(u.water_account, 40) || !optTxt(u.notes, 500) || (u.utilities_paid_by != null && !['owner', 'tenant'].includes(u.utilities_paid_by)))) E(`وحدة غير صالحة (الاسم 1-60 حرف، الحسابات 40، الملاحظات 500): ${u.id}`);
+const imgSeen = new Map();
 for (const d of docsB) {
   if (!idOk(d, 'مستند')) continue;
   const bad = (k, why) => E(`حقل ${k} غير صالح في ${d.id}: ${JSON.stringify(d[k])}${why ? ' (' + why + ')' : ''}`);
@@ -158,6 +257,9 @@ for (const d of docsB) {
   for (const k of T_BOOL) if (d[k] != null && typeof d[k] !== 'boolean') bad(k, 'لازم true/false');
   for (const [k, vals] of Object.entries(T_ENUM)) if (d[k] != null && !vals.includes(d[k])) bad(k);
   if (d.currency != null && !/^[A-Z]{3}$/.test(d.currency)) bad('currency');
+  for (const [k, max] of Object.entries(TXT_MAX)) if (d[k] != null && (typeof d[k] !== 'string' || clen(d[k]) > max)) bad(k, `نص لازم ما يزيد عن ${max} حرف`);
+  if (d.img_hash) { if (imgSeen.has(d.img_hash)) E(`مستندين بنفس بصمة الصورة (${imgSeen.get(d.img_hash)} و ${d.id}): القاعدة بترفض الثاني «مكرر»`); else imgSeen.set(d.img_hash, d.id); }
+  for (const k of ['created_at', 'orig_created_at']) if (isTs(d[k]) && Date.parse(d[k]) > Date.now() + 86400000) bad(k, 'وقت في المستقبل');
   if (d.review_reasons != null && (!Array.isArray(d.review_reasons) || d.review_reasons.some((x) => typeof x !== 'string'))) bad('review_reasons');
   if (d.months != null && !(Number.isInteger(d.months) && d.months >= 0 && d.months <= 600)) bad('months');
   if (!isTs(d.created_at)) bad('created_at', 'وقت الإضافة الأصلي لازم يكون موجود وصالح');
@@ -181,47 +283,103 @@ for (const name of zip.keys()) {
 if (report.errors.length) reject();
 report.prechecks = 'passed';
 
-// 2) مساحة جديدة
-// المساحة تنشأ باسم «استرجاع جارٍ»، وما تاخذ اسمها النهائي إلا بعد ما يطابق كل شي. أي فشل = نشيل كل اللي انكتب فيها
-const partial = b.complete !== true || b.scope !== 'workspace' || (b.missing_files || []).length > 0;
-const finalName = (wsName || ((b.workspace && b.workspace.name) || 'نسخة') + ' (مسترجعة)') + (partial ? ' — نسخة جزئية' : '');
-const ws = await rest('POST', 'rpc/create_workspace', { p_name: '⏳ استرجاع جارٍ — ' + finalName.slice(0, 60) });
-const wsId = typeof ws === 'string' ? ws : ws && (ws.id || ws.create_workspace || ws);
-report.workspace_id = wsId;
-const uploaded = [], created = { documents: [], units: [], properties: [], categories: [] };
-async function discard(why) {
-  // نحذف بس اللي هالاسترجاع كتبه في مساحته الجديدة: الملفات أول (ما يبقى ملف يتيم)، بعدين المستندات والوحدات والعقارات والخدمات
-  report.errors.push(why);
-  const left = [];
-  for (let i = 0; i < uploaded.length; i += 100) {
-    const r = await fetch(`${URL0}/storage/v1/object/docs`, { method: 'DELETE', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: uploaded.slice(i, i + 100) }) }).catch(() => null);
-    if (!r || !r.ok) left.push(...uploaded.slice(i, i + 100));
-  }
-  for (const [t, ids] of [['documents', created.documents.slice().reverse()], ['units', created.units], ['properties', created.properties], ['categories', created.categories]])
-    for (let i = 0; i < ids.length; i += 100) await rest('DELETE', `${t}?id=in.(${ids.slice(i, i + 100).join(',')})`).catch((x) => left.push(t + ': ' + x.message));
-  await rest('PATCH', `workspaces?id=eq.${wsId}`, { name: '❌ استرجاع فشل (فاضية، تقدر تحذفها)' }).catch(() => {});
-  const still = await all(`documents?select=id&workspace_id=eq.${wsId}`).catch(() => [{}]);
-  Object.assign(report, { ok: false, rolled_back: left.length === 0 && still.length === 0, left_behind: left, documents_left: still.length });
-  console.log(JSON.stringify(report, null, 1));
-  process.exit(1);
-}
-
+// 2) الخطة والسجل قبل أي كتابة: المعرّفات الجديدة لكل سطر تنحدد هنا وتنحفظ، فالإعادة والإكمال يستخدمون نفسها (ما يتكرر شي)
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
-const catMap = new Map(), propMap = new Map(), unitMap = new Map(), docMap = new Map();
-for (const c of catsB) {
-  const [r] = await rest('POST', 'categories', { ...pick(c, ['name', 'icon', 'keywords']), workspace_id: wsId }).catch((x) => discard(`خدمة ${c.id}: ${x.message}`));
-  catMap.set(c.id, r.id); created.categories.push(r.id);
+const partial = b.complete !== true || b.scope !== 'workspace' || (b.missing_files || []).length > 0;
+let plan, wsId = null, tempName, finalName;
+if (RESUME != null) {
+  let jl = [];
+  try { jl = readJournal(); } catch (e) { E(`ما قدرنا نقرا السجل: ${e.message}`); reject(); }
+  const st = jl.find((x) => x.t === 'start');
+  if (!st) { E('السجل ما فيه بداية استرجاع'); reject(); }
+  if (st.zip_sha256 !== zipSha) { E('السجل لنسخة ثانية (بصمة ZIP مختلفة)'); reject(); }
+  if (jl.some((x) => x.t === 'finished')) { Object.assign(report, { ok: true, already_finished: true, workspace_id: (jl.find((x) => x.t === 'ws') || {}).id }); print(); process.exit(0); }
+  if (jl.some((x) => x.t === 'discard' || x.t === 'cleanup')) { E('هالمحاولة انلغت وانشال اللي فيها؛ نظّفها بـ --cleanup وابدأ استرجاع جديد'); reject(); }
+  ({ plan } = st); tempName = st.temp_name; finalName = st.final_name;
+  wsId = (jl.find((x) => x.t === 'ws') || {}).id || null;
+  if (!wsId && jl.some((x) => x.op === 'workspace')) {
+    try { wsId = await findWs(tempName); } catch (e) { report.errors.push(e.message); report.interrupted = true; print(); process.exit(4); }
+  }
+  report.resumed = true;
+} else {
+  if (fs.existsSync(JPATH)) {
+    const jl = readJournal();
+    // محاولة سابقة خلصت أو انشالت كاملة: نحفظ سجلها جنب، ونبدأ جديد. غير كذا لازم يختار المستخدم يكمل أو ينظف
+    if (jl.some((x) => x.t === 'finished') || jl.some((x) => x.t === 'cleanup' && x.empty)) fs.renameSync(JPATH, `${JPATH}.${Date.now()}`);
+    else { E(`فيه استرجاع سابق لنفس النسخة ما خلص (${JPATH}): كمّله بـ --resume أو نظّفه بـ --cleanup`); reject(); }
+  }
+  const ids = (xs) => Object.fromEntries(xs.map((x) => [x.id, crypto.randomUUID()]));
+  plan = { categories: ids(catsB), properties: ids(propsB), units: ids(unitsB), documents: ids(docsB) };
+  finalName = (wsName || ((b.workspace && b.workspace.name) || 'نسخة') + ' (مسترجعة)') + (partial ? ' — نسخة جزئية' : '');
+  // اسم مؤقت فريد: لو ضاع رد إنشاء المساحة نلقاها بالاسم بدل ما ننشئ ثانية
+  tempName = `⏳ استرجاع جارٍ ${crypto.randomBytes(4).toString('hex')} — ${finalName.slice(0, 50)}`;
+  J({ t: 'start', zip: zipPath, zip_sha256: zipSha, temp_name: tempName, final_name: finalName, plan });
 }
-for (const p of propsB) {
-  const [r] = await rest('POST', 'properties', { ...pick(p, ['name', 'city', 'notes']), workspace_id: wsId }).catch((x) => discard(`عقار ${p.id}: ${x.message}`));
-  propMap.set(p.id, r.id); created.properties.push(r.id);
+Object.assign(report, { journal: JPATH, resume_command: `node tools/restore-backup.mjs --resume ${JPATH} ${zipPath}`, cleanup_command: `node tools/restore-backup.mjs --cleanup ${JPATH}` });
+
+function interrupted(e) {
+  // انقطع الاتصال أكثر من مرة: ما نحذف ولا نسمّي (يمكن الحذف نفسه ما يوصل). المساحة باقية «استرجاع جارٍ» وما تبين كأنها مسترجعة
+  report.errors.push(e.message);
+  try { J({ t: 'interrupted', why: e.message }); } catch {}
+  Object.assign(report, { ok: false, interrupted: true, workspace_id: wsId });
+  print(); process.exit(4);
 }
-for (const u of unitsB) {
-  const [r] = await rest('POST', 'units', { ...pick(u, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']), property_id: propMap.get(u.property_id), workspace_id: wsId }).catch((x) => discard(`وحدة ${u.id}: ${x.message}`));
-  unitMap.set(u.id, r.id); created.units.push(r.id);
+async function discard(why) {
+  report.errors.push(why);
+  J({ t: 'discard', why });
+  if (!wsId) { Object.assign(report, { ok: false, rolled_back: true, nothing_written: 'ما انشأت مساحة، فما انكتب شي' }); delete report.resume_command; delete report.cleanup_command; print(); process.exit(1); }
+  const res = await cleanupWs(wsId, readJournal().filter((x) => x.file).map((x) => x.file));
+  Object.assign(report, { ok: false, workspace_id: wsId, rolled_back: res.empty, leftovers: res.left, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
+  if (res.empty) { delete report.resume_command; delete report.cleanup_command; } else delete report.resume_command;
+  print(); process.exit(1);
+}
+const guard = async (fn) => { try { return await fn(); } catch (e) { if (e.net) interrupted(e); else await discard(e.message); } };
+
+async function createWs() {
+  for (let i = 0; i <= RETRIES; i++) {
+    if (i) await backoff(i);
+    J({ t: 'send', op: 'workspace', name: tempName });
+    try {
+      const ws = await rest('POST', 'rpc/create_workspace', { p_name: tempName }, {}, 0);
+      const id = typeof ws === 'string' ? ws : ws && (ws.id || ws.create_workspace || ws);
+      J({ t: 'ws', id }); return id;
+    } catch (e) {
+      if (!e.net) throw e;
+      report.retried_network++;
+      const found = await findWs(tempName);
+      if (found) { report.reconciled.push('workspace'); J({ t: 'ws', id: found, reconciled: true }); return found; }
+    }
+  }
+  throw new NetErr('إنشاء المساحة: انقطع الاتصال أكثر من مرة');
+}
+// إدخال سطر بمعرّف من الخطة: لو ضاع الرد أو انقطع، نسأل الخادم عن نفس المعرّف قبل ما نعيد
+async function insertRow(table, row) {
+  for (let i = 0; i <= RETRIES; i++) {
+    if (i) await backoff(i);
+    J({ t: 'send', table, id: row.id });
+    try { await rest('POST', table, row, {}, 0); J({ t: 'done', table, id: row.id }); return; } catch (e) {
+      if (!e.net && e.status !== 409) throw e;
+      if (e.net) report.retried_network++;
+      const got = await rest('GET', `${table}?select=id&id=eq.${row.id}`);
+      if (got.length) { report.reconciled.push(`${table}:${row.id}`); J({ t: 'done', table, id: row.id, reconciled: true }); return; }
+      if (!e.net) throw e; // 409 والسطر مو موجود = تعارض حقيقي من القاعدة
+    }
+  }
+  throw new NetErr(`${table} ${row.id}: انقطع الاتصال أكثر من مرة`);
+}
+async function upload(path, data, type) {
+  J({ t: 'send', file: path });
+  report.writes++;
+  const r = await http(`${URL0}/storage/v1/object/docs/${path}`, { method: 'POST', headers: { ...H, 'content-type': type, 'x-upsert': 'true' }, body: data }, `رفع ${path}`);
+  if (!r.ok) throw new Error(`رفع ${path}: ${r.status} ${r.text().slice(0, 200)}`);
+  J({ t: 'done', file: path });
 }
 
-// 3) المستندات بنفس ترتيبها، بمعرّفات جديدة (المعرّف القديم ممكن يكون موجود في نفس القاعدة)
+// 3) المساحة
+await guard(async () => { if (!wsId) wsId = await createWs(); });
+report.workspace_id = wsId;
+
+// 4) الكتابة (نفس الخطوات للبداية والإكمال: اللي موجود من قبل بنفس المعرّف ما ينكتب مرة ثانية)
 const COLS = ['account_no', 'amount', 'balance_due', 'bill_month', 'cancel_date', 'consumer_no', 'contract_no', 'currency', 'currency_confirmed', 'description',
   'direction', 'direction_manual', 'doc_date', 'doc_no', 'doc_subtype', 'due_date', 'end_date', 'extracted', 'img_hash', 'kind', 'landlord', 'lease_role',
   'lease_role_manual', 'monthly_rent', 'net_amount', 'note', 'paid_amount', 'party', 'pay_role', 'prepaid_ref', 'property_text', 'ref_no', 'review_reasons', 'reviewed', 'rounding_amount', 'service',
@@ -235,70 +393,79 @@ while (pending.length) {
   if (next.length === pending.length) { docs.push(...next); break; } // دائرة روابط: نكمل بالترتيب
   pending = next;
 }
-let files = 0;
-for (const d of docs) {
-  const id = crypto.randomUUID(); docMap.set(d.id, id);
-  const f = manifest.get(d.id);
-  const path = f ? `${wsId}/${id}.${f.file.split('.').pop()}` : null;
-  if (f) {
-    report.writes++;
-    const up = await fetch(`${URL0}/storage/v1/object/docs/${path}`, { method: 'POST', headers: { ...H, 'content-type': CT[f.file.split('.').pop()] || 'application/octet-stream', 'x-upsert': 'true' }, body: zip.get(f.file) });
-    if (!up.ok) await discard(`رفع ${f.file}: ${up.status} ${await up.text()}`);
-    uploaded.push(path); files++;
+const catMap = new Map(Object.entries(plan.categories)), propMap = new Map(Object.entries(plan.properties)), unitMap = new Map(Object.entries(plan.units)), docMap = new Map(Object.entries(plan.documents));
+const pathOf = (d) => { const f = manifest.get(d.id); return f ? `${wsId}/${docMap.get(d.id)}.${f.file.split('.').pop()}` : null; };
+await guard(async () => {
+  const have = {};
+  for (const t of ['categories', 'properties', 'units', 'documents']) have[t] = new Set((await all(`${t}?select=id&workspace_id=eq.${wsId}`)).map((x) => x.id));
+  const haveFiles = new Set(await listFiles(wsId));
+  if (report.resumed) report.resume_found = { ...Object.fromEntries(Object.entries(have).map(([k, v]) => [k, v.size])), files: haveFiles.size };
+  for (const c of catsB) { const id = catMap.get(c.id); if (!have.categories.has(id)) await insertRow('categories', { ...pick(c, ['name', 'icon', 'keywords']), id, workspace_id: wsId }); }
+  for (const p of propsB) { const id = propMap.get(p.id); if (!have.properties.has(id)) await insertRow('properties', { ...pick(p, ['name', 'city', 'notes']), id, workspace_id: wsId }); }
+  for (const u of unitsB) { const id = unitMap.get(u.id); if (!have.units.has(id)) await insertRow('units', { ...pick(u, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']), id, property_id: propMap.get(u.property_id), workspace_id: wsId }); }
+  for (const d of docs) {
+    const id = docMap.get(d.id), f = manifest.get(d.id), path = pathOf(d);
+    if (f && !haveFiles.has(path)) await upload(path, zip.get(f.file), CT[f.file.split('.').pop().toLowerCase()] || 'application/octet-stream');
+    if (have.documents.has(id)) continue;
+    const row = { ...pick(d, COLS), id, workspace_id: wsId, image_path: path, orig_created_at: d.orig_created_at || d.created_at,
+      unit_id: d.unit_id ? unitMap.get(d.unit_id) || null : null, category_id: d.category_id ? catMap.get(d.category_id) || null : null };
+    if (row.unit_id == null && d.property_id) row.property_id = propMap.get(d.property_id) || null;
+    await insertRow('documents', row);
   }
-  const row = { ...pick(d, COLS), id, workspace_id: wsId, image_path: path, orig_created_at: d.orig_created_at || d.created_at,
-    unit_id: d.unit_id ? unitMap.get(d.unit_id) || null : null, category_id: d.category_id ? catMap.get(d.category_id) || null : null };
-  if (row.unit_id == null && d.property_id) row.property_id = propMap.get(d.property_id) || null;
-  try { await rest('POST', 'documents', row); created.documents.push(id); }
-  catch (e) { await discard(`مستند ${d.id}: ${e.message}`); }
-}
-// 4) الروابط اليدوية بعد ما كل المستندات صارت موجودة
-for (const d of docs.filter((x) => x.link_manual)) {
-  const nid = docMap.get(d.id);
-  try { await rest('PATCH', `documents?id=eq.${nid}`, { link_manual: true, linked_id: d.linked_id ? docMap.get(d.linked_id) || null : null, unit_id: d.unit_id ? unitMap.get(d.unit_id) || null : null }); }
-  catch (e) { await discard(`ربط ${d.id}: ${e.message}`); }
-}
+  // الروابط اليدوية بعد ما كل المستندات صارت موجودة (تكرارها آمن)
+  for (const d of docs.filter((x) => x.link_manual))
+    await rest('PATCH', `documents?id=eq.${docMap.get(d.id)}`, { link_manual: true, linked_id: d.linked_id ? docMap.get(d.linked_id) || null : null, unit_id: d.unit_id ? unitMap.get(d.unit_id) || null : null });
+  J({ t: 'written' });
+});
 
 // 5) تحقق: كل حقل في كل مستند، والروابط، والعقارات والوحدات والخدمات، وكل ملف
-const got = await all(`documents?select=*&workspace_id=eq.${wsId}`);
-const byId = new Map(got.map((x) => [x.id, x]));
 const norm = (v) => v == null || v === '' ? null : Array.isArray(v) ? JSON.stringify([...v].sort()) : typeof v === 'object' ? JSON.stringify(v)
   : typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v)) ? +v : String(v);
-let fieldDiff = 0, linkDiff = 0, fileOk = 0, checked = 0;
+let fieldDiff = 0, linkDiff = 0, fileOk = 0, checked = 0, got = [];
 const diff = (what) => { fieldDiff++; if (fieldDiff <= 20) report.errors.push(what); };
-for (const d of docs) {
-  const r = byId.get(docMap.get(d.id));
-  if (!r) { report.errors.push(`مستند ما رجع: ${d.id}`); continue; }
-  for (const k of COLS) { if (!(k in d)) continue; checked++; if (norm(d[k]) !== norm(r[k])) diff(`اختلاف ${k} في ${d.id}: ${JSON.stringify(d[k])} ≠ ${JSON.stringify(r[k])}`); }
-  checked++; if (Date.parse(d.orig_created_at || d.created_at) !== Date.parse(r.orig_created_at)) diff(`وقت الإضافة الأصلي ما انحفظ في ${d.id}: ${d.orig_created_at || d.created_at} ≠ ${r.orig_created_at}`);
-  const want = (m, v) => v ? m.get(v) || '?' : null;
-  for (const [k, m] of [['unit_id', unitMap], ['property_id', propMap], ['category_id', catMap], ['linked_id', docMap]])
-    if (want(m, d[k]) !== (r[k] || null)) { linkDiff++; report.errors.push(`الرابط ${k} مختلف في ${d.id}`); }
-  const f = manifest.get(d.id);
-  if (f) {
-    const dl = await fetch(`${URL0}/storage/v1/object/authenticated/docs/${r.image_path}`, { headers: H });
-    const data = dl.ok ? Buffer.from(await dl.arrayBuffer()) : null;
-    if (data && sha(data) === f.sha256) fileOk++; else report.errors.push(`الملف بعد الاسترجاع ما يطابق: ${f.file}`);
+await guard(async () => {
+  got = await all(`documents?select=*&workspace_id=eq.${wsId}`);
+  const byId = new Map(got.map((x) => [x.id, x]));
+  for (const d of docs) {
+    const r = byId.get(docMap.get(d.id));
+    if (!r) { report.errors.push(`مستند ما رجع: ${d.id}`); continue; }
+    for (const k of COLS) { if (!(k in d)) continue; checked++; if (norm(d[k]) !== norm(r[k])) diff(`اختلاف ${k} في ${d.id}: ${JSON.stringify(d[k])} ≠ ${JSON.stringify(r[k])}`); }
+    checked++; if (Date.parse(d.orig_created_at || d.created_at) !== Date.parse(r.orig_created_at)) diff(`وقت الإضافة الأصلي ما انحفظ في ${d.id}: ${d.orig_created_at || d.created_at} ≠ ${r.orig_created_at}`);
+    const want = (m, v) => v ? m.get(v) || '?' : null;
+    for (const [k, m] of [['unit_id', unitMap], ['property_id', propMap], ['category_id', catMap], ['linked_id', docMap]])
+      if (want(m, d[k]) !== (r[k] || null)) { linkDiff++; report.errors.push(`الرابط ${k} مختلف في ${d.id}`); }
+    const f = manifest.get(d.id);
+    if (f) {
+      if (r.image_path !== pathOf(d)) { report.errors.push(`مسار الأصل مختلف في ${d.id}`); continue; }
+      const dl = await http(`${URL0}/storage/v1/object/authenticated/docs/${r.image_path}`, { headers: H }, `تنزيل ${r.image_path}`);
+      if (dl.ok && sha(dl.body) === f.sha256) fileOk++; else report.errors.push(`الملف بعد الاسترجاع ما يطابق: ${f.file}`);
+    }
   }
-}
-const chk = async (table, src, map, keys) => {
-  const rows = await all(`${table}?select=*&workspace_id=eq.${wsId}`); const m = new Map(rows.map((x) => [x.id, x]));
-  if (rows.length !== src.length) report.errors.push(`${table}: العدد ${rows.length} ≠ ${src.length}`);
-  for (const o of src) { const r = m.get(map.get(o.id)); if (!r) { report.errors.push(`${table}: ناقص ${o.id}`); continue; }
-    for (const k of keys) if (norm(o[k]) !== norm(r[k])) diff(`${table}.${k} مختلف في ${o.id}`);
-    if (table === 'units' && propMap.get(o.property_id) !== r.property_id) { linkDiff++; report.errors.push(`units.property_id مختلف في ${o.id}`); } }
-};
-await chk('categories', catsB, catMap, ['name', 'icon', 'keywords']);
-await chk('properties', propsB, propMap, ['name', 'city', 'notes']);
-await chk('units', unitsB, unitMap, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']);
+  const chk = async (table, src, map, keys) => {
+    const rows = await all(`${table}?select=*&workspace_id=eq.${wsId}`); const m = new Map(rows.map((x) => [x.id, x]));
+    if (rows.length !== src.length) report.errors.push(`${table}: العدد ${rows.length} ≠ ${src.length}`);
+    for (const o of src) { const r = m.get(map.get(o.id)); if (!r) { report.errors.push(`${table}: ناقص ${o.id}`); continue; }
+      for (const k of keys) if (norm(o[k]) !== norm(r[k])) diff(`${table}.${k} مختلف في ${o.id}`);
+      if (table === 'units' && propMap.get(o.property_id) !== r.property_id) { linkDiff++; report.errors.push(`units.property_id مختلف في ${o.id}`); } }
+  };
+  await chk('categories', catsB, catMap, ['name', 'icon', 'keywords']);
+  await chk('properties', propsB, propMap, ['name', 'city', 'notes']);
+  await chk('units', unitsB, unitMap, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']);
+  // ما فيه ملف زايد في المساحة (مثلاً من رفع ضاع رده بمسار ثاني)
+  const filesNow = await listFiles(wsId);
+  if (filesNow.length !== manifest.size) report.errors.push(`عدد الملفات في المساحة ${filesNow.length} ≠ ${manifest.size}`);
+});
 Object.assign(report, {
-  counts_restored: { documents: got.length, properties: propMap.size, units: unitMap.size, services: catMap.size, files_uploaded: files, files_verified: fileOk },
+  counts_restored: { documents: got.length, properties: propMap.size, units: unitMap.size, services: catMap.size, files_uploaded: manifest.size, files_verified: fileOk },
   fields_checked: checked, field_differences: fieldDiff, link_differences: linkDiff,
 });
 const verified = report.errors.length === 0 && got.length === docsB.length && fileOk === manifest.size && fieldDiff === 0 && linkDiff === 0;
 if (!verified) await discard('التحقق بعد الاسترجاع ما طابق النسخة');
-await rest('PATCH', `workspaces?id=eq.${wsId}`, { name: finalName }).catch((x) => discard(`تسمية المساحة: ${x.message}`));
+J({ t: 'verified' });
+await guard(() => rest('PATCH', `workspaces?id=eq.${wsId}`, { name: finalName }));
+J({ t: 'finished', name: finalName });
 // النسخة الجزئية (بإذن ALLOW_PARTIAL) ما تطلع «كاملة» أبداً: اسمها يقول جزئية، والنتيجة partial، ورمز الخروج 3
 Object.assign(report, { ok: !partial, partial, workspace_name: finalName });
-console.log(JSON.stringify(report, null, 1));
+delete report.resume_command; delete report.cleanup_command;
+print();
 process.exit(partial ? 3 : 0);
