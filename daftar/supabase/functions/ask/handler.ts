@@ -1,5 +1,5 @@
 // معالج «اسأل دفترك»
-import { type DataInfo, type Query, type Row, runQuery, system, TOOL } from "./lib.ts";
+import { type DataInfo, disclosure, type Query, type Row, runQuery, system, TOOL } from "./lib.ts";
 
 type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
 type Msg = { role: "user" | "assistant"; content: unknown };
@@ -46,6 +46,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     messages.push({ role: "user", content: question });
     let refs: string[] = [];
+    // deno-lint-ignore no-explicit-any
+    const outs: any[] = [];
     for (let turn = 0; turn < 6; turn++) {
       const r = await deps.callClaude({ system: system(today, data.name, { docs: data.rows.length, units: data.units }), messages, tools: [TOOL] });
       if (r.stop_reason === "refusal") return json({ error: "ما أقدر أجاوب على هذا السؤال" }, 422);
@@ -53,13 +55,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (r.stop_reason !== "tool_use" || !uses.length) {
         const answer = r.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
         log({ ev: "ok", ws, turns: turn + 1, ms: Date.now() - t0 });
-        return json({ answer: answer || "ما لقيت جواب واضح، جرّب تكتب السؤال بطريقة ثانية.", refs: refs.slice(0, 10) });
+        // ملاحظة النقص من الخادم نفسه، حتى لو النموذج نسى يذكرها
+        const note = disclosure(outs);
+        const base = answer || "ما لقيت جواب واضح، جرّب تكتب السؤال بطريقة ثانية.";
+        return json({ answer: note ? base + "\n" + note : base, complete: outs.every((o) => o.complete), notice: note || undefined, refs: refs.slice(0, 10) });
       }
       messages.push({ role: "assistant", content: r.content });
       messages.push({
         role: "user",
         content: uses.map((u) => {
           const out = runQuery(data.rows, (u.input || {}) as Query, data.info || {});
+          outs.push(out);
           refs = out.rows.map((x) => x.id);
           return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) };
         }),

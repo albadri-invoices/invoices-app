@@ -1,0 +1,142 @@
+running 9 tests from ./ask_p04_test.ts
+P0.4: 61 مورد: المجموع كامل لكن التجميع ناقص (60 من 61) وينقال صراحة ... FAILED (36ms)
+P0.4: 26 سطر: المجموع كامل، والقائمة 25 من 26 ... FAILED (536µs)
+P0.4: مجموع ناقص (حد 20000) غير قائمة ناقصة ... FAILED (312µs)
+P0.4: العملات منفصلة في المجموع والتجميع ... ok (264µs)
+P0.4: فاتورة 105 + سند دفعها 40 والاتجاه متغير يدوياً لـ«مصروف»: المصروف 105 مو 145 ... FAILED (1ms)
+P0.4: الإشعار الدائن ينقص، والسند المستقل (إيجار) ينحسب دخل ... FAILED (400µs)
+P0.4: الترقيم بالوقت ثم المعرّف: أوقات متساوية على حدود الصفحة ما تتكرر ولا تضيع ... FAILED (1ms)
+P0.4: شرط الصفحة التالية لـPostgREST (بين علامات تنصيص عشان + و: في الوقت) ... FAILED (204µs)
+P0.4: المعالج يضيف ملاحظة النقص للجواب حتى لو النموذج ما ذكرها ...
+------- output -------
+{"fn":"ask","at":"2026-12-27T15:41:10.910Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","turns":2,"ms":0}
+----- output end -----
+P0.4: المعالج يضيف ملاحظة النقص للجواب حتى لو النموذج ما ذكرها ... FAILED (6ms)
+
+ ERRORS 
+
+P0.4: 61 مورد: المجموع كامل لكن التجميع ناقص (60 من 61) وينقال صراحة => ./ask_p04_test.ts:13:6
+error: AssertionError: Values are not equal: المجموع يشمل كل الـ61
+
+
+    [Diff] Actual / Expected
+
+
+-   undefined
++   true
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:17:3
+
+P0.4: 26 سطر: المجموع كامل، والقائمة 25 من 26 => ./ask_p04_test.ts:24:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   undefined
++   true
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:28:3
+
+P0.4: مجموع ناقص (حد 20000) غير قائمة ناقصة => ./ask_p04_test.ts:36:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   undefined
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:38:3
+
+P0.4: فاتورة 105 + سند دفعها 40 والاتجاه متغير يدوياً لـ«مصروف»: المصروف 105 مو 145 => ./ask_p04_test.ts:49:6
+error: AssertionError: Values are not equal: الأساس المحاسبي: سند دفع فاتورة موجودة ما ينجمع مرة ثانية
+
+
+    [Diff] Actual / Expected
+
+
+    {
+-     OMR: 145,
++     OMR: 105,
+    }
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:53:3
+
+P0.4: الإشعار الدائن ينقص، والسند المستقل (إيجار) ينحسب دخل => ./ask_p04_test.ts:63:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
++   {
++     in: {
++       OMR: 180,
++     },
++     out: {
++       OMR: 70,
++     },
++   }
+-   undefined
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:66:3
+
+P0.4: الترقيم بالوقت ثم المعرّف: أوقات متساوية على حدود الصفحة ما تتكرر ولا تضيع => ./ask_p04_test.ts:75:6
+error: TypeError: lib.pageAll is not a function
+  const r = await lib.pageAll(fakeDb(docs), { size: 1000, max: 20000 });
+                      ^
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:77:23
+
+P0.4: شرط الصفحة التالية لـPostgREST (بين علامات تنصيص عشان + و: في الوقت) => ./ask_p04_test.ts:87:6
+error: TypeError: lib.keysetFilter is not a function
+  assertEquals(lib.keysetFilter({ created_at: "2026-01-02T08:00:00.5+00:00", id: "abc" }),
+                   ^
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:88:20
+
+P0.4: المعالج يضيف ملاحظة النقص للجواب حتى لو النموذج ما ذكرها => ./ask_p04_test.ts:93:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   undefined
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p04_test.ts:105:3
+
+ FAILURES 
+
+P0.4: 61 مورد: المجموع كامل لكن التجميع ناقص (60 من 61) وينقال صراحة => ./ask_p04_test.ts:13:6
+P0.4: 26 سطر: المجموع كامل، والقائمة 25 من 26 => ./ask_p04_test.ts:24:6
+P0.4: مجموع ناقص (حد 20000) غير قائمة ناقصة => ./ask_p04_test.ts:36:6
+P0.4: فاتورة 105 + سند دفعها 40 والاتجاه متغير يدوياً لـ«مصروف»: المصروف 105 مو 145 => ./ask_p04_test.ts:49:6
+P0.4: الإشعار الدائن ينقص، والسند المستقل (إيجار) ينحسب دخل => ./ask_p04_test.ts:63:6
+P0.4: الترقيم بالوقت ثم المعرّف: أوقات متساوية على حدود الصفحة ما تتكرر ولا تضيع => ./ask_p04_test.ts:75:6
+P0.4: شرط الصفحة التالية لـPostgREST (بين علامات تنصيص عشان + و: في الوقت) => ./ask_p04_test.ts:87:6
+P0.4: المعالج يضيف ملاحظة النقص للجواب حتى لو النموذج ما ذكرها => ./ask_p04_test.ts:93:6
+
+FAILED | 1 passed | 8 failed (52ms)
+
+error: Test failed

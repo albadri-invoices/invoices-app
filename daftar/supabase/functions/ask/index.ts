@@ -2,7 +2,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
 import { createClient } from "npm:@supabase/supabase-js@2.99.3";
 import { handle } from "./handler.ts";
-import type { Row } from "./lib.ts";
+import { keysetFilter, pageAll, type Row } from "./lib.ts";
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -26,17 +26,16 @@ Deno.serve((req) =>
       ]);
       const props = new Map((p.data || []).map((x) => [x.id, x.name]));
       const units = new Map((u.data || []).map((x) => [x.id, x]));
-      const docs: Record<string, unknown>[] = [];
-      let truncated = false;
-      for (let from = 0; ; from += 1000) {
-        if (from >= 20000) { truncated = true; break; }
-        const { data, error } = await sb.from("documents")
-          .select("id,kind,direction,doc_date,bill_month,start_date,created_at,orig_created_at,party,description,amount,paid_amount,currency,unit_id,property_id,tenant,contract_no,account_no,warranty_until,vat_amount,doc_subtype,currency_confirmed")
-          .eq("workspace_id", ws).order("created_at", { ascending: false }).range(from, from + 999);
+      // ترقيم ثابت: بالوقت ثم المعرّف، والصفحة التالية بعد آخر (وقت، معرّف). حد 20000 مستند وينقال إذا وصلناه
+      const COLS = "id,kind,direction,doc_date,bill_month,start_date,created_at,orig_created_at,party,description,amount,paid_amount,currency,unit_id,property_id,tenant,contract_no,account_no,warranty_until,vat_amount,doc_subtype,currency_confirmed,linked_id";
+      const { rows: docs, truncated } = await pageAll(async (after, size) => {
+        let qb = sb.from("documents").select(COLS).eq("workspace_id", ws);
+        if (after) qb = qb.or(keysetFilter(after));
+        const { data, error } = await qb.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(size);
         if (error) throw error;
-        docs.push(...data);
-        if (data.length < 1000) break;
-      }
+        return data as unknown as Array<{ created_at: string; id: string }>;
+      });
+      const kindOf = new Map(docs.map((d: any) => [d.id, d.kind]));
       const rows: Row[] = docs.map((d: any) => {
         const un = d.unit_id ? units.get(d.unit_id) : null;
         // المرتجع بالسالب (ينقص المصاريف)، والعملة غير المؤكدة ما تدخل المجاميع
@@ -49,7 +48,11 @@ Deno.serve((req) =>
           unconfirmed: d.currency_confirmed === false,
           description: d.description, amount: amt == null ? null : +amt, currency: d.currency, unit: un ? un.name : null,
           property: props.get(d.property_id || (un && un.property_id)) || null, tenant: d.tenant, contract_no: d.contract_no,
-          account_no: d.account_no, warranty_until: d.warranty_until, vat_amount: d.vat_amount == null || d.currency_confirmed === false ? null : sg * Math.abs(+d.vat_amount),
+          account_no: d.account_no, warranty_until: d.warranty_until,
+          // فاتورة / إشعار / سند يسدد مستند مربوط / سند مستقل (سند الإيجار المربوط بعقد = دخل مستقل)
+          linked_kind: d.linked_id ? (kindOf.get(d.linked_id) || "hidden") : null,
+          role: d.kind === "receipt" ? (d.linked_id && kindOf.get(d.linked_id) !== "lease" ? "payment" : "receipt")
+            : d.kind === "invoice" ? (d.doc_subtype === "credit_note" ? "credit_note" : d.doc_subtype === "debit_note" ? "debit_note" : "invoice") : "other", vat_amount: d.vat_amount == null || d.currency_confirmed === false ? null : sg * Math.abs(+d.vat_amount),
         };
       });
       const unitNames = [...units.values()].map((x) => (props.get(x.property_id) ? props.get(x.property_id) + " – " : "") + x.name);

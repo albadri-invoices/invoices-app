@@ -138,7 +138,7 @@ const KINDS = ['invoice', 'electricity', 'water', 'lease', 'lease_cancel', 'rece
 const T_NUM = ['amount', 'vat_amount', 'paid_amount', 'monthly_rent', 'total_payable', 'net_amount', 'balance_due', 'rounding_amount'];
 const T_DATE = ['doc_date', 'bill_month', 'start_date', 'end_date', 'cancel_date', 'due_date', 'warranty_until'];
 const T_BOOL = ['reviewed', 'direction_manual', 'lease_role_manual', 'currency_confirmed', 'link_manual'];
-const T_ENUM = { direction: ['in', 'out', 'none'], lease_role: ['landlord', 'tenant'], doc_subtype: ['invoice', 'credit_note', 'debit_note', 'receipt'], pay_role: ['prepaid', 'extra'] };
+const T_ENUM = { direction: ['in', 'out', 'none'], lease_role: ['landlord', 'tenant'], doc_subtype: ['invoice', 'credit_note', 'debit_note', 'receipt'], pay_role: ['prepaid', 'extra', 'extra_ref'] };
 const allIds = new Map();
 const idOk = (o, what) => {
   if (!o || typeof o !== 'object' || Array.isArray(o)) { E(`${what}: سطر مو كائن`); return false; }

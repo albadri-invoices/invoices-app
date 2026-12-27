@@ -490,7 +490,9 @@ const DOC_COLS = 'id,workspace_id,img_hash,kind,direction,direction_manual,doc_n
   'cancel_date,lease_role,warranty_until,property_id,unit_id,linked_id,link_note,link_issue,review_reasons,reviewed,needs_review,note,image_path,source,created_at,updated_at,created_by';
 // قبل تحديث قاعدة البيانات لنسخة 4.2 ما فيه عمود الخدمة؛ نشتغل بدونه
 const V53_COLS = ['net_amount', 'balance_due', 'due_date', 'doc_subtype', 'currency_confirmed', 'rounding_amount', 'prepaid_ref', 'pay_role'];
-const docCols = () => (S.v42 ? DOC_COLS + ',category_id' : DOC_COLS) + (S.v53 ? ',' + V53_COLS.join(',') : '');
+// 5.3.4: أعمدة تنقرا بس (ما تنرسل في الحفظ): وقت الإضافة الأصلي للمستند المسترجع من نسخة، عشان تاريخه في التقارير يبقى الأصلي
+const V53_READ = ['orig_created_at'];
+const docCols = () => (S.v42 ? DOC_COLS + ',category_id' : DOC_COLS) + (S.v53 ? ',' + V53_COLS.concat(V53_READ).join(',') : '');
 // قبل تحديث قاعدة البيانات 5.3 نشيل الحقول الجديدة من الحفظ
 const dropV53 = row => { if (!S.v53) for (const k of V53_COLS) delete row[k]; return row; };
 
@@ -672,7 +674,7 @@ VIEWS.home = () => {
   const inM = {}, outM = {};
   const byMonth = new Map();
   for (const d of S.docs) {
-    const a = money(d); const dt = d.bill_month || d.doc_date;
+    const a = money(d); const dt = docDay(d);
     if (a == null || !dt) continue;
     const ym = dt.slice(0, 7), c = d.currency || DEF_CUR;
     if (d.direction === 'out') addTo(byMonth.get(ym) || (byMonth.set(ym, {}), byMonth.get(ym)), c, a);
@@ -800,7 +802,7 @@ function tilesHtml(m0) {
     let n = 0, all = 0; const sum = {};
     for (const d of S.docs) {
       if (!t.test(d)) continue; all++;
-      const dt = (d.bill_month || d.doc_date || d.created_at || '').slice(0, 7);
+      const dt = docDay(d).slice(0, 7);
       if (dt === m0) { n++; const a = money(d); if (a != null && d.direction === 'out') addTo(sum, d.currency || DEF_CUR, a); }
     }
     const has = Object.values(sum).some(v => Math.abs(v) > 0.0005);
@@ -900,10 +902,10 @@ VIEWS.docs = () => {
   if (q) list = list.filter(d => [d.description, d.party, d.doc_no, d.account_no, d.contract_no, d.tenant, d.landlord, d.property_text, d.note, unitName(d.unit_id)]
     .some(x => x && toLatin(x).toLowerCase().includes(q)));
   if (f.kind === 'warr') list.sort((a, b) => String(a.warranty_until).localeCompare(String(b.warranty_until)));
-  else list.sort((a, b) => String(b.bill_month || b.doc_date || b.start_date || b.created_at).localeCompare(String(a.bill_month || a.doc_date || a.start_date || a.created_at)));
+  else list.sort((a, b) => docDay(b).localeCompare(docDay(a)) || String(b.created_at).localeCompare(String(a.created_at)));
   const shown = list.slice(0, 300);
   const groups = new Map();
-  for (const d of shown) { const k = (d.bill_month || d.doc_date || d.start_date || d.created_at || '').slice(0, 7) || T("بدون تاريخ"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+  for (const d of shown) { const k = docDay(d).slice(0, 7) || T("بدون تاريخ"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
   const kinds = ['all', ...['invoice', 'electricity', 'water', 'receipt', 'lease', 'lease_cancel'].filter(k => svcOn(KIND_SVC[k]) || S.docs.some(d => d.kind === k))];
   if (svcOn('warranties') || S.docs.some(d => d.warranty_until)) kinds.push('warr');
   return `
@@ -1026,16 +1028,23 @@ function editDoc(d0, draft) {
   const del = el.querySelector('[data-del]');
   if (del) del.onclick = () => deleteDoc(d0);
 }
-// سند مربوط بفاتورة فيها «مدفوع مقدماً»: المستخدم يحدد إذا هو نفس الدفعة أو دفعة مستقلة (ما نحكم من التاريخ)
+// سند مربوط بفاتورة فيها «مدفوع مقدماً» (مكتوب، أو مستنتج من المستحق المكتوب): المستخدم يحدد إذا هو نفس الدفعة أو دفعة مستقلة (ما نحكم من التاريخ)
 function payRoleBox(d0, inv, ro) {
-  if (!S.v53 || !d0 || d0.kind !== 'receipt' || !inv || inv.kind !== 'invoice' || !(+inv.paid_amount > 0)) return '';
-  const auto = !d0.pay_role && inv.prepaid_ref && normRef(inv.prepaid_ref) === normRef(d0.doc_no);
+  if (!S.v53 || !d0 || d0.kind !== 'receipt' || !inv || inv.kind !== 'invoice') return '';
+  const w = writtenPaid(inv); if (!(w.v > EPS(inv.currency))) return '';
+  const pref = normRef(inv.prepaid_ref), refHit = !!pref && normRef(d0.doc_no) === pref;
+  const auto = !d0.pay_role && refHit;
   const cur = d0.pay_role || (auto ? 'prepaid' : '');
-  const lbl = { prepaid: T("نفس المدفوع مقدماً (ما ينجمع)"), extra: T("دفعة مستقلة (تنجمع)") };
-  return `<div class="banner ${cur ? '' : 'warn'}" data-payrolebox="${cur}">${T("الفاتورة فيها مدفوع مقدماً")} ${fmtN(inv.paid_amount, inv.currency)}. ${cur ? T("هذا السند") + ': ' + lbl[cur] + (auto ? ' · ' + T("رقمه نفس مرجع الدفعة") : '') : T("هذا السند هو نفس الدفعة أو دفعة ثانية؟ لين تحدد، ما ينحسب مدفوع مثبت.")}
-    ${ro ? '' : `<div class="flex" style="margin-top:6px"><button class="btn small" data-payrole="prepaid">${lbl.prepaid}</button><button class="btn small" data-payrole="extra">${lbl.extra}</button></div>`}</div>`;
+  const role = receiptRole(d0, inv);
+  const lbl = { prepaid: T("نفس المدفوع مقدماً (ما ينجمع)"), extra: T("دفعة مستقلة (تنجمع)"), extra_ref: T("دفعة مستقلة (قرار مؤكد رغم إن الرقم نفس المرجع)") };
+  const conflict = role === 'role_ref' ? ' · ' + T("رقم السند نفس مرجع الدفعة المقدمة، فاختيار «مستقلة» يحتاج تأكيد") : '';
+  const more = (role === 'same' && w.v != null && +d0.paid_amount - w.v > EPS(inv.currency)) ? ' · ' + T("مبلغ السند أكبر من المدفوع المكتوب، الفرق") + ' ' + fmtN(+d0.paid_amount - w.v, inv.currency) + ' ' + T("غير مؤكد") : '';
+  return `<div class="banner ${cur && !conflict ? '' : 'warn'}" data-payrolebox="${cur}" data-payconflict="${role === 'role_ref' ? 'role_ref' : more ? 'same_more' : ''}">${w.src === 'balance' ? T("الفاتورة فيها مستحق مكتوب، يعني المدفوع قبل") : T("الفاتورة فيها مدفوع مقدماً")} ${fmtN(w.v, inv.currency)}. ${cur ? T("هذا السند") + ': ' + lbl[cur] + (auto ? ' · ' + T("رقمه نفس مرجع الدفعة") : '') : T("هذا السند هو نفس الدفعة أو دفعة ثانية؟ لين تحدد، ما ينحسب مدفوع مثبت.")}${conflict}${more}
+    ${ro ? '' : `<div class="flex" style="margin-top:6px"><button class="btn small" data-payrole="prepaid">${lbl.prepaid}</button><button class="btn small" data-payrole="${refHit ? 'extra_ref' : 'extra'}">${lbl.extra}</button></div>`}</div>`;
 }
 async function setPayRole(d0, role, btn) {
+  // دفعة مستقلة ورقمها نفس مرجع الدفعة المقدمة: قرار صريح بتأكيد، وينحفظ كقرار مختلف (extra_ref) عشان يبين إنه مقصود
+  if (role === 'extra_ref' && !confirm(T("رقم هذا السند نفس مرجع الدفعة المقدمة في الفاتورة. متأكد إنه دفعة ثانية مستقلة وتنجمع فوق المدفوع؟"))) return;
   btn.disabled = true;
   const { data, error } = await sb.from('documents').update({ pay_role: role }).eq('id', d0.id).select(docCols()).single();
   btn.disabled = false;
@@ -1521,7 +1530,7 @@ function netOf(pred, year) {
   const by = {};
   for (const d of S.docs) {
     const a = money(d); if (a == null || !pred(d)) continue;
-    const dt = d.bill_month || d.doc_date;
+    const dt = docDay(d);
     if (!dt || (year !== 'all' && !dt.startsWith(year))) continue;
     const c = d.currency || DEF_CUR; const r = by[c] || (by[c] = { inc: 0, exp: 0, net: 0 });
     if (d.direction === 'in') r.inc += a; else r.exp += a;
@@ -1536,7 +1545,7 @@ const netAll = n => n.curs.length > 1 ? n.curs.map(c => `<bdi class="num ${n.by[
   : `<bdi class="num ${n.net < 0 ? 'neg' : 'pos'}">${fmtN(n.net, n.cur)}</bdi>`;
 function yearsList() {
   const ys = new Set([today().slice(0, 4)]);
-  for (const d of S.docs) { const y = (d.bill_month || d.doc_date || '').slice(0, 4); if (/^\d{4}$/.test(y)) ys.add(y); }
+  for (const d of S.docs) { const y = docDay(d).slice(0, 4); if (/^\d{4}$/.test(y)) ys.add(y); }
   return [...ys].sort().reverse().slice(0, 8);
 }
 const yearChips = () => `<div class="filters-row">${yearsList().map(y => `<button class="chip" data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}<button class="chip" data-year="all" aria-pressed="${S.year === 'all'}">${T("كل السنوات")}</button></div>`;
@@ -1771,7 +1780,7 @@ async function askNow(q) {
 
 /* ---------- التصدير للمحاسب ---------- */
 VIEWS.export = () => {
-  const years = [...new Set(S.docs.map(d => (d.bill_month || d.doc_date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const years = [...new Set(S.docs.map(d => docDay(d).slice(0, 4)).filter(Boolean))].sort().reverse();
   if (!years.length) years.push(today().slice(0, 4));
   return `
   <h1>${T("تصدير للمحاسب")}</h1>
@@ -1801,46 +1810,83 @@ const vatSign = d => isCredit(d) ? -1 : d.direction === 'out' ? 1 : 0;
 // تاريخ المستند الموحد لكل التقارير (مركز الضريبة، Excel، السداد): تاريخ المستند، وإلا الشهر، وإلا بداية العقد، وإلا تاريخ الإضافة
 const docDay = d => (d.doc_date || d.bill_month || d.start_date || d.orig_created_at || d.created_at || '').slice(0, 10);
 const normRef = s => String(s || '').toUpperCase().replace(/[^0-9A-Z\u0621-\u064A]/g, '');
-// حالة السداد من اللي مكتوب فعلاً فقط، كل رقم لحاله:
-//  - المدفوع مقدماً (paid_amount) والمستحق (balance_due) والتقريب (rounding_amount) كما في الفاتورة. المستحق = الإجمالي + التقريب − المدفوع
-//  - سندات الدفع المربوطة بنفس العملة لين تاريخ القطع. السند ما ينجمع مع «المدفوع مقدماً» إلا إذا عرفنا إنه دفعة مستقلة:
-//    • ما فيه مدفوع مقدماً مكتوب ← السند دفعة مستقلة أكيد
-//    • رقم السند = مرجع الدفعة المقدمة، أو المستخدم علّمه «نفس المدفوع مقدماً» ← نفس الدفعة، ما ينجمع
-//    • المستخدم علّمه «دفعة مستقلة» ← ينجمع
-//    • غير كذا ← «مشكوك فيه»: ينعرض لحاله وما يدخل المثبت. التاريخ وحده ما يحدد
+// حالة السداد من اللي مكتوب فعلاً فقط، كل رقم لحاله (5.3.4):
+//  - المدفوع مقدماً (paid_amount) والمستحق (balance_due) والتقريب (rounding_amount) كما في الفاتورة. المستحق = الإجمالي + التقريب − المدفوع.
+//    إذا المدفوع ما مكتوب بس المستحق مكتوب: المدفوع المستنتج = الإجمالي + التقريب − المستحق (ينعامل مثل المكتوب).
+//    إذا الاثنين مكتوبين وما يتطابقون (مثلاً 105 مدفوع 40 مستحق 5): «تعارض» ينعرض، ما نختار واحد بصمت.
+//  - سندات الدفع المربوطة بنفس العملة لين تاريخ القطع. السند ما ينجمع مع المدفوع المكتوب إلا إذا عرفنا إنه دفعة مستقلة:
+//    • ما فيه مدفوع مكتوب أو مستنتج ← السند دفعة مستقلة أكيد
+//    • رقم السند = مرجع الدفعة المقدمة، أو المستخدم علّمه «نفس المدفوع مقدماً» ← نفس الدفعة، ما ينجمع.
+//      إذا مبلغه أكبر من المكتوب (40 مكتوب وسند 60) الفرق 20 ما يختفي: ينعرض «غير مؤكد» مع تعارض
+//    • المستخدم علّمه «دفعة مستقلة» ← ينجمع. إذا رقمه = مرجع الدفعة المقدمة لازم قرار صريح ثاني (extra_ref)، وإلا تعارض وما ينجمع
+//    • سند «قد يكون مكرر» ما راجعه أحد ← غير مؤكد. غير كذا ← غير مؤكد. التاريخ وحده ما يحدد
+//  - سند بعملة ثانية ما ينجمع أبداً، بس ينعرض كملاحظة
+//  - المقارنات بدقة العملة (نصف أصغر وحدة: 0.0005 للريال العماني، 0.005 للريال السعودي)
+//  - «رصيد الفاتورة» (left) = المستحق عليها بعد الدفعات المثبتة. «صافي الالتزام» (net) = رصيد الفاتورة − الإشعارات الدائنة المربوطة
+//    + الإشعارات المدينة المربوطة، لين تاريخ القطع. الضريبة والتقارير تعرض الاثنين كل واحد لحاله
+//  - آخر دفعة مثبتة (lastPay) غير آخر سند مشكوك فيه (lastDoubt)
 //  إذا ما فيه شي مكتوب ولا سند: السداد «غير معروف».
-function payState(d, upTo) {
-  const total = Math.abs(+d.amount), rnd = d.rounding_amount != null ? +d.rounding_amount : 0, due0 = total + rnd, invD = docDay(d);
-  const inCut = !upTo || !invD || invD <= upTo;
-  let written = null, wSrc = '';
-  if (inCut) {
-    if (d.paid_amount != null) { written = +d.paid_amount; wSrc = 'paid'; }
-    else if (d.balance_due != null) { written = due0 - +d.balance_due; wSrc = 'balance'; }
-  }
-  const recs = S.docs.filter(r => r.kind === 'receipt' && r.linked_id === d.id && r.paid_amount != null && r.currency === d.currency && curOk(r)
-    && (!upTo || docDay(r) <= upTo));
-  const pref = normRef(d.prepaid_ref);
-  let extra = 0, same = 0, doubt = 0;
-  for (const r of recs) {
-    const a = +r.paid_amount;
-    // سند «قد يكون مكرر» ما ينحسب دفعة مستقلة لين يراجعه المستخدم
-    if (!r.reviewed && (r.review_reasons || []).some(x => String(x).startsWith('قد يكون مكرر'))) { doubt += a; continue; }
-    if (r.pay_role === 'extra' || !(written > 0.0005)) extra += a;
-    else if (r.pay_role === 'prepaid' || (pref && normRef(r.doc_no) === pref)) same += a;
-    else doubt += a;
-  }
-  if (written == null && !recs.length) return { known: false, paid: null, left: null, doubt: 0, status: 'unknown', lastPay: null, source: '' };
-  const paid = (written || 0) + extra;
-  // المتبقي: إذا المستحق مكتوب وما فيه سندات مستقلة ناخذه كما هو (فيه التقريب)
-  const left = wSrc && d.balance_due != null && !extra ? +d.balance_due : due0 - paid;
-  const status = left < -0.0005 ? 'over' : doubt > 0.0005 && left > 0.0005 ? 'doubt' : left <= 0.0005 ? 'paid' : paid > 0.0005 ? 'partial' : 'unpaid';
-  const source = [written != null ? 'invoice' : '', extra || same ? 'receipts' : ''].filter(Boolean).join('+');
-  return { known: true, paid, left, doubt, rounding: rnd, status, lastPay: recs.map(docDay).filter(Boolean).sort().pop() || null, source };
+const EPS = c => 0.5 * Math.pow(10, -DEC(c || DEF_CUR));
+const roundCur = (v, c) => v == null ? null : +(+v).toFixed(DEC(c || DEF_CUR));
+const maybeDup = r => !r.reviewed && (r.review_reasons || []).some(x => String(x).startsWith('قد يكون مكرر'));
+// المدفوع المكتوب أو المستنتج من الفاتورة نفسها (بدون السندات)
+function writtenPaid(d) {
+  const cur = d.currency || DEF_CUR, due0 = roundCur(Math.abs(+d.amount) + (d.rounding_amount != null ? +d.rounding_amount : 0), cur);
+  if (d.paid_amount != null) return { v: +d.paid_amount, src: 'paid' };
+  if (d.balance_due != null) return { v: roundCur(due0 - +d.balance_due, cur), src: 'balance' };
+  return { v: null, src: '' };
 }
+// دور السند في سداد فاتورته: extra (ينجمع) / same (نفس المكتوب) / doubt (ما تأكدنا) / role_ref (اختار مستقلة ورقمه نفس المرجع)
+function receiptRole(r, d) {
+  const w = writtenPaid(d), e = EPS(d.currency), pref = normRef(d.prepaid_ref), refHit = !!pref && normRef(r.doc_no) === pref;
+  if (maybeDup(r)) return 'doubt';
+  if (r.pay_role === 'extra_ref') return 'extra';
+  if (r.pay_role === 'extra') return refHit && w.v > e ? 'role_ref' : 'extra';
+  if (r.pay_role === 'prepaid' || refHit) return w.v > e ? 'same' : 'extra';
+  return w.v > e ? 'doubt' : 'extra';
+}
+function payState(d, upTo) {
+  const cur = d.currency || DEF_CUR, e = EPS(cur), R = v => roundCur(v, cur);
+  const total = Math.abs(+d.amount), rnd = d.rounding_amount != null ? +d.rounding_amount : 0, due0 = R(total + rnd), invD = docDay(d);
+  const inCut = !upTo || !invD || invD <= upTo;
+  const conflicts = [];
+  const w = inCut ? writtenPaid(d) : { v: null, src: '' };
+  const written = w.v, wSrc = w.src;
+  if (wSrc === 'paid' && d.balance_due != null && Math.abs(R(due0 - written) - +d.balance_due) > e) conflicts.push('balance');
+  const linked = S.docs.filter(r => r.linked_id === d.id && curOk(r) && (!upTo || docDay(r) <= upTo));
+  const recsAll = linked.filter(r => r.kind === 'receipt' && r.paid_amount != null);
+  const otherCur = recsAll.filter(r => (r.currency || DEF_CUR) !== cur);
+  const recs = recsAll.filter(r => (r.currency || DEF_CUR) === cur);
+  let extra = 0, same = 0, doubt = 0; const payDays = [], doubtDays = [];
+  for (const r of recs) {
+    const a = +r.paid_amount, role = receiptRole(r, d);
+    if (role === 'extra') { extra += a; payDays.push(docDay(r)); }
+    else if (role === 'same') { same += a; payDays.push(docDay(r)); }
+    else { doubt += a; doubtDays.push(docDay(r)); if (role === 'role_ref') conflicts.push('role_ref'); }
+  }
+  // «نفس الدفعة» بمبلغ أكبر من المكتوب: الفرق ما يختفي
+  if (written != null && same - written > e) { doubt += same - written; conflicts.push('same_more'); }
+  if (otherCur.length) conflicts.push('currency');
+  // الإشعارات المربوطة (دائن ينقص، مدين يزيد) بنفس العملة
+  const notes = linked.filter(c => c.kind === 'invoice' && (c.doc_subtype === 'credit_note' || c.doc_subtype === 'debit_note') && c.amount != null && (c.currency || DEF_CUR) === cur);
+  const credit = R(notes.filter(c => c.doc_subtype === 'credit_note').reduce((m, c) => m + Math.abs(+c.amount), 0));
+  const debit = R(notes.filter(c => c.doc_subtype === 'debit_note').reduce((m, c) => m + Math.abs(+c.amount), 0));
+  const last = a => a.filter(Boolean).sort().pop() || null;
+  if (written == null && !recs.length) return { known: false, paid: null, left: null, net: (credit || debit) ? R(due0 - credit + debit) : null, credit, debit, doubt: R(doubt), status: otherCur.length ? 'doubt' : 'unknown', lastPay: null, lastDoubt: last(doubtDays), source: '', conflicts, otherCur: otherCur.length };
+  const paid = R((written || 0) + extra);
+  // رصيد الفاتورة: إذا المستحق مكتوب ومتطابق وما فيه سندات مستقلة ناخذه كما هو (فيه التقريب)
+  const left = wSrc && d.balance_due != null && !extra && !conflicts.includes('balance') ? R(+d.balance_due) : R(due0 - paid);
+  const net = R(left - credit + debit);
+  const status = left < -e ? 'over' : conflicts.some(c => c !== 'currency') ? 'conflict' : doubt > e && left > e ? 'doubt' : left <= e ? 'paid' : paid > e ? 'partial' : 'unpaid';
+  const source = [written != null ? (wSrc === 'balance' ? 'balance' : 'invoice') : '', extra || same ? 'receipts' : ''].filter(Boolean).join('+');
+  return { known: true, paid, left, net, credit, debit, doubt: R(doubt), rounding: rnd, status, lastPay: last(payDays), lastDoubt: last(doubtDays), source, conflicts, otherCur: otherCur.length };
+}
+const CONFLICT_AR = { balance: T("المستحق المكتوب ما يطابق الإجمالي ناقص المدفوع"), same_more: T("سند «نفس الدفعة» مبلغه أكبر من المدفوع المكتوب"),
+  role_ref: T("سند علّمته «مستقلة» ورقمه نفس مرجع الدفعة المقدمة: أكّد القرار"), currency: T("فيه سند بعملة ثانية ما انحسب") };
 // الضريبة المقابلة للمدفوع: تقديرية بنسبة المدفوع (مو مثبتة)
 const vatOnPaid = r => r.ps.known && r.vat != null && r.total ? r.vat * Math.min(1, Math.max(0, r.paid) / r.total) : null;
 const cutoff = to => (to && to < today() ? to : today());
-const PAYST = { paid: T("مدفوعة"), partial: T("مدفوعة جزئياً"), unpaid: T("غير مدفوعة"), over: T("مدفوع أكثر من الفاتورة"), unknown: T("السداد غير معروف"), doubt: T("فيه دفعة ما تأكدنا منها") };
+const PAYST = { paid: T("مدفوعة"), partial: T("مدفوعة جزئياً"), unpaid: T("غير مدفوعة"), over: T("مدفوع أكثر من الفاتورة"), unknown: T("السداد غير معروف"), doubt: T("فيه دفعة ما تأكدنا منها"), conflict: T("أرقام السداد متعارضة") };
 function vatRows(docs, upTo) {
   return docs.filter(d => curOk(d) && (d.kind === 'invoice' || d.vat_amount != null) && d.amount != null && (d.direction === 'out' || isCredit(d))).map(d => {
     const sg = vatSign(d) || 1, vat = d.vat_amount != null ? Math.abs(+d.vat_amount) : null;
@@ -1851,6 +1897,7 @@ function vatRows(docs, upTo) {
     const paid = ps.paid, left = ps.left;
     const warn = [];
     if (ps.status === 'over') warn.push(T("مدفوع أكثر من الفاتورة"));
+    for (const c of ps.conflicts || []) warn.push(CONFLICT_AR[c]);
     if (vat == null) warn.push(T("ما فيها مبلغ ضريبة"));
     if (vat && !d.vat_no) warn.push(T("ضريبة بدون رقم ضريبي"));
     if (d.net_amount != null && vat != null && Math.abs(Math.abs(+d.net_amount) + vat - total) > 0.011) warn.push(T("المجموع ما يطابق"));
@@ -1860,9 +1907,9 @@ function vatRows(docs, upTo) {
 }
 const vatXlsxRow = r => ({ 'التاريخ': docDay(r.d), 'النوع': SUBTYPE[r.d.doc_subtype] || KIND[r.d.kind], 'المورد': r.d.party || '',
   'الرقم الضريبي': r.d.vat_no || '', 'رقم الفاتورة': r.d.doc_no || '', 'العملة': r.cur, 'قبل الضريبة': r.net == null ? null : r.sg * r.net,
-  'النسبة %': r.rate, 'الضريبة': r.vat == null ? null : r.sg * r.vat, 'الإجمالي': r.sg * r.total, 'حالة السداد': r.ps.status === 'credit' ? T("مرتجع") : PAYST[r.ps.status], 'المدفوع المثبت': r.paid, 'المتبقي': r.left, 'آخر دفعة': r.ps.lastPay || '',
+  'النسبة %': r.rate, 'الضريبة': r.vat == null ? null : r.sg * r.vat, 'الإجمالي': r.sg * r.total, 'حالة السداد': r.ps.status === 'credit' ? T("مرتجع") : PAYST[r.ps.status], 'المدفوع المثبت': r.paid, 'المتبقي': r.left, 'إشعارات دائنة مربوطة': r.ps.credit || null, 'إشعارات مدينة مربوطة': r.ps.debit || null, 'صافي الالتزام': r.ps.status === 'credit' ? null : r.ps.net, 'آخر دفعة مثبتة': r.ps.lastPay || '', 'آخر سند غير مؤكد': r.ps.lastDoubt || '',
   'دفعات غير مؤكدة': r.ps.doubt ? +r.ps.doubt.toFixed(3) : null, 'التقريب': r.ps.rounding ? r.ps.rounding : null,
-  'مصدر السداد': r.ps.source === 'invoice' ? T("مكتوب في الفاتورة") : r.ps.source === 'receipts' ? T("سندات مربوطة") : r.ps.source ? T("الفاتورة + سندات") : T("غير معروف"),
+  'مصدر السداد': r.ps.source === 'invoice' ? T("مكتوب في الفاتورة") : r.ps.source === 'balance' ? T("مستنتج من المستحق المكتوب") : r.ps.source === 'receipts' ? T("سندات مربوطة") : r.ps.source ? T("الفاتورة + سندات") : T("غير معروف"),
   'ضريبة المدفوع (تقديري)': r.ps.status === 'credit' ? null : vatOnPaid(r) == null ? null : +vatOnPaid(r).toFixed(3),
   'الخدمة': docSvcName(r.d), 'العقار / الوحدة': unitName(r.d.unit_id) || '', 'ملاحظات': r.warn.join('، ') });
 function vatPeriod() {
@@ -1946,10 +1993,10 @@ function exportCsv(year) {
   // العملة غير المؤكدة ما تطلع للمحاسب لين تتأكد. المرتجع بالسالب
   const skipped = S.docs.filter(d => inY(d) && !curOk(d)).length;
   const docs = S.docs.filter(d => inY(d) && money(d) != null)
-    .sort((a, b) => String(a.doc_date || a.bill_month || '').localeCompare(String(b.doc_date || b.bill_month || '')));
+    .sort((a, b) => docDay(a).localeCompare(docDay(b)));
   const rows = [['Date', 'Type', 'Contact', 'Description', 'Reference', 'Category', 'Amount', 'Tax', 'Net', 'Currency', 'Tax Number']]
     .concat(docs.map(d => { const a = money(d); const t = d.vat_amount != null ? (isCredit(d) ? -1 : 1) * Math.abs(+d.vat_amount) : 0; const dec = DEC(d.currency);
-      return [d.doc_date || d.bill_month || '', isCredit(d) ? 'Credit note' : d.direction === 'in' ? 'Income' : 'Expense', d.party || d.tenant || '', d.description || KIND[d.kind], d.doc_no || d.contract_no || '',
+      return [docDay(d), isCredit(d) ? 'Credit note' : d.direction === 'in' ? 'Income' : 'Expense', d.party || d.tenant || '', d.description || KIND[d.kind], d.doc_no || d.contract_no || '',
         docSvcName(d), a.toFixed(dec), t.toFixed(dec), (a - t).toFixed(dec), d.currency, d.vat_no || '']; }));
   saveBlob(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `daftar-${year}.csv`);
   toast(`${T("انحفظ")} ${docs.length} ${T("سطر")} ✓` + (skipped ? ` · ${skipped} ${T("عملتها غير مؤكدة ما طلعت")}` : ''));
@@ -1962,7 +2009,7 @@ async function exportXlsx(year, btn) {
     const docs = S.docs.filter(inY).sort((a, b) => docDay(a).localeCompare(docDay(b)));
     const n = v => v == null ? null : +v;
     const rows = docs.map(d => ({
-      'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',
+      'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'تاريخ التقرير': docDay(d), 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',
       'الوصف': d.description || '', 'الجهة': d.party || '', 'رقم المستند': d.doc_no || '', 'المبلغ': n(docAmount(d) == null ? null : (isCredit(d) ? -Math.abs(+docAmount(d)) : docAmount(d))), 'العملة': d.currency,
       'العملة مؤكدة': curOk(d) ? T("نعم") : T("لا، ما دخلت المجاميع"), 'نوع الفاتورة': SUBTYPE[d.doc_subtype] || '',
       'الضريبة': n(d.vat_amount == null ? null : (isCredit(d) ? -Math.abs(+d.vat_amount) : d.vat_amount)), 'الرقم الضريبي': d.vat_no || '', 'رقم الحساب': d.account_no || '', 'رقم العقد': d.contract_no || '',
@@ -1992,13 +2039,13 @@ async function exportXlsx(year, btn) {
       'الإيجار': n(r.monthly_rent), 'المدفوع': n(r.paid_amount), 'المتبقي': +(r.monthly_rent - r.paid_amount).toFixed(3), 'العملة': r.currency || '', 'الحالة': ST[r.status], 'كما في تاريخ': asOf }));
     const qm = new Map();
     for (const d of docs) {
-      if (d.direction !== 'out') continue; const dt = d.doc_date || d.bill_month; const a = money(d); if (!dt || a == null) continue;
+      if (d.direction !== 'out') continue; const dt = docDay(d); const a = money(d); if (!dt || a == null) continue;
       const k = dt.slice(0, 4) + (" " + T("- الربع") + " ") + (Math.floor((+dt.slice(5, 7) - 1) / 3) + 1) + '|' + (d.currency || DEF_CUR);
       const r = qm.get(k) || { n: 0, tot: 0, vat: 0, nv: 0, miss: 0 };
       r.n++; r.tot += a; if (d.vat_amount) { r.vat += vatSign(d) * Math.abs(+d.vat_amount); r.nv++; if (!d.vat_no) r.miss++; } qm.set(k, r);
     }
     const vatQ = [...qm].sort().map(([k, r]) => ({ 'الفترة': k.split('|')[0], 'العملة': k.split('|')[1], 'عدد المشتريات': r.n, 'إجمالي المشتريات': +r.tot.toFixed(3), 'ضريبة المشتريات': +r.vat.toFixed(3), 'فواتير فيها ضريبة': r.nv, 'ضريبة بدون رقم ضريبي': r.miss }));
-    const vatMiss = docs.filter(d => d.vat_amount && !d.vat_no).map(d => ({ 'التاريخ': d.doc_date || '', 'الجهة': d.party || '', 'الوصف': d.description || '', 'المبلغ': n(docAmount(d)), 'الضريبة': n(d.vat_amount) }));
+    const vatMiss = docs.filter(d => d.vat_amount && !d.vat_no).map(d => ({ 'التاريخ': docDay(d), 'الجهة': d.party || '', 'الوصف': d.description || '', 'المبلغ': n(docAmount(d)), 'الضريبة': n(d.vat_amount) }));
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
     const add = (data, name, empty) => { const sh = XLSX.utils.json_to_sheet(data.length ? data : [{ '': empty }]); XLSX.utils.book_append_sheet(wb, sh, name); };
@@ -2378,7 +2425,7 @@ async function downloadBackup(btn) {
       // PDF و XML ينحفظون مثل ما انرفعوا: بصمتهم لازم تطابق بصمة وقت الرفع، وإلا الأصل تبدّل
       if ((ext === 'pdf' || ext === 'xml') && d.img_hash && /^[0-9a-f]{64}$/.test(d.img_hash) && (await sha256(buf)) !== d.img_hash) {
         missing.push({ id: d.id, file: d.image_path, why: T("الملف الأصلي ما يطابق بصمته وقت الرفع") }); continue; }
-      const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || T("بدون-تاريخ")}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id}.${ext}`;
+      const name = `photos/${docDay(d) || T("بدون-تاريخ")}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id}.${ext}`;
       d._file = name;
       manifest.push({ doc_id: d.id, file: name, original_path: d.image_path, size: buf.byteLength, sha256: await sha256(buf) });
       files.push({ name, data: new Uint8Array(buf) });

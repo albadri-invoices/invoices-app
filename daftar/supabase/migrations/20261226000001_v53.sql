@@ -21,9 +21,9 @@ do $$ begin
   alter table public.documents add constraint documents_orig_created_check check (orig_created_at is null or orig_created_at <= now() + interval '1 day');
 exception when duplicate_object then null; end $$;
 grant insert (orig_created_at) on public.documents to authenticated;
-do $$ begin
-  alter table public.documents add constraint documents_pay_role_check check (pay_role is null or pay_role in ('prepaid', 'extra'));
-exception when duplicate_object then null; end $$;
+-- 5.3.4: extra_ref = «دفعة مستقلة» قرار صريح من المستخدم رغم إن رقم السند = مرجع الدفعة المقدمة (تعارض موثق)
+alter table public.documents drop constraint if exists documents_pay_role_check;
+alter table public.documents add constraint documents_pay_role_check check (pay_role is null or pay_role in ('prepaid', 'extra', 'extra_ref'));
 do $$ begin
   alter table public.documents add constraint documents_prepaid_ref_len check (prepaid_ref is null or length(prepaid_ref) <= 60);
 exception when duplicate_object then null; end $$;
