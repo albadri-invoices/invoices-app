@@ -584,9 +584,17 @@ insert into public.documents (workspace_id, kind, doc_no, party, vat_no, doc_dat
 select pg_temp.login(:'omar', 'omar@test.om');
 select pg_temp.ok(not exists (select 1 from public.documents where id = :'secinv'), 'الموظف المحصور ما يشوف فاتورة المشتريات');
 insert into public.documents (workspace_id, kind, service, doc_no, ref_no, paid_amount, doc_date) values (:'w1', 'receipt', 'other', 'SEC-R1', 'SEC-INV-1', 321, '2026-05-06') returning id as secr \gset
+-- 5.3.4 (تغيير معيار موثق): قبل كان الربط نفسه يعتمد على صلاحية اللي حفظ (سند الموظف ما ينربط)، فالتقارير تختلف حسب مين رفع.
+-- الحين: الربط الداخلي نفسه للكل (مثل لو المالك حفظه)، والنص المخزن عن الفاتورة المحجوبة عام بدون رقمها أو موردها أو مبلغها
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into public.documents (workspace_id, kind, service, doc_no, ref_no, paid_amount, doc_date) values (:'w1', 'receipt', 'other', 'SEC-R0', 'SEC-INV-1', 321, '2026-05-06') returning id as secr0 \gset
 reset role;
-select pg_temp.ok((select linked_id is null and coalesce(link_note, '') not like '%مورد سري%' and coalesce(link_note, '') not like '%SEC-INV%' from public.documents where id = :'secr'),
-  'سند الموظف ما ينربط آلياً بفاتورة خارج صلاحيته، وما ينكشف رقمها أو موردها');
+select pg_temp.ok((select concat_ws(' ', link_note, link_issue) not like '%مورد سري%' and concat_ws(' ', link_note, link_issue) not like '%SEC-INV%'
+    and concat_ws(' ', link_note, link_issue) not like '%321%' from public.documents where id = :'secr'),
+  'سند الموظف: نص الربط ما يكشف رقم الفاتورة المحجوبة ولا موردها ولا مبلغها');
+select pg_temp.ok((select linked_id from public.documents where id = :'secr') is not distinct from (select linked_id from public.documents where id = :'secr0'),
+  'سند الموظف ينربط داخلياً مثل سند المالك بالضبط (التقارير ما تعتمد على مين رفع)');
+delete from public.documents where id = :'secr0';
 set role authenticated;
 select pg_temp.login(:'omar', 'omar@test.om');
 select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, account_no, bill_month, amount, img_hash) values (%L, 'electricity', '99887', '2026-05-01', 5, 'sec-hash-1')$q$, :'w1')) ~ '^PT409.*ما عندك صلاحية',

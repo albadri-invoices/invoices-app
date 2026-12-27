@@ -121,14 +121,27 @@ end $$;
 
 -- ============ 3) قواعد 5.3 عند كل حفظ ============
 -- (تشتغل بعد documents_before وقبل documents_zcategory حسب ترتيب الأسماء)
--- هل المستخدم اللي يحفظ يقدر يشوف هالمستند؟ الربط الآلي وتنبيهات التكرار ورسائل الرفض ما تعتمد على (ولا تكشف) مستندات
--- خارج صلاحيته، حتى داخل نفس المساحة (موظف محصور في خدمات معينة). العمليات الآلية (service_role) تشوف الكل
+-- 5.3.4: الحساب الداخلي (الربط، إعادة الربط، تنبيهات التكرار) يشوف المساحة كاملة دائماً، فالنتيجة ما تعتمد على مين حفظ
+-- أو مين عدّل مستند مرتبط. اللي يحمي الخصوصية: (1) النصوص المخزنة عن مستند من «خدمة ثانية» تنكتب عامة بدون أي تفاصيل
+-- (documents_zzredact)، (2) تنبيهات التكرار تقارن داخل نفس الخدمة بس (vis_class)، (3) رسائل الرفض تكشف التفاصيل
+-- بس لمن يشوف المستند الثاني (v53_actor_sees). ما نستخدم عمق المشغلات (pg_trigger_depth) كدليل صلاحية أبداً.
+
+-- خدمة المستند من ناحية الرؤية: الخدمة الخاصة (تصنيف) أو خدمة نوعه
+create or replace function public.vis_class(k text, cat uuid) returns text
+language sql immutable set search_path = '' as $$
+  select case when cat is not null then 'c:' || cat::text else public.kind_service(k) end
+$$;
+
+-- هل اللي ينفذ الطلب الحين يشوف مستند بهالخدمة؟ (للرسائل فقط، مو للحساب)
+-- دور الخدمة = يشوف الكل. اتصال مباشر بالقاعدة بدون أي هوية (ترحيل، صيانة) = يشوف الكل.
+-- طلب فيه هوية بس بدون مستخدم (زائر anon أو هوية ناقصة) = ما يشوف شي.
 create or replace function public.v53_actor_sees(ws uuid, k text, cat uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  -- pg_trigger_depth() > 1: تحديث متسلسل من النظام (مثلاً تعديل عقد يعيد فحص سنداته). يتحسب بنظرة المساحة كاملة،
-  -- عشان صلاحية الموظف اللي عدّل العقد ما تشيل تنبيه تكرار من سند هو ما يشوفه. النتيجة ما تنعرض له
-  select auth.uid() is null or coalesce(auth.role(), '') = 'service_role' or pg_trigger_depth() > 1
-    or (public.is_member(ws) and public.can_see(ws, k, cat))
+  select case
+    when coalesce(auth.role(), '') = 'service_role' then true
+    when auth.uid() is not null then public.is_member(ws) and public.can_see(ws, k, cat)
+    when coalesce(nullif(current_setting('request.jwt.claims', true), ''), nullif(current_setting('request.jwt.claim.sub', true), '')) is null then true
+    else false end
 $$;
 
 -- رفض التكرار: إذا المستند الموجود خارج صلاحية المستخدم، ما نكشف رقمه ولا مبلغه
@@ -180,11 +193,11 @@ begin
     if not new.link_manual then
       new.linked_id := null; new.link_issue := null;
       if public.norm_no(new.ref_no) <> '' then
-        select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'invoice' and x.id <> new.id
+        select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice' and x.id <> new.id
           and coalesce(x.doc_subtype, 'invoice') = 'invoice' and public.norm_no(x.doc_no) = public.norm_no(new.ref_no)
           and public.same_vendor(x, new);
         if c = 1 then
-          select * into l from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'invoice' and x.id <> new.id
+          select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice' and x.id <> new.id
             and coalesce(x.doc_subtype, 'invoice') = 'invoice' and public.norm_no(x.doc_no) = public.norm_no(new.ref_no)
             and public.same_vendor(x, new);
           new.linked_id := l.id; new.link_note := case when new.doc_subtype = 'debit_note' then 'إشعار مدين للفاتورة ' else 'مرتجع للفاتورة ' end || coalesce(l.doc_no, '');
@@ -199,10 +212,10 @@ begin
   -- سند دفع لفاتورة مشتريات (مو كهرباء/ماء/إيجار): ينربط بالفاتورة إذا رقمها مكتوب
   if new.kind = 'receipt' and coalesce(new.service, 'other') = 'other' and not new.link_manual and new.linked_id is null
      and public.norm_no(new.ref_no) <> '' then
-    select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'invoice'
+    select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice'
       and coalesce(x.doc_subtype, 'invoice') in ('invoice', 'debit_note') and public.norm_no(x.doc_no) = public.norm_no(new.ref_no);
     if c = 1 then
-      select * into l from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'invoice'
+      select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice'
         and coalesce(x.doc_subtype, 'invoice') in ('invoice', 'debit_note') and public.norm_no(x.doc_no) = public.norm_no(new.ref_no);
       if l.currency is distinct from new.currency then new.link_issue := 'عملة السند تختلف عن عملة الفاتورة، ما انحسب دفعة';
       else new.linked_id := l.id; new.link_issue := null; new.link_note := 'دفعة للفاتورة ' || coalesce(l.doc_no, '') || coalesce(' · ' || l.party, '');
@@ -217,11 +230,11 @@ begin
     if new.link_manual and new.unit_id is not null and (tg_op = 'INSERT' or new.unit_id is distinct from old.unit_id
        or new.linked_id is null or not exists (select 1 from public.documents x where x.id = new.linked_id and x.kind = 'lease' and x.unit_id = new.unit_id)) then
       new.linked_id := null; new.link_note := null; new.link_issue := null;
-      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'lease' and x.unit_id = new.unit_id
+      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
         and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
         and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
       if c = 1 then
-        select * into l from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'lease' and x.unit_id = new.unit_id
+        select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
           and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
           and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
         new.linked_id := l.id;
@@ -234,7 +247,7 @@ begin
     if not new.link_manual and new.linked_id is not null and new.unit_id is not null
        and not exists (select 1 from public.documents x where x.id = new.linked_id
                        and public.norm_no(new.contract_no) <> '' and public.norm_no(x.contract_no) = public.norm_no(new.contract_no)) then
-      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.kind = 'lease' and x.unit_id = new.unit_id
+      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
         and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
         and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
       if c > 1 then new.linked_id := null; new.link_note := null; new.link_issue := 'أكثر من عقد للوحدة في تاريخ السند، اختر العقد الصحيح'; end if;
@@ -261,7 +274,7 @@ begin
   reasons := array_remove(reasons, 'قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة');
   if new.kind in ('invoice', 'receipt') and public.norm_no(new.doc_no) = '' and new.doc_date is not null
      and coalesce(new.amount, new.paid_amount) is not null and exists (
-       select 1 from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.id <> new.id and x.kind = new.kind
+       select 1 from public.documents x where x.workspace_id = new.workspace_id and public.vis_class(x.kind, x.category_id) = public.vis_class(new.kind, new.category_id) and x.id <> new.id and x.kind = new.kind
          and coalesce(x.doc_subtype, '') = coalesce(new.doc_subtype, '') and x.doc_date = new.doc_date and x.currency = new.currency
          and coalesce(x.amount, x.paid_amount) = coalesce(new.amount, new.paid_amount)
          and public.norm_ar(coalesce(x.party, x.tenant, x.account_no, '')) = public.norm_ar(coalesce(new.party, new.tenant, new.account_no, ''))) then
@@ -271,7 +284,7 @@ begin
   reasons := array_remove(reasons, 'قد يكون مكرر: نفس رقم الفاتورة والمبلغ (المورد أو العملة غير معروفة)');
   -- بأي ترتيب: المجهول ثم المعروف أو العكس. موردين معروفين مختلفين ما ينعلّمون
   if new.kind in ('invoice', 'warranty', 'other') and public.norm_no(new.doc_no) <> '' and new.amount is not null and exists (
-       select 1 from public.documents x where x.workspace_id = new.workspace_id and public.v53_actor_sees(x.workspace_id, x.kind, x.category_id) and x.id <> new.id and x.kind = new.kind
+       select 1 from public.documents x where x.workspace_id = new.workspace_id and public.vis_class(x.kind, x.category_id) = public.vis_class(new.kind, new.category_id) and x.id <> new.id and x.kind = new.kind
          and coalesce(x.doc_subtype, 'invoice') = coalesce(new.doc_subtype, 'invoice')
          and public.norm_no(x.doc_no) = public.norm_no(new.doc_no) and x.amount is not null and abs(x.amount) = abs(new.amount)
          and (public.vendor_key(new) = '' or not new.currency_confirmed or public.vendor_key(x) = '' or not x.currency_confirmed)
@@ -340,7 +353,8 @@ language sql stable security invoker set search_path = '' as $$
     select l.id,
       coalesce((select sum(r.paid_amount) from r where r.linked_id = l.id and (r.per is null or not exists (
         select 1 from s where s.id = l.id and s.mon = r.per and not s.cancelled))), 0)
-      + coalesce((select sum(greatest(0, s.spec - case when s.cancelled then 0 else s.monthly_rent end)) from s where s.id = l.id), 0) as amt,
+      -- الزايد عن قسط مخصص (غير ملغى) يروح للرصيد. دفعة شهر ملغى دخلت الرصيد كاملة في السطر اللي فوق، فما نعدها مرة ثانية هنا
+      + coalesce((select sum(greatest(0, s.spec - s.monthly_rent)) from s where s.id = l.id and not s.cancelled), 0) as amt,
       coalesce((select sum(r.paid_amount) from r where r.linked_id = l.id), 0) as total
     from l
   ), g as (
@@ -504,4 +518,154 @@ begin
       where 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه' = any (d.review_reasons);
     alter table public.documents enable trigger user;
   end if;
+end $$;
+
+-- ============ 9) 5.3.4: حدود الرؤية في كل مكان (النصوص المشتقة، المفاتيح، الملفات الأصلية، السجل، التنفيذ) ============
+
+-- آخر مشغل قبل الحفظ (بعد documents_zcategory حسب ترتيب الأسماء، فالخدمة النهائية معروفة):
+-- (1) الربط اليدوي بمستند ما يشوفه المستخدم ينرفض بنفس رسالة «غير موجود» (ما يأكد وجوده)
+-- (2) نص الربط عن مستند من خدمة ثانية ينكتب عام: نوع المستند فقط، بدون رقم أو جهة أو مبلغ أو مستأجر
+-- (3) إعادة الحساب الداخلية لمستند ما تنسب التعديل للمستخدم (تسجيل فقط، مو صلاحية)
+create or replace function public.documents_zzredact() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare xk text; xc uuid; xw uuid; found_x boolean;
+begin
+  if new.linked_id is not null then
+    select x.kind, x.category_id, x.workspace_id into xk, xc, xw from public.documents x where x.id = new.linked_id;
+    found_x := found;
+    if new.link_manual and auth.uid() is not null and (tg_op = 'INSERT' or new.linked_id is distinct from old.linked_id)
+       and not (found_x and xw = new.workspace_id and public.can_see(xw, xk, xc)) then
+      raise exception 'مستند مرتبط غير صحيح' using errcode = 'PT403';
+    end if;
+    if found_x and public.vis_class(xk, xc) <> public.vis_class(new.kind, new.category_id) then
+      if new.link_note is not null then new.link_note := 'مربوط بـ' || public.kind_ar(xk); end if;
+    end if;
+  end if;
+  if new.link_issue like 'ربطته بعقد المستأجر %' then new.link_issue := 'ربطته بعقد حسب اسم المستأجر، تأكد منه'; end if;
+  -- تحديث داخلي متسلسل (إعادة ربط بعد تعديل مستند ثاني): يبقى «آخر تعديل» باسم آخر شخص عدّل هالمستند فعلاً
+  if tg_op = 'UPDATE' and pg_trigger_depth() > 1 then new.updated_by := old.updated_by; end if;
+  return new;
+end $$;
+drop trigger if exists documents_zzredact on public.documents;
+create trigger documents_zzredact before insert or update on public.documents
+  for each row execute function public.documents_zzredact();
+
+-- سجل النشاط: التحديثات الداخلية المتسلسلة ما تنسجل كأن المستخدم عدّل مستند ثاني (ممكن ما يشوفه أصلاً)
+create or replace function public.documents_activity() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid; d public.documents := coalesce(new, old); act text;
+begin
+  uid := coalesce(auth.uid(), d.updated_by, d.created_by);
+  if tg_op = 'INSERT' then act := 'add';
+  elsif tg_op = 'DELETE' then act := 'delete';
+  else
+    -- التحديثات الداخلية (ربط تلقائي، تكرار، إعادة حساب بعد تعديل مستند ثاني) ما نسجلها
+    if auth.uid() is null or pg_trigger_depth() > 1 then return null; end if;
+    if new.reviewed and not old.reviewed then act := 'review';
+    elsif (new.kind, new.amount, new.paid_amount, new.party, new.description, new.doc_date, new.unit_id, new.category_id)
+          is distinct from (old.kind, old.amount, old.paid_amount, old.party, old.description, old.doc_date, old.unit_id, old.category_id) then act := 'edit';
+    else return null; end if;
+    if exists (select 1 from public.activity a where a.ref = new.id and a.action = act and a.actor = uid and a.at > now() - interval '2 minutes') then return null; end if;
+  end if;
+  if tg_op = 'DELETE' and not exists (select 1 from public.workspaces where id = d.workspace_id) then return null; end if;
+  insert into public.activity (workspace_id, actor, actor_name, action, entity, ref, title, kind, category_id, amount, currency, via)
+  values (d.workspace_id, uid, public.actor_name(d.workspace_id, uid), act, 'document', d.id,
+          left(coalesce(nullif(d.description, ''), d.party, public.kind_ar(d.kind)), 120), d.kind, d.category_id,
+          case when d.kind = 'receipt' then d.paid_amount else d.amount end, d.currency,
+          case when d.extracted ->> 'via' = 'whatsapp' then 'whatsapp' when d.source in ('ai', 'qr') then 'scan' else 'app' end);
+  return null;
+end $$;
+
+-- مفاتيح التكرار: العضو يقرأ مفاتيح المستندات اللي يشوفها بس (سياسة المستندات نفسها تنطبق داخل الشرط)
+drop policy if exists keys_select on public.doc_keys;
+create policy keys_select on public.doc_keys for select to authenticated
+  using (public.is_member(workspace_id) and exists (select 1 from public.documents d where d.id = doc_keys.document_id));
+
+-- الملفات الأصلية: نفس صلاحية رؤية المستند اللي يستخدمها
+create index if not exists documents_image_path_idx on public.documents (image_path) where image_path is not null;
+-- هل العضو يشوف كل خدمات المساحة؟ (مالك، أو بدون حصر خدمات)
+create or replace function public.sees_all(ws uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select m.role = 'owner' or m.perms is null or jsonb_typeof(m.perms -> 'services') is distinct from 'array'
+    from public.members m where m.workspace_id = ws and m.user_id = auth.uid()), false)
+$$;
+-- الملف مستخدم في مستند؟ (بمساره أو بمعرّف المستند في اسمه: <مساحة>/<معرّف>.<امتداد>)
+create or replace function public.storage_docs(p_name text) returns setof public.documents
+language plpgsql stable security definer set search_path = '' as $$
+declare ws uuid := public.path_ws(p_name); did uuid;
+begin
+  begin did := split_part(split_part(p_name, '/', 2), '.', 1)::uuid; exception when others then did := null; end;
+  return query select d.* from public.documents d where d.workspace_id = ws and (d.image_path = p_name or d.id = did);
+end $$;
+revoke execute on function public.storage_docs(text) from public, anon, authenticated;
+-- الملف مستخدم: يشوفه/يستبدله اللي يشوف كل المستندات اللي تستخدمه. غير مستخدم (رفع قبل السجل): صاحب الرفع، أو من يشوف الكل
+create or replace function public.storage_doc_ok(p_name text, p_owner uuid) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare ws uuid := public.path_ws(p_name); n int; hidden int;
+begin
+  if ws is null or auth.uid() is null or not public.is_member(ws) then return false; end if;
+  select count(*), count(*) filter (where not public.can_see(d.workspace_id, d.kind, d.category_id)) into n, hidden from public.storage_docs(p_name) d;
+  if n > 0 then return hidden = 0; end if;
+  return p_owner = auth.uid() or public.sees_all(ws);
+end $$;
+create or replace function public.storage_doc_unused(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.storage_docs(p_name))
+$$;
+drop policy if exists docs_read on storage.objects;
+create policy docs_read on storage.objects for select to authenticated
+  using (bucket_id = 'docs' and public.storage_doc_ok(name, owner));
+drop policy if exists docs_write on storage.objects;
+create policy docs_write on storage.objects for insert to authenticated
+  with check (bucket_id = 'docs' and public.can_edit(public.path_ws(name)) and public.storage_doc_ok(name, auth.uid()));
+drop policy if exists docs_update on storage.objects;
+create policy docs_update on storage.objects for update to authenticated
+  using (bucket_id = 'docs' and public.can_edit(public.path_ws(name)) and public.storage_doc_ok(name, owner))
+  with check (bucket_id = 'docs' and public.can_edit(public.path_ws(name)) and public.storage_doc_ok(name, owner));
+drop policy if exists docs_delete on storage.objects;
+create policy docs_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'docs' and public.storage_doc_ok(name, owner)
+    and (public.has_perm(public.path_ws(name), 'delete') or (owner = auth.uid() and public.storage_doc_unused(name))));
+
+-- تحقق العملة: المسجّل ووقت التسجيل من الجلسة والسيرفر، مو من الطلب
+create or replace function public.currency_checks_before() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  -- هوية شخص ثاني: مرفوض (ما نستبدلها بصمت). بدون قيمة = هوية الجلسة (القيمة الافتراضية)
+  if auth.uid() is not null and new.checked_by is distinct from auth.uid() then
+    raise exception 'checked_by لازم يكون المستخدم نفسه' using errcode = '42501';
+  end if;
+  new.checked_at := now();
+  return new;
+end $$;
+drop trigger if exists currency_checks_before on public.currency_checks;
+create trigger currency_checks_before before insert on public.currency_checks for each row execute function public.currency_checks_before();
+
+-- الإيجار: الرصيد لكل عقد في أي تاريخ (المدفوع المؤهل، المخصص للأقساط، والفائض اللي ما انخصص)
+create or replace function public.rent_balance(p_ws uuid, p_date date)
+returns table (lease_id uuid, currency text, paid_total numeric, allocated numeric, surplus numeric)
+language sql stable security invoker set search_path = '' as $$
+  select r.lease_id, max(r.currency), max(r.paid_total), sum(r.paid_amount)::numeric(14, 3), (max(r.paid_total) - sum(r.paid_amount))::numeric(14, 3)
+  from public.rent_rows(p_ws, p_date) r where p_ws is not null group by r.lease_id
+$$;
+grant execute on function public.rent_balance(uuid, date) to authenticated;
+
+-- صلاحيات التنفيذ: دوال SECURITY DEFINER ما يشغّلها الزائر (anon) أبداً، ودوال المشغلات والدوال الداخلية
+-- ما يشغّلها المستخدم مباشرة. الباقي (دوال السياسات والطلبات اللي يستخدمها التطبيق) للمستخدم المسجّل ودور الخدمة
+do $$
+declare f record;
+  internal text[] := array['v53_actor_sees', 'has_perm_for', 'storage_docs'];
+begin
+  -- نحافظ على أي منع موجود من قبل (مثل hit_rate وconsume_scan_for): ما نعطي صلاحية لدالة ما كانت مسموحة
+  for f in select p.oid::regprocedure as sig, p.proname, p.prorettype = 'trigger'::regtype as is_trg,
+             has_function_privilege('authenticated', p.oid, 'execute') as had_auth, has_function_privilege('service_role', p.oid, 'execute') as had_svc
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef loop
+    execute format('revoke execute on function %s from public, anon', f.sig);
+    if f.is_trg or f.proname = any (internal) or not f.had_auth then
+      execute format('revoke execute on function %s from authenticated', f.sig);
+    else
+      execute format('grant execute on function %s to authenticated', f.sig);
+    end if;
+    if f.had_svc then execute format('grant execute on function %s to service_role', f.sig); end if;
+  end loop;
 end $$;
