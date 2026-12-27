@@ -1,5 +1,5 @@
 // اختبار تطبيق الجوال (PWA) عبر HTTPS حقيقي في بيئة معزولة، بالملفات الفعلية لكل إصدار (مو بس تغيير رقم الإصدار):
-// ملفات 5.2 من git (backup-5.2-pre-p0) ← ملفات 5.3.3 الحالية ← تراجع فعلي لملفات 5.2، بنفس المتصفح،
+// ملفات 5.2 من git (backup-5.2-pre-p0) ← ملفات 5.3.3 من git (12f9064) ← ملفات 5.3.4 الحالية ← تراجع فعلي لملفات 5.2 ← رجوع لـ 5.3.4، بنفس المتصفح،
 // وفيه فاتورة معلقة بهوية ثابتة وبصمة أصلها، ومستخدمين على نفس الجهاز (واحد محدود الصلاحية)، وسحب العضوية، واللغة بدون إنترنت.
 // يحتاج: ./start.sh شغّال (الخادم الوهمي على 8090). يشغّل وسيط HTTPS على 8443 بشهادة ذاتية.
 import { createRequire } from 'node:module';
@@ -35,12 +35,19 @@ const VER = cur.split(' ')[1];
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-// 1) ملفات كل إصدار: 5.2 الفعلية من git، و5.3.3 الحالية من المجلد
-const W52 = fs.mkdtempSync(path.join(os.tmpdir(), 'web52-'));
-execSync(`git -C "${ROOT}" archive backup-5.2-pre-p0 web | tar -x -C "${W52}"`);
-const DIR52 = path.join(W52, 'web'), DIRNOW = path.join(ROOT, 'web');
+// 1) ملفات كل إصدار: 5.2 و5.3.3 الفعلية من git، و5.3.4 الحالية من المجلد
+const W52 = fs.mkdtempSync(path.join(os.tmpdir(), 'web52-')), W533 = fs.mkdtempSync(path.join(os.tmpdir(), 'web533-'));
+const REF52 = 'backup-5.2-pre-p0', REF533 = '12f9064cc274cf4dca329e0a0822a80f713649cf';
+execSync(`git -C "${ROOT}" archive ${REF52} web | tar -x -C "${W52}"`);
+execSync(`git -C "${ROOT}" archive ${REF533} web | tar -x -C "${W533}"`);
+const DIR52 = path.join(W52, 'web'), DIR533 = path.join(W533, 'web'), DIRNOW = path.join(ROOT, 'web');
 const v52 = (fs.readFileSync(path.join(DIR52, 'sw.js'), 'utf8').match(/kaydly-([\d.]+)/) || [])[1];
-ok(v52 === '5.2.0' && VER === '5.3.3', `real release files: 5.2 from git (${v52}) and current ${VER}`);
+const v533 = (fs.readFileSync(path.join(DIR533, 'sw.js'), 'utf8').match(/const V = '([^']+)'/) || [])[1];
+const fh = (d, f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(d, f))).digest('hex').slice(0, 16);
+const head = execSync(`git -C "${ROOT}" rev-parse HEAD`).toString().trim();
+for (const [n, d, ref] of [['5.2', DIR52, execSync(`git -C "${ROOT}" rev-parse ${REF52}`).toString().trim()], ['5.3.3', DIR533, REF533], [VER, DIRNOW, head + ' (+ working tree)']])
+  console.log(`NOTE files ${n}: commit ${ref} app.js sha256:${fh(d, 'app.js')} sw.js sha256:${fh(d, 'sw.js')} index.html sha256:${fh(d, 'index.html')}`);
+ok(v52 === '5.2.0' && v533 === '5.3.3' && VER === '5.3.4', `real release files: 5.2 (${v52}) and 5.3.3 (${v533}) from git, current ${VER}`);
 let webDir = DIR52;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 const certDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwacert-'));
@@ -74,9 +81,13 @@ const errors = [];
 const open = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(HOST + '/'); return p; };
 const cacheKeys = (p) => p.evaluate(() => caches.keys());
 const runsApp = (p) => p.evaluate(() => (([...document.scripts].find((s) => /app\.js\?v=/.test(s.src)) || {}).src || '').split('v=')[1]);
+// طابور 5.3.4 في قاعدة منفصلة (daftar-queue)؛ 5.2 و5.3.3 يكتبون في daftar/queue
+const idbQueue2 = (p, store = 'items') => p.evaluate((st) => new Promise((r) => { const q = indexedDB.open('daftar-queue'); q.onupgradeneeded = () => {}; q.onsuccess = () => { try { const t = q.result.transaction(st).objectStore(st).getAll(); t.onsuccess = () => { r(t.result.map((x) => ({ id: x.id, docId: x.docId, uid: x.uid || null, name: x.name, hash: x.hash || null }))); q.result.close(); }; } catch { q.result.close(); r([]); } }; q.onerror = () => r([]); }), store);
 const idbQueue = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.open('daftar'); q.onsuccess = () => { try { const t = q.result.transaction('queue').objectStore('queue').getAll(); t.onsuccess = () => r(t.result.map((x) => ({ id: x.id, docId: x.docId, uid: x.uid || null, name: x.name }))); } catch { r([]); } }; q.onerror = () => r([]); }));
 const idbCacheKeys = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.open('daftar'); q.onsuccess = () => { try { const t = q.result.transaction('cache').objectStore('cache').getAllKeys(); t.onsuccess = () => r(t.result); } catch { r([]); } }; q.onerror = () => r([]); }));
-const waitCache = (p, v, ms = 30000) => p.waitForFunction((v) => caches.keys().then((k) => k.length === 1 && k[0] === 'kaydly-' + v), v, { timeout: ms }).catch(() => {});
+// يرجّع true لو وصلت الذاكرة للإصدار المطلوب، وfalse لو انتهى الوقت (انتهاء الوقت مو نجاح)
+// (waitForFunction ما ينتظر الوعود، فنفحص من هنا كل نص ثانية)
+const waitCache = async (p, v, ms = 30000) => { for (let t = 0; t < ms; t += 500) { try { const k = await p.evaluate(() => caches.keys()); if (k.length === 1 && k[0] === 'kaydly-' + v) return true; } catch (e) {} await new Promise((r) => setTimeout(r, 500)); } return false; };
 async function img(p, label, color) {
   const url = await p.evaluate(([label, color]) => { const c = document.createElement('canvas'); c.width = 800; c.height = 1000; const x = c.getContext('2d');
     x.fillStyle = color; x.fillRect(0, 0, 800, 1000); x.fillStyle = '#000'; x.font = '60px sans-serif'; x.fillText(label, 60, 200);
@@ -121,7 +132,7 @@ ok(qA.docId && !qA.uid, `invoice A queued offline by 5.2 with a fixed identity $
 await page.close();
 
 // 5) نشر ملفات 5.3.3 الفعلية. بدون إنترنت ما نقدر نفتح 5.2 (الخلل أعلاه)، فالفاتورة A تبقى في الجهاز لين يرجع الاتصال
-webDir = DIRNOW;
+webDir = DIR533;
 page = await open(); await page.waitForTimeout(1500);
 
 // 6) رجوع الاتصال: 5.3.3 يتثبت، والفاتورة A تنحفظ مرة وحدة بنفس الهوية ونفس البصمة
@@ -130,11 +141,35 @@ await ctx.setOffline(false);
 await reloadP(page); await page.waitForSelector('.hero');
 const rowsA = await waitDoc('PWA-A');
 await reloadP(page); await page.waitForSelector('.hero');
-await waitCache(page, VER);
+await waitCache(page, '5.3.3');
 await reloadP(page); await page.waitForSelector('.hero');
-ok(JSON.stringify(await cacheKeys(page)) === `["kaydly-${VER}"]` && (await runsApp(page)) === VER, `upgrade to the real ${VER} files: only cache kaydly-${VER}, page runs app.js?v=${VER}`);
+ok(JSON.stringify(await cacheKeys(page)) === '["kaydly-5.3.3"]' && (await runsApp(page)) === '5.3.3', 'upgrade to the real 5.3.3 files: only cache kaydly-5.3.3, page runs app.js?v=5.3.3');
 ok(rowsA.length === 1 && rowsA[0].id === qA.docId && rowsA[0].img_hash === sha(fileA.buffer) && rowsA[0].created_by === owner,
-  'invoice A saved exactly once, with the identity it got in 5.2 and the SHA-256 of its original');
+  'invoice A saved exactly once by 5.3.3, with the identity it got in 5.2 and the SHA-256 of its original');
+console.log('NOTE 5.3.3 limitation: it gives an ownerless 5.2 item to whoever is signed in (here the real owner). 5.3.4 quarantines such items instead (step 12).');
+
+// 6أ) فاتورة D معلقة في 5.3.3 (في المخزن القديم مع صاحبها)، ونشر ملفات 5.3.4 الحالية
+await ctx.setOffline(true);
+await page.click('.fab'); const fileD = await img(page, 'PWA-D', '#f0f0ff');
+await page.setInputFiles('.drop input[data-up]', [fileD]);
+await page.waitForFunction(() => document.body.textContent.includes('بانتظار الإنترنت'), null, { timeout: 8000 }).catch(() => {});
+const qD = (await idbQueue(page)).find((x) => x.name === 'PWA-D.jpg') || {};
+ok(qD.docId && qD.uid === owner, 'invoice D pending offline in 5.3.3 (old store, with its owner)');
+await page.close();
+webDir = DIRNOW;
+await ai([R({ invoice_no: 'PWA-D', date: '2026-12-04', vendor: 'مورد الجوال', amount: '1.750' })]);
+await ctx.setOffline(false);
+page = await open(); await page.waitForSelector('.hero');
+// التحديث التلقائي: التطبيق نفسه يطلب فحص sw.js عند التسجيل. ما نستدعي registration.update() هنا
+const autoUp = await waitCache(page, VER, 30000);
+console.log(`NOTE upgrade 5.3.3 -> ${VER} by the app's own update check (no manual registration.update()): ${autoUp ? 'cache switched' : 'did NOT switch within 30s'}`);
+ok(autoUp, `the upgrade to ${VER} happens by itself (the app's own update check), not by a test-triggered update`);
+await reloadP(page); await page.waitForSelector('.hero');
+const rowsD = await waitDoc('PWA-D');
+ok(JSON.stringify(await cacheKeys(page)) === `["kaydly-${VER}"]` && (await runsApp(page)) === VER, `upgrade to the real ${VER} files: only cache kaydly-${VER}, page runs app.js?v=${VER}`);
+ok(rowsD.length === 1 && rowsD[0].id === qD.docId && rowsD[0].img_hash === sha(fileD.buffer) && rowsD[0].created_by === owner,
+  `invoice D (pending in 5.3.3) saved exactly once by ${VER}, same identity, fingerprint and owner`);
+ok((await idbQueue(page)).length === 0, `${VER} moved the pending files out of the store that 5.2 reads`);
 
 // 6ب) 5.3.3 يفتح بدون إنترنت بعد الإغلاق (اللي ما يقدر عليه 5.2)
 await ctx.setOffline(true); await page.close();
@@ -159,13 +194,13 @@ await ctx.setOffline(true);
 await page.click('.fab'); const fileC = await img(page, 'PWA-C', '#eaffea');
 await page.setInputFiles('.drop input[data-up]', [fileC]);
 await page.waitForFunction(() => document.body.textContent.includes('بانتظار الإنترنت'), null, { timeout: 8000 }).catch(() => {});
-const qC = (await idbQueue(page)).find((x) => x.name === 'PWA-C.jpg') || {};
-ok(qC.docId && qC.uid === owner, 'owner\'s invoice C pending offline, stored under the owner');
+const qC = (await idbQueue2(page)).find((x) => x.name === 'PWA-C.jpg') || {};
+ok(qC.docId && qC.uid === owner && !(await idbQueue(page)).some((x) => x.name === 'PWA-C.jpg'), 'owner\'s invoice C pending offline, stored under the owner in the new queue (not where 5.2 reads)');
 await ctx.setOffline(false);
 await page.route('**/functions/v1/**', (r) => r.fulfill({ status: 503, body: '{}' })); // C تبقى معلقة وقت الخروج
 await logout(page);
 await page.unroute('**/functions/v1/**');
-const afterOut = { q: await idbQueue(page), c: await idbCacheKeys(page), wss: await page.evaluate((u) => localStorage.getItem('wss:' + u), owner), body: await page.textContent('body') };
+const afterOut = { q: await idbQueue2(page), c: await idbCacheKeys(page), wss: await page.evaluate((u) => localStorage.getItem('wss:' + u), owner), body: await page.textContent('body') };
 ok(afterOut.q.some((x) => x.docId === qC.docId && x.uid === owner) && !afterOut.c.some((k) => String(k).endsWith(':' + owner)) && !afterOut.wss && !afterOut.body.includes('مورد الجوال'),
   'logout: nothing of the owner shown, owner\'s cached data and workspace list removed from the device, but the owner\'s pending invoice C is kept');
 await fetch(UP + '/auth/v1/otp', { method: 'POST', body: JSON.stringify({ email: 'staff@test.om' }) });
@@ -174,7 +209,7 @@ const staff = (await db.query("select id from auth.users where email = 'staff@te
 await db.query(`insert into members (workspace_id, user_id, role, email, perms) values ($1, $2, 'editor', 'staff@test.om', '{"services":["utilities"],"upload":false,"edit":false}')`, [ws, staff]);
 await login(page, 'staff@test.om'); await page.waitForSelector('.hero');
 await page.waitForTimeout(2500);
-const st = { body: await page.textContent('body'), q: await idbQueue(page), c: await idbCacheKeys(page) };
+const st = { body: await page.textContent('body'), q: await idbQueue2(page), c: await idbCacheKeys(page) };
 const cRows = (await db.query("select count(*)::int n from documents where doc_no = 'PWA-C'")).rows[0].n;
 ok(!st.body.includes('مورد الجوال') && !st.body.includes('PWA-A') && !st.body.includes('PWA-C') && cRows === 0 && st.q.some((x) => x.docId === qC.docId),
   'second user (utilities only) on the same device: sees no invoices of the owner, the owner\'s pending invoice is neither shown nor uploaded by him');
@@ -198,46 +233,80 @@ await login(page, 'pwa@test.om'); await page.waitForSelector('.hero');
 const rowsC = await waitDoc('PWA-C');
 ok(rowsC.length === 1 && rowsC[0].id === qC.docId && rowsC[0].created_by === owner && rowsC[0].img_hash === sha(fileC.buffer), 'owner back: pending invoice C uploaded exactly once, as the owner, same identity and fingerprint');
 
-// 11) تراجع فعلي لملفات 5.2 وفيه فاتورة B معلقة من 5.3.3
+// 11) تراجع فعلي لملفات 5.2 وفيه فاتورة B معلقة من 5.3.4
 await ctx.setOffline(true);
 await page.click('.fab'); const fileB = await img(page, 'PWA-B', '#fff0e6');
 await page.setInputFiles('.drop input[data-up]', [fileB]);
 await page.waitForFunction(() => document.body.textContent.includes('بانتظار الإنترنت'), null, { timeout: 8000 }).catch(() => {});
-const qB = (await idbQueue(page)).find((x) => x.name === 'PWA-B.jpg') || {};
+const qB = (await idbQueue2(page)).find((x) => x.name === 'PWA-B.jpg') || {};
 await page.close();
 webDir = DIR52; // تراجع: ملفات 5.2 الفعلية
+await ctx.setOffline(false);
+page = await open(); await page.waitForSelector('.hero');
+const autoBack = await waitCache(page, '5.2.0', 20000);
+console.log(`NOTE after rollback, by itself (no manual update): ${autoBack ? 'switched to 5.2' : 'still ' + JSON.stringify(await cacheKeys(page)) + ' app.js?v=' + (await runsApp(page))}`);
+let manualBack = null;
+if (!autoBack) {
+  // 5.2 ما يطلب فحص تحديث بنفسه؛ المتصفح يفحص sw.js دورياً. هنا نسوي نفس الفحص يدوياً (registration.update) ونسجله منفصل
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}));
+  manualBack = await waitCache(page, '5.2.0', 20000);
+  console.log(`NOTE after a manual registration.update(): ${manualBack ? 'switched to 5.2' : 'did NOT switch within 20s'}`);
+}
+const diag = async (t) => { if (process.env.PWA_DIAG) console.log('DIAG', t, JSON.stringify(await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); const one = async (w) => w ? w.state : null; return { keys: await caches.keys(), a: await one(r && r.active), w: await one(r && r.waiting), i: await one(r && r.installing), app: (([...document.scripts].find((s) => /app\.js\?v=/.test(s.src)) || {}).src || '').split('v=')[1] }; }))); };
+await diag('after-auto');
+// المستخدم يسكّر التطبيق ويفتحه (النسخة القديمة تخلّص طلباتها الجارية وتسلّم)
+await page.close(); page = await open(); await page.waitForSelector('.hero');
+await diag('reopen');
+await reloadP(page); await page.waitForSelector('.hero');
+await diag('reload');
+const back = await waitCache(page, '5.2.0');
+await diag('final');
+{ const ck = await cacheKeys(page), ra = await runsApp(page);
+  ok(back && JSON.stringify(ck) === '["kaydly-5.2.0"]' && ra === '5.2.0', `real rollback to the 5.2 files: back to cache kaydly-5.2.0 and app.js?v=5.2.0 (${JSON.stringify(ck)} ${ra}; automatic ${autoBack}, manual update ${manualBack})`); }
+await new Promise((r) => setTimeout(r, 4000));
+const rowsB52 = (await db.query('select id from documents where doc_no = $1', ['PWA-B'])).rows;
+ok(rowsB52.length === 0 && (await idbQueue2(page)).some((x) => x.docId === qB.docId),
+  'rollback is safe: 5.2 cannot see B (kept in the new queue), so it cannot upload it under whoever is signed in; B stays on the device');
+
+// 12) في 5.2 بعد التراجع: فاتورة E معلقة بدون صاحب (طريقة 5.2)، ثم رجوع لـ 5.3.4
+await ctx.setOffline(true);
+await page.click('.fab'); const fileE = await img(page, 'PWA-E', '#e6fff7');
+await page.setInputFiles('.drop input[data-up]', [fileE]);
+await page.waitForFunction(() => document.body.textContent.includes('بانتظار الإنترنت'), null, { timeout: 8000 }).catch(() => {});
+const qE = (await idbQueue(page)).find((x) => x.name === 'PWA-E.jpg') || {};
+ok(qE.docId && !qE.uid, 'invoice E queued offline by 5.2 after the rollback, with no owner (5.2 behaviour)');
+await page.close();
+webDir = DIRNOW;
 await ai([R({ invoice_no: 'PWA-B', date: '2026-12-02', vendor: 'مورد الجوال', amount: '4.250' })]);
 await ctx.setOffline(false);
 page = await open(); await page.waitForSelector('.hero');
-const rowsB = await waitDoc('PWA-B');
-await waitCache(page, '5.2.0', 20000);
-// 5.2 ما يطلب فحص تحديث بنفسه؛ المتصفح يفحص sw.js دورياً. هنا نسوي نفس الفحص اللي يسويه المتصفح (registration.update)
-const before = JSON.stringify(await cacheKeys(page));
-console.log(`NOTE after rollback, before the browser's update check: page runs app.js?v=${await runsApp(page)}, cache ${before}`);
-await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}));
-await waitCache(page, '5.2.0', 20000);
-// المستخدم يسكّر التطبيق ويفتحه (النسخة القديمة تخلّص طلباتها الجارية وتسلّم)
-await page.close(); page = await open(); await page.waitForSelector('.hero');
+const reUp = await waitCache(page, VER, 30000);
 await reloadP(page); await page.waitForSelector('.hero');
-await waitCache(page, '5.2.0');
-{ const ck = await cacheKeys(page), ra = await runsApp(page);
-  if (ck.length !== 1 || ck[0] !== 'kaydly-5.2.0') console.log('DIAG', JSON.stringify(await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); const sw = await (await fetch('sw.js', { cache: 'no-store' })).text(); return { a: r && r.active && r.active.state, w: r && r.waiting && r.waiting.state, i: r && r.installing && r.installing.state, swHead: sw.slice(0, 120) }; })));
-  ok(JSON.stringify(ck) === '["kaydly-5.2.0"]' && ra === '5.2.0', `real rollback to the 5.2 files: back to cache kaydly-5.2.0 and app.js?v=5.2.0 (${JSON.stringify(ck)} ${ra})`); }
-ok(rowsB.length === 1 && rowsB[0].id === qB.docId && rowsB[0].img_hash === sha(fileB.buffer), 'invoice B queued in 5.3.3 before the rollback: saved exactly once by 5.2, same identity and fingerprint');
+ok(reUp && JSON.stringify(await cacheKeys(page)) === `["kaydly-${VER}"]` && (await runsApp(page)) === VER, `back to ${VER} by itself after the rollback`);
+const rowsB = await waitDoc('PWA-B');
+ok(rowsB.length === 1 && rowsB[0].id === qB.docId && rowsB[0].img_hash === sha(fileB.buffer) && rowsB[0].created_by === owner, `B (pending through the rollback) saved exactly once by ${VER}, same identity, fingerprint and owner`);
+await new Promise((r) => setTimeout(r, 3000));
+const qzE = await idbQueue2(page, 'quarantine');
+ok((await db.query('select 1 from documents where id = $1', [qE.docId])).rows.length === 0 && qzE.some((x) => x.docId === qE.docId && x.hash === sha(fileE.buffer)),
+  `E (ownerless, from 5.2) is quarantined by ${VER}: not uploaded under anyone, kept with its identity and fingerprint`);
+await ai([R({ invoice_no: 'PWA-E', date: '2026-12-05', vendor: 'مورد الجوال', amount: '0.900' })]);
+await page.click('.fab'); await page.setInputFiles('.drop input[data-up]', [fileE]);
+const rowsE = await waitDoc('PWA-E');
+ok(rowsE.length === 1 && rowsE[0].id === qE.docId && rowsE[0].created_by === owner && rowsE[0].img_hash === sha(fileE.buffer), 'the owner re-selects the same original: E saved once with its 5.2 identity');
 
 // 12) لكل فاتورة: سجل واحد، أصل واحد، خصم واحد
 await new Promise((r) => setTimeout(r, 1500));
 const files = (await (await fetch(UP + '/_test/state')).json()).files.filter((f) => f.startsWith('docs/' + ws + '/'));
-const docs = (await db.query("select doc_no, image_path from documents where workspace_id = $1 and doc_no in ('PWA-A', 'PWA-B', 'PWA-C')", [ws])).rows;
+const docs = (await db.query("select doc_no, image_path from documents where workspace_id = $1 and doc_no in ('PWA-A', 'PWA-B', 'PWA-C', 'PWA-D', 'PWA-E')", [ws])).rows;
 const scans = (await db.query('select coalesce(sum(scans), 0)::int n from usage_monthly where workspace_id = $1', [ws])).rows[0].n;
 const keys = (await db.query("select count(*)::int n from scan_keys where workspace_id = $1", [ws])).rows[0].n;
-ok(docs.length === 3 && docs.every((d) => d.image_path && files.includes('docs/' + d.image_path)), 'each invoice has its record and its original file');
-ok(files.length === 3, `exactly 3 original files stored, no orphans or copies (${files.length})`);
-ok(scans === 3 && keys === 3, `charged once per invoice: ${scans} reads, ${keys} idempotency keys`);
+ok(docs.length === 5 && docs.every((d) => d.image_path && files.includes('docs/' + d.image_path)), 'each invoice has its record and its original file');
+ok(files.length === 5, `exactly 5 original files stored, no orphans or copies (${files.length})`);
+ok(scans === 5 && keys === 5, `charged once per invoice: ${scans} reads, ${keys} idempotency keys`);
 ok(errors.length === 0, 'no page errors: ' + errors.slice(0, 3).join(' | '));
 await page.screenshot({ path: `${OUT}/pwa-after.png` });
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close(); server.close(); await db.end();
-fs.rmSync(certDir, { recursive: true, force: true }); fs.rmSync(W52, { recursive: true, force: true });
+fs.rmSync(certDir, { recursive: true, force: true }); fs.rmSync(W52, { recursive: true, force: true }); fs.rmSync(W533, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

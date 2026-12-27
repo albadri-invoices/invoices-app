@@ -141,7 +141,7 @@ const relTime = t => {
   if (h < 48) return T("أمس"); return fmtD(new Date(t).toISOString().slice(0, 10));
 };
 const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
-const APP_VER = '5.3.3';
+const APP_VER = '5.3.4';
 const isOwner = () => S.role === 'owner';
 const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) return ''; const p = S.props.find(x => x.id === u.property_id); return (p ? p.name + ' – ' : '') + u.name; };
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
