@@ -56,11 +56,12 @@ export function runQuery(rows: Row[], q: Query) {
     (!q.text || [r.description, r.party, r.tenant, r.contract_no, r.account_no, r.unit, r.property].some((x) => has(x, q.text)))
   );
   const totals: Record<string, number> = {};
-  let vat = 0;
+  // الضريبة لكل عملة لحالها (ما نجمع ريال على دولار)
+  const vat: Record<string, number> = {};
   for (const r of list) {
     if (r.amount == null) continue;
     totals[r.currency] = r3((totals[r.currency] || 0) + r.amount);
-    if (r.vat_amount) vat = r3(vat + r.vat_amount);
+    if (r.vat_amount) vat[r.currency] = r3((vat[r.currency] || 0) + r.vat_amount);
   }
   let groups: Array<{ key: string; count: number; totals: Record<string, number> }> | undefined;
   if (q.group_by && q.group_by !== "none") {
@@ -89,7 +90,7 @@ export function runQuery(rows: Row[], q: Query) {
     q.sort === "amount_desc" ? (b.amount || 0) - (a.amount || 0)
     : q.sort === "date_asc" ? String(a.date).localeCompare(String(b.date)) : String(b.date).localeCompare(String(a.date)));
   return {
-    count: list.length, totals, vat_total: vat || undefined, groups,
+    count: list.length, totals, vat_total: Object.keys(vat).length ? vat : undefined, groups,
     rows: sorted.slice(0, 25).map((r) => ({
       id: r.id, kind: r.kind, date: r.date, direction: r.direction, party: r.party || r.tenant, description: r.description,
       amount: r.amount, currency: r.currency, unit: r.unit, property: r.property, warranty_until: r.warranty_until || undefined,

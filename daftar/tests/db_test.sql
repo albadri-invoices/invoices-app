@@ -82,7 +82,8 @@ select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_
   like 'PT409%', 'نفس الرقم الضريبي = نفس المورد حتى لو الاسم مكتوب بلغة ثانية');
 insert into public.documents (workspace_id, kind, doc_no, doc_date, amount, party, vat_no, doc_subtype) values (:'w1', 'invoice', 'T-9', '2026-03-07', 105, 'Lulu Hypermarket', 'OM1100012345', 'credit_note');
 select pg_temp.ok(true, 'الإشعار الدائن بنفس الرقم ما يعتبر تكرار للفاتورة');
-select pg_temp.ok((select direction from public.documents where doc_no = 'T-9' and doc_subtype = 'credit_note') = 'in', 'الإشعار الدائن يُحسب دخل (ينقص المصاريف)');
+select pg_temp.ok((select direction from public.documents where doc_no = 'T-9' and doc_subtype = 'credit_note') = 'out', 'الإشعار الدائن مو دخل نقدي: يبقى في المصاريف');
+select pg_temp.ok((select l.amount from public.ledger l join public.documents d on d.id = l.id where d.doc_no = 'T-9' and d.doc_subtype = 'credit_note') = -105, 'الإشعار الدائن ينقص المصاريف في الدفتر (بالسالب)');
 delete from public.documents where doc_no = 'T-9' and doc_subtype = 'credit_note';
 insert into public.documents (workspace_id, kind, doc_no, doc_date, amount) values (:'w1', 'invoice', '202', '2026-03-02', 80);
 select pg_temp.ok(true, 'يقبل نفس الرقم بمبلغ مختلف');
@@ -351,12 +352,121 @@ select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w2', '2027-0
 insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount) values (:'w1', 'invoice', 'D-1', 'مورد مكرر', current_date - 5, 33);
 insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount) values (:'w1', 'invoice', 'D-2', 'مورد  مكرر', current_date - 2, 33) returning id as dd2 \gset
 select pg_temp.ok((select n from public.alerts where alert = 'dup_amount' and doc_id = :'dd2') = 3, 'تنبيه نفس المبلغ لنفس المورد يشتغل بالطريقة السريعة');
-reset role;
+select pg_temp.ok((select currency from public.alerts where alert = 'dup_amount' and doc_id = :'dd2') = 'OMR', 'التنبيه يحمل عملة مستنده');
+
+-- ===== 5.3.1 (1) العملات =====
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency) values (:'w1', 'invoice', 'D-3', 'مورد مكرر', current_date - 1, 33, 'USD') returning id as dd3 \gset
+select pg_temp.ok(not exists (select 1 from public.alerts where alert = 'dup_amount' and doc_id = :'dd3'), '33 دولار ما تتطابق مع 33 ريال في تنبيه المبلغ المكرر');
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, currency_confirmed)
+  values (:'w1', 'invoice', 'CUR-1', 'مورد عملة', '2026-06-10', 50, 'OMR', false) returning id as cu1 \gset
+select pg_temp.ok((select needs_review and 'العملة غير مؤكدة' = any(review_reasons) from public.documents where id = :'cu1'), 'العملة غير المؤكدة تروح للمراجعة');
+select pg_temp.ok(not exists (select 1 from public.ledger where id = :'cu1'), 'العملة غير المؤكدة ما تدخل الدفتر والمجاميع');
+update public.documents set currency = 'AED' where id = :'cu1';
+select pg_temp.ok((select currency_confirmed and not ('العملة غير مؤكدة' = any(review_reasons)) from public.documents where id = :'cu1')
+  and (select currency from public.ledger where id = :'cu1') = 'AED', 'لما المستخدم يحدد العملة: تتأكد وتدخل المجاميع بعملتها');
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, currency_confirmed)
+  values (:'w1', 'invoice', 'CUR-2', 'مورد عملة', '2026-06-11', 60, 'OMR', false) returning id as cu2 \gset
+update public.documents set reviewed = true where id = :'cu2';
+select pg_temp.ok((select currency_confirmed from public.documents where id = :'cu2'), 'تعليم «تمت المراجعة» يأكد العملة المعروضة');
+
+-- ===== 5.3.1 (3) المرتجعات =====
+insert into public.documents (workspace_id, kind, doc_no, party, vat_no, doc_date, amount, vat_amount, net_amount)
+  values (:'w1', 'invoice', 'CN-INV-1', 'مورد المرتجع', 'OM1100099999', '2026-06-01', 105, 5, 100) returning id as cninv \gset
+insert into public.documents (workspace_id, kind, doc_subtype, doc_no, ref_no, party, vat_no, doc_date, amount, vat_amount, net_amount)
+  values (:'w1', 'invoice', 'credit_note', 'CN-1', 'CN-INV-1', 'مورد المرتجع', 'OM1100099999', '2026-06-05', -21, -1, -20) returning id as cn1 \gset
+select pg_temp.ok((select amount = 21 and vat_amount = 1 and net_amount = 20 from public.documents where id = :'cn1'), 'المرتجع بمبلغ سالب ينحفظ موجب (ما تنقلب الإشارة مرتين)');
+select pg_temp.ok((select direction = 'out' and linked_id = :'cninv' from public.documents where id = :'cn1'), 'المرتجع مو دخل، ومربوط بالفاتورة الأصلية');
+select pg_temp.ok((select sum(amount) from public.ledger where id in (:'cninv', :'cn1')) = 84
+  and not exists (select 1 from public.ledger where id in (:'cninv', :'cn1') and direction = 'in'), 'الدفتر: مصروف صافي 84 وما فيه دخل نقدي');
+insert into public.documents (workspace_id, kind, doc_subtype, doc_no, ref_no, party, doc_date, amount, currency)
+  values (:'w1', 'invoice', 'credit_note', 'CN-2', 'CN-INV-1', 'مورد المرتجع', '2026-06-06', 10, 'USD') returning id as cn2 \gset
+select pg_temp.ok((select link_issue like 'عملة المرتجع تختلف%' and needs_review from public.documents where id = :'cn2'), 'مرتجع بعملة غير الفاتورة: مراجعة');
+insert into public.documents (workspace_id, kind, doc_subtype, doc_no, ref_no, party, doc_date, amount)
+  values (:'w1', 'invoice', 'credit_note', 'CN-3', 'NOPE-9', 'مورد المرتجع', '2026-06-06', 5) returning id as cn3 \gset
+select pg_temp.ok((select linked_id is null and link_issue like 'ما لقيت الفاتورة الأصلية%' from public.documents where id = :'cn3'), 'مرتجع لفاتورة غير موجودة: مراجعة');
+
+-- سند دفع لفاتورة مشتريات
+insert into public.documents (workspace_id, kind, doc_no, ref_no, party, doc_date, paid_amount)
+  values (:'w1', 'receipt', 'PAY-1', 'CN-INV-1', 'مورد المرتجع', '2026-06-20', 40) returning id as pay1 \gset
+select pg_temp.ok((select linked_id = :'cninv' and link_issue is null and direction = 'none' from public.documents where id = :'pay1'), 'سند الدفع ينربط بفاتورته ولا ينحسب مصروف مرتين');
+insert into public.documents (workspace_id, kind, doc_no, ref_no, party, doc_date, paid_amount, currency)
+  values (:'w1', 'receipt', 'PAY-2', 'CN-INV-1', 'مورد المرتجع', '2026-06-21', 40, 'USD') returning id as pay2 \gset
+select pg_temp.ok((select linked_id is null and link_issue like 'عملة السند تختلف%' from public.documents where id = :'pay2'), 'سند بعملة ثانية ما ينحسب دفعة للفاتورة');
+
+-- ===== 5.3.1 (6) الإيجارات =====
+insert into public.units (workspace_id, property_id, name) values (:'w1', :'pa', 'A-2') returning id as ua2 \gset
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id)
+  values (:'w1', 'lease', 'OLD-1', 'مستأجر قديم', '2025-01-01', '2025-12-31', 100, :'ua2') returning id as lold \gset
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date)
+  values (:'w1', 'receipt', 'rent', 'R-OLD', 'OLD-1', 100, '2026-05-10') returning id as rold \gset
+select pg_temp.ok((select linked_id is null and link_issue = 'تاريخ السند بعد نهاية العقد' from public.documents where id = :'rold'), 'سند بعد نهاية العقد: ما ينخصم منه، مراجعة');
+insert into public.documents (workspace_id, kind, contract_no, cancel_date) values (:'w1', 'lease_cancel', 'B-300', '2027-02-28');
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date)
+  values (:'w1', 'receipt', 'rent', 'R-AFTER', 'B-300', 300, '2027-06-01') returning id as raft \gset
+select pg_temp.ok((select linked_id is null and link_issue = 'تاريخ السند بعد إلغاء العقد' from public.documents where id = :'raft'), 'سند بعد إلغاء العقد: مراجعة');
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date, currency)
+  values (:'w1', 'receipt', 'rent', 'R-USD', 'A-200', 200, '2026-12-05', 'USD') returning id as rusd \gset
+select pg_temp.ok((select linked_id is null and link_issue like 'عملة السند تختلف عن عملة العقد%' from public.documents where id = :'rusd'), 'سند إيجار بالدولار لعقد بالريال: ما ينحسب، مراجعة');
+select pg_temp.ok((select paid_amount from public.rent_schedule_asof(:'w1', '2026-12-31') where lease_id = :'la' and installment = 1) = 0, 'وما أثّر على جدول العقد');
+-- عقدين متداخلين لنفس الوحدة: ما نختار
+insert into public.units (workspace_id, property_id, name) values (:'w1', :'pa', 'A-3') returning id as ua3 \gset
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id)
+  values (:'w1', 'lease', 'OV-1', 'شريك 1', '2026-01-01', '2026-12-31', 100, :'ua3');
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id)
+  values (:'w1', 'lease', 'OV-2', 'شريك 2', '2026-06-01', '2027-05-31', 120, :'ua3');
+insert into public.documents (workspace_id, kind, service, doc_no, paid_amount, doc_date, unit_id)
+  values (:'w1', 'receipt', 'rent', 'R-OV', 100, '2026-07-01', :'ua3') returning id as rov \gset
+select pg_temp.ok((select linked_id is null and link_issue like 'أكثر من عقد للوحدة%' from public.documents where id = :'rov'), 'عقدين متداخلين: يطلب يختار العقد بدل التخمين');
+update public.documents set unit_id = :'ua3', link_manual = true where id = :'rov';
+select pg_temp.ok((select linked_id is null and link_issue like 'أكثر من عقد للوحدة%' from public.documents where id = :'rov'), 'وحتى بعد اختيار الوحدة يدوياً');
+-- تخصيص الدفعة لشهرها: سند فبراير ما يسدد يناير
+insert into public.units (workspace_id, property_id, name) values (:'w1', :'pa', 'A-4') returning id as ua4 \gset
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id)
+  values (:'w1', 'lease', 'AL-1', 'مستأجر التخصيص', '2026-01-01', '2026-12-31', 100, :'ua4') returning id as lal \gset
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date, bill_month)
+  values (:'w1', 'receipt', 'rent', 'R-FEB', 'AL-1', 100, '2026-02-03', '2026-02-01');
+select pg_temp.ok((select string_agg(status, ',' order by installment) from public.rent_schedule_asof(:'w1', '2026-02-28') where lease_id = :'lal' and installment <= 2) = 'late,paid',
+  'سند فبراير يروح لقسط فبراير، ويناير يبقى متأخر');
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date)
+  values (:'w1', 'receipt', 'rent', 'R-FREE', 'AL-1', 150, '2026-03-02');
+select pg_temp.ok((select string_agg(status || ':' || paid_amount::numeric(10,0), ',' order by installment) from public.rent_schedule_asof(:'w1', '2026-03-31') where lease_id = :'lal' and installment <= 3)
+  = 'paid:100,paid:100,late:50', 'سند بدون شهر يسدد الأقدم: يناير ثم مارس 50 (متأخر لأنه ناقص)');
+select pg_temp.ok((select string_agg(status, ',' order by installment) from public.rent_schedule_asof(:'w1', '2026-02-28') where lease_id = :'lal' and installment <= 2) = 'late,paid',
+  'والتقرير التاريخي لفبراير ما تغيّر بسند مارس');
+
+-- ===== 5.3.1 (7) منع التكرار =====
+insert into public.documents (workspace_id, kind, doc_no, party, vat_no, doc_date, amount) values (:'w1', 'invoice', 'VK-1', 'مورد عُمان', 'OM1234567890', '2026-04-01', 50);
+insert into public.documents (workspace_id, kind, doc_no, party, vat_no, doc_date, amount) values (:'w1', 'invoice', 'VK-1', 'مورد السعودية', 'SA1234567890', '2026-04-01', 50);
+select pg_temp.ok(true, 'رقمين ضريبيين بنفس الأرقام وحروف دولة مختلفة: موردين مختلفين');
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount) values (:'w1', 'invoice', 'LN-1', 'شركة الخليج للتجارة والمقاولات العامة فرع مسقط', '2026-04-02', 70);
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount) values (:'w1', 'invoice', 'LN-1', 'شركة الخليج للتجارة والمقاولات العامة فرع صلالة', '2026-04-02', 70);
+select pg_temp.ok(true, 'اسمين يبدون بنفس أول 20 حرف: موردين مختلفين');
+insert into public.documents (workspace_id, kind, party, doc_date, amount) values (:'w1', 'invoice', 'بقالة الحي', '2026-04-03', 4.5) returning id as nn1 \gset
+insert into public.documents (workspace_id, kind, party, doc_date, amount) values (:'w1', 'invoice', 'بقالة الحي', '2026-04-03', 4.5) returning id as nn2 \gset
+select pg_temp.ok((select needs_review and 'قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة' = any(review_reasons) from public.documents where id = :'nn2')
+  and (select count(*) from public.documents where id in (:'nn1', :'nn2')) = 2, 'مستند بدون رقم بنفس المبلغ: ينحفظ ويروح للمراجعة بدل الرفض');
+insert into public.documents (workspace_id, kind, party, doc_date, amount, currency) values (:'w1', 'invoice', 'بقالة الحي', '2026-04-03', 4.5, 'AED') returning id as nn3 \gset
+select pg_temp.ok((select not needs_review from public.documents where id = :'nn3'), 'بعملة ثانية: ما يعتبر تكرار');
+insert into public.documents (workspace_id, kind, doc_subtype, party, doc_date, amount) values (:'w1', 'invoice', 'credit_note', 'بقالة الحي', '2026-04-03', 4.5) returning id as nn4 \gset
+select pg_temp.ok((select not ('قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة' = any(review_reasons)) from public.documents where id = :'nn4'), 'بنوع ثاني (مرتجع): ما يعتبر تكرار');
+select pg_temp.ok(pg_temp.err(format($q$insert into public.documents (workspace_id, kind, party, doc_date, amount, img_hash) values (%L, 'invoice', 'x', '2026-04-03', 1, (select img_hash from public.documents where id = %L))$q$, :'w1', :'bill1')) like 'PT409%نفس الصورة%', 'نفس الأصل مرة ثانية: يرفض (بدون تكرار)');
+select pg_temp.ok(pg_temp.err('select count(*) from public.v53_key_report') like '42501%', 'تقرير إعادة بناء المفاتيح مقفول عن المستخدمين');
+
+-- ===== 5.3.1 (8) موظف بصلاحية محدودة =====
+select pg_temp.login(:'ali', 'ali@test.om');
+update public.members set perms = jsonb_build_object('upload', true, 'services', jsonb_build_array('utilities')) where workspace_id = :'w1' and user_id = :'omar';
+set role authenticated;
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok((select count(*) from public.dup_amount_prev(:'w1', gen_random_uuid(), 33, 'OMR', current_date, now(), 'مورد مكرر')) = 0, 'موظف الكهرباء والماء ما يشوف فواتير المشتريات عبر دالة التنبيه');
+select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w1', '2026-12-31')) = 0, 'ولا جدول الإيجارات التاريخي');
+select pg_temp.ok(not exists (select 1 from public.alerts where alert in ('dup_amount', 'rent_late', 'lease_ending')), 'ولا تنبيهات الإيجار والمشتريات');
+select pg_temp.ok(not exists (select 1 from public.ledger where kind not in ('electricity', 'water')), 'ولا حركاتها في الدفتر');
+select pg_temp.login(:'ali', 'ali@test.om');
+update public.members set perms = null where workspace_id = :'w1' and user_id = :'omar';
 select pg_temp.login(:'sara', 'sara@test.om');
 select pg_temp.ok((select count(*) from public.members where workspace_id = :'w1' and user_id = :'sara') = 0, 'سارة مو عضو في مساحة علي');
-select pg_temp.ok((select count(*) from public.dup_amount_prev(:'w1', gen_random_uuid(), 33, current_date, now(), 'مورد مكرر')) = 0, 'غير العضو ما يقدر يستعلم عن فواتير مساحة ثانية');
-reset role;
-select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok((select count(*) from public.dup_amount_prev(:'w1', gen_random_uuid(), 33, 'OMR', current_date, now(), 'مورد مكرر')) = 0, 'غير العضو ما يقدر يستعلم عن فواتير مساحة ثانية');
+select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w1', '2026-12-31')) = 0 and (select count(*) from public.ledger where workspace_id = :'w1') = 0, 'ولا إيجاراتها ولا دفترها');
 reset role;
 
 -- ===== حذف الحساب =====

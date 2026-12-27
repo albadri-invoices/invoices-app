@@ -1,43 +1,53 @@
--- نسخة 5.3: إصلاحات سلامة البيانات (إضافات فقط، ما ينحذف أي مستند)
--- 1) حقول الفاتورة: المبلغ قبل الضريبة، المتبقي، تاريخ الاستحقاق، نوع المستند (فاتورة / إشعار دائن / مدين)
--- 2) كشف التكرار: رقم الفاتورة + المبلغ صار مربوط بالمورد والعملة (موردين مختلفين بنفس الرقم ما يترفضون)
--- 3) لما تتغيّر وحدة سند الإيجار يدوياً، ينربط بعقد الوحدة الجديدة بدل ما يبقى على العقد القديم
--- 4) جدول الإيجار في تاريخ محدد (تقرير تاريخي)
+-- نسخة 5.3: إصلاحات سلامة البيانات. ما ينحذف أي مستند ولا أي عمود.
+-- يغيّر: أعمدة جديدة، دوال التكرار، عرض جدول الإيجار، عرض التنبيهات، عرض الدفتر، ويعيد بناء جدول مفاتيح التكرار المساعد.
+-- التراجع: supabase/rollback/20261226000001_v53_down.sql (مجرّب في tests/migration-test.sh)
 
+-- ============ 1) أعمدة جديدة ============
 alter table public.documents
   add column if not exists net_amount numeric(14, 3),
   add column if not exists balance_due numeric(14, 3),
   add column if not exists due_date date,
-  add column if not exists doc_subtype text;
+  add column if not exists doc_subtype text,
+  -- false = العملة مخمّنة (مو مكتوبة أو غير مدعومة): المستند ما يدخل المجاميع لين يأكدها المستخدم
+  add column if not exists currency_confirmed boolean not null default true;
 do $$ begin
   alter table public.documents add constraint documents_doc_subtype_check
     check (doc_subtype is null or doc_subtype in ('invoice', 'credit_note', 'debit_note', 'receipt'));
 exception when duplicate_object then null; end $$;
-grant insert (net_amount, balance_due, due_date, doc_subtype), update (net_amount, balance_due, due_date, doc_subtype)
-  on public.documents to authenticated;
+grant insert (net_amount, balance_due, due_date, doc_subtype, currency_confirmed),
+  update (net_amount, balance_due, due_date, doc_subtype, currency_confirmed) on public.documents to authenticated;
 
--- هوية المورد: الرقم الضريبي إذا موجود، وإلا اسمه
+-- ============ 2) هوية المورد ومفاتيح التكرار ============
+-- الرقم الضريبي كامل بحروفه (OM1100012345 غير SA1100012345)، وإلا الاسم كامل بعد التوحيد (مو أول 20 حرف)
 create or replace function public.vendor_key(d public.documents) returns text
 language sql immutable as $$
-  select coalesce(nullif(regexp_replace(coalesce(d.vat_no, ''), '\D', '', 'g'), ''),
-                  left(public.norm_ar(coalesce(d.party, '')), 20))
+  select coalesce(nullif(upper(regexp_replace(coalesce(d.vat_no, ''), '[^0-9A-Za-z]', '', 'g')), ''),
+                  nullif('n:' || md5(public.norm_ar(coalesce(d.party, ''))), 'n:' || md5('')), '')
 $$;
 
+-- نفس المورد؟ الرقم الضريبي إذا موجود في الاثنين، وإلا الاسم. بدون أي معلومة عن المورد في الجديد: نقبل
+create or replace function public.same_vendor(a public.documents, b public.documents) returns boolean
+language sql immutable as $$
+  select case
+    when coalesce(b.vat_no, '') = '' and coalesce(b.party, '') = '' then true
+    when coalesce(a.vat_no, '') <> '' and coalesce(b.vat_no, '') <> '' then public.vendor_key(a) = public.vendor_key(b)
+    else public.norm_ar(coalesce(a.party, '')) = public.norm_ar(coalesce(b.party, '')) end
+$$;
+
+-- مفاتيح «رفض أكيد» فقط. الحالات غير الأكيدة (بدون رقم مستند) صارت تنبيه مراجعة بدل رفض.
 create or replace function public.doc_keys_for(d public.documents) returns text[]
 language plpgsql immutable as $$
 declare n text := public.norm_no(d.doc_no); c text := public.norm_no(d.contract_no);
   a text := public.norm_acct(coalesce(nullif(d.account_no, ''), d.consumer_no));
-  b text := case when d.amount is null then null else round(d.amount * 1000)::bigint::text end;
-  v text := public.vendor_key(d);
+  b text := case when d.amount is null then null else round(abs(d.amount) * 1000)::bigint::text end;
   t text := coalesce(nullif(d.doc_subtype, ''), 'invoice');
   k text[] := '{}';
 begin
   if d.img_hash is not null and d.img_hash <> '' then k := k || ('img|' || d.img_hash); end if;
   case d.kind
     when 'invoice', 'warranty', 'other' then
-      if n <> '' and b is not null then k := k || ('inv2|' || v || '|' || t || '|' || n || '|' || b || '|' || coalesce(d.currency, ''));
-      elsif n = '' and d.doc_date is not null and b is not null and d.amount > 0 then
-        k := k || ('inv0|' || d.doc_date || '|' || b || '|' || left(public.norm_ar(coalesce(d.party, d.description)), 12));
+      if n <> '' and b is not null then
+        k := k || ('inv2|' || public.vendor_key(d) || '|' || t || '|' || n || '|' || b || '|' || coalesce(d.currency, ''));
       end if;
     when 'electricity', 'water' then
       if a <> '' and d.bill_month is not null then k := k || ('ut|' || d.kind || '|' || a || '|' || to_char(d.bill_month, 'YYYY-MM')); end if;
@@ -47,10 +57,7 @@ begin
     when 'lease_cancel' then
       if c <> '' then k := k || ('lc|' || c || '|' || coalesce(d.cancel_date::text, '')); end if;
     when 'receipt' then
-      if n <> '' then k := k || ('rc|' || coalesce(d.service, '') || '|' || n);
-      elsif d.doc_date is not null and d.paid_amount is not null then
-        k := k || ('rc0|' || d.doc_date || '|' || round(d.paid_amount * 1000)::bigint || '|' || left(public.norm_ar(coalesce(d.tenant, d.account_no, '')), 12));
-      end if;
+      if n <> '' then k := k || ('rc|' || coalesce(d.service, '') || '|' || n); end if;
   end case;
   return k;
 end $$;
@@ -71,120 +78,287 @@ language sql immutable as $$
     else 'المستند موجود من قبل' end
 $$;
 
--- نحدّث مفاتيح الفواتير القديمة للصيغة الجديدة (المفاتيح جدول مساعد، المستندات ما تتغير)
-delete from public.doc_keys where key like 'inv|%';
-insert into public.doc_keys (workspace_id, key, document_id)
-select d.workspace_id, k, d.id
-from public.documents d cross join lateral unnest(public.doc_keys_for(d)) as k
-where k like 'inv2|%'
-on conflict do nothing;
-
--- سند إيجار تغيّرت وحدته يدوياً: نربطه بعقد الوحدة الجديدة (أو نطلب مراجعة) بدل ما يخصم من عقد وحدة ثانية
-create or replace function public.documents_relink() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare l public.documents; cur public.documents;
+-- إعادة بناء المفاتيح مع تقرير بأي تعارض (الجدول مقفول عن المستخدمين؛ للمراجعة قبل وبعد التحديث)
+create table if not exists public.v53_key_report (
+  at timestamptz not null default now(), document_id uuid, workspace_id uuid, key text, conflict_with uuid, note text);
+alter table public.v53_key_report enable row level security;
+revoke all on public.v53_key_report from anon, authenticated;
+do $$
+declare r record; o uuid;
 begin
-  if new.kind <> 'receipt' or coalesce(new.service, '') <> 'rent' or not new.link_manual or new.unit_id is null then return new; end if;
-  if tg_op = 'UPDATE' and new.unit_id is not distinct from old.unit_id and new.linked_id is not distinct from old.linked_id then return new; end if;
-  if new.linked_id is not null then
-    select * into cur from public.documents where id = new.linked_id;
-    if cur.kind = 'lease' and cur.unit_id is not distinct from new.unit_id then return new; end if;
+  insert into public.v53_key_report (note, key) select 'removed_keys', split_part(key, '|', 1) || ':' || count(*) from public.doc_keys
+    where key like 'inv|%' or key like 'inv0|%' or key like 'rc0|%' group by split_part(key, '|', 1);
+  delete from public.doc_keys where key like 'inv|%' or key like 'inv0|%' or key like 'rc0|%';
+  for r in select d.workspace_id, d.id, k from public.documents d cross join lateral unnest(public.doc_keys_for(d)) as k
+           where k like 'inv2|%' order by d.created_at, d.id loop
+    select document_id into o from public.doc_keys where workspace_id = r.workspace_id and key = r.k;
+    if found then
+      if o <> r.id then insert into public.v53_key_report (document_id, workspace_id, key, conflict_with, note) values (r.id, r.workspace_id, r.k, o, 'conflict'); end if;
+    else
+      insert into public.doc_keys (workspace_id, key, document_id) values (r.workspace_id, r.k, r.id);
+    end if;
+  end loop;
+  insert into public.v53_key_report (note, key) select 'inv2_keys', count(*)::text from public.doc_keys where key like 'inv2|%';
+end $$;
+
+-- ============ 3) قواعد 5.3 عند كل حفظ ============
+-- (تشتغل بعد documents_before وقبل documents_zcategory حسب ترتيب الأسماء)
+create or replace function public.documents_v53() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare l public.documents; c int; why text; reasons text[] := coalesce(new.review_reasons, '{}');
+  rd date := coalesce(new.doc_date, (now() at time zone 'utc')::date); cancel date;
+begin
+  -- العملة: تتأكد لما المستخدم يغيّرها أو يعلّم المستند «تمت المراجعة»
+  if tg_op = 'UPDATE' and not new.currency_confirmed
+     and (new.currency is distinct from old.currency or (new.reviewed and not old.reviewed)) then
+    new.currency_confirmed := true;
   end if;
-  select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
-    and (new.doc_date is null or new.doc_date between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31)
-    order by x.start_date desc limit 1;
-  if l.id is not null then
-    new.linked_id := l.id; new.link_issue := null;
-    new.link_note := 'إيجار' || coalesce(' من ' || l.tenant, '') || coalesce(' · عقد ' || l.contract_no, '');
-  else
-    new.linked_id := null; new.link_note := null;
-    new.link_issue := 'ما لقيت عقد إيجار للوحدة المختارة في تاريخ السند، راجع الربط';
+  if not new.currency_confirmed and not ('العملة غير مؤكدة' = any(reasons)) then reasons := reasons || 'العملة غير مؤكدة'::text; end if;
+  if new.currency_confirmed then reasons := array_remove(reasons, 'العملة غير مؤكدة'); end if;
+
+  -- الإشعار الدائن: المبالغ تنحفظ موجبة دائماً، والإشارة تنحسب في التقارير (ما تنقلب مرتين)
+  if new.kind = 'invoice' and new.doc_subtype = 'credit_note' then
+    new.amount := abs(new.amount); new.vat_amount := abs(new.vat_amount); new.net_amount := abs(new.net_amount);
+    -- ينقص المصاريف والضريبة، مو دخل نقدي
+    if not new.direction_manual then new.direction := 'out'; end if;
+    if not new.link_manual then
+      new.linked_id := null; new.link_issue := null;
+      if public.norm_no(new.ref_no) <> '' then
+        select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice' and x.id <> new.id
+          and coalesce(x.doc_subtype, 'invoice') = 'invoice' and public.norm_no(x.doc_no) = public.norm_no(new.ref_no)
+          and public.same_vendor(x, new);
+        if c = 1 then
+          select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice' and x.id <> new.id
+            and coalesce(x.doc_subtype, 'invoice') = 'invoice' and public.norm_no(x.doc_no) = public.norm_no(new.ref_no)
+            and public.same_vendor(x, new);
+          new.linked_id := l.id; new.link_note := 'مرتجع للفاتورة ' || coalesce(l.doc_no, '');
+          if l.currency is distinct from new.currency then new.link_issue := 'عملة المرتجع تختلف عن عملة الفاتورة الأصلية'; end if;
+        elsif c > 1 then new.link_issue := 'أكثر من فاتورة بنفس الرقم ' || new.ref_no || '، اختر الأصلية';
+        else new.link_issue := 'ما لقيت الفاتورة الأصلية رقم ' || new.ref_no;
+        end if;
+      end if;
+    end if;
   end if;
+
+  -- سند دفع لفاتورة مشتريات (مو كهرباء/ماء/إيجار): ينربط بالفاتورة إذا رقمها مكتوب
+  if new.kind = 'receipt' and coalesce(new.service, 'other') = 'other' and not new.link_manual and new.linked_id is null
+     and public.norm_no(new.ref_no) <> '' then
+    select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice'
+      and coalesce(x.doc_subtype, 'invoice') in ('invoice', 'debit_note') and public.norm_no(x.doc_no) = public.norm_no(new.ref_no);
+    if c = 1 then
+      select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'invoice'
+        and coalesce(x.doc_subtype, 'invoice') in ('invoice', 'debit_note') and public.norm_no(x.doc_no) = public.norm_no(new.ref_no);
+      if l.currency is distinct from new.currency then new.link_issue := 'عملة السند تختلف عن عملة الفاتورة، ما انحسب دفعة';
+      else new.linked_id := l.id; new.link_issue := null; new.link_note := 'دفعة للفاتورة ' || coalesce(l.doc_no, '') || coalesce(' · ' || l.party, '');
+      end if;
+    elsif c > 1 then new.link_issue := 'أكثر من فاتورة بنفس الرقم ' || new.ref_no || '، اختر الصحيحة';
+    end if;
+  end if;
+
+  -- سند الإيجار: ما يخصم من عقد إلا إذا الوحدة والتاريخ والعملة مطابقة. عند الشك: مراجعة
+  if new.kind = 'receipt' and coalesce(new.service, '') = 'rent' then
+    -- غيّر المستخدم الوحدة يدوياً: نختار عقد الوحدة الجديدة
+    if new.link_manual and new.unit_id is not null and (tg_op = 'INSERT' or new.unit_id is distinct from old.unit_id
+       or new.linked_id is null or not exists (select 1 from public.documents x where x.id = new.linked_id and x.kind = 'lease' and x.unit_id = new.unit_id)) then
+      new.linked_id := null; new.link_note := null; new.link_issue := null;
+      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
+        and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
+        and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
+      if c = 1 then
+        select * into l from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
+          and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
+          and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
+        new.linked_id := l.id;
+        new.link_note := 'إيجار' || coalesce(' من ' || l.tenant, '') || coalesce(' · عقد ' || l.contract_no, '');
+      elsif c > 1 then new.link_issue := 'أكثر من عقد للوحدة في تاريخ السند، اختر العقد الصحيح';
+      else new.link_issue := 'ما لقيت عقد إيجار للوحدة المختارة في تاريخ السند، راجع الربط';
+      end if;
+    end if;
+    -- الربط الآلي بالوحدة: لو فيه أكثر من عقد للوحدة في تاريخ السند، ما نختار
+    if not new.link_manual and new.linked_id is not null and new.unit_id is not null
+       and not exists (select 1 from public.documents x where x.id = new.linked_id
+                       and public.norm_no(new.contract_no) <> '' and public.norm_no(x.contract_no) = public.norm_no(new.contract_no)) then
+      select count(*) into c from public.documents x where x.workspace_id = new.workspace_id and x.kind = 'lease' and x.unit_id = new.unit_id
+        and rd between x.start_date - 31 and coalesce(x.end_date, x.start_date) + 31
+        and not exists (select 1 from public.documents k where k.kind = 'lease_cancel' and k.linked_id = x.id and k.workspace_id = x.workspace_id and k.cancel_date < rd - 31);
+      if c > 1 then new.linked_id := null; new.link_note := null; new.link_issue := 'أكثر من عقد للوحدة في تاريخ السند، اختر العقد الصحيح'; end if;
+    end if;
+    -- تحقق من العقد المربوط (آلياً أو يدوياً)
+    if new.linked_id is not null then
+      select * into l from public.documents where id = new.linked_id;
+      why := null;
+      if l.kind is distinct from 'lease' or l.workspace_id is distinct from new.workspace_id then why := 'السند مربوط بمستند مو عقد إيجار';
+      elsif new.unit_id is not null and l.unit_id is not null and l.unit_id <> new.unit_id then why := 'وحدة السند تختلف عن وحدة العقد';
+      elsif l.currency is distinct from new.currency then why := 'عملة السند تختلف عن عملة العقد، ما انحسب من الإيجار';
+      elsif l.start_date is not null and new.doc_date is not null and new.doc_date < l.start_date - 31 then why := 'تاريخ السند قبل بداية العقد';
+      else
+        select min(x.cancel_date) into cancel from public.documents x where x.kind = 'lease_cancel' and x.linked_id = l.id and x.workspace_id = l.workspace_id;
+        if new.doc_date is not null and new.doc_date > coalesce(least(cancel, l.end_date), cancel, l.end_date) + 31 then
+          why := case when cancel is not null and cancel <= coalesce(l.end_date, cancel) then 'تاريخ السند بعد إلغاء العقد' else 'تاريخ السند بعد نهاية العقد' end;
+        end if;
+      end if;
+      if why is not null then new.linked_id := null; new.link_note := null; new.link_issue := why; end if;
+    end if;
+  end if;
+
+  -- احتمال تكرار بدون رقم مستند: ما نرفض، نطلب مراجعة
+  reasons := array_remove(reasons, 'قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة');
+  if new.kind in ('invoice', 'receipt') and public.norm_no(new.doc_no) = '' and new.doc_date is not null
+     and coalesce(new.amount, new.paid_amount) is not null and exists (
+       select 1 from public.documents x where x.workspace_id = new.workspace_id and x.id <> new.id and x.kind = new.kind
+         and coalesce(x.doc_subtype, '') = coalesce(new.doc_subtype, '') and x.doc_date = new.doc_date and x.currency = new.currency
+         and coalesce(x.amount, x.paid_amount) = coalesce(new.amount, new.paid_amount)
+         and public.norm_ar(coalesce(x.party, x.tenant, x.account_no, '')) = public.norm_ar(coalesce(new.party, new.tenant, new.account_no, ''))) then
+    reasons := reasons || 'قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة'::text;
+  end if;
+  new.review_reasons := reasons;
   return new;
 end $$;
-drop trigger if exists documents_relink on public.documents;
-create trigger documents_relink before insert or update on public.documents
-  for each row execute function public.documents_relink();
+drop trigger if exists documents_v53 on public.documents;
+create trigger documents_v53 before insert or update on public.documents
+  for each row execute function public.documents_v53();
 
--- جدول الإيجار كما كان في تاريخ محدد: السندات حتى هذا التاريخ فقط، والتأخير محسوب عليه
+-- لما يتغير عقد أو فاتورة، نعيد فحص السندات والمرتجعات المربوطة فيه
+create or replace function public.documents_v53_after() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if pg_trigger_depth() > 2 then return null; end if;
+  if new.kind in ('lease', 'lease_cancel', 'invoice') then
+    update public.documents set updated_at = now()
+      where workspace_id = new.workspace_id and kind in ('receipt', 'invoice') and id <> new.id
+        and linked_id = new.id;
+  end if;
+  return null;
+end $$;
+drop trigger if exists documents_v53_after on public.documents;
+create trigger documents_v53_after after update of currency, unit_id, start_date, end_date, cancel_date, doc_no, kind
+  on public.documents for each row execute function public.documents_v53_after();
+
+-- العروض تنعاد بأعمدة جديدة (العملة)، فنحذفها ونعيد إنشاءها
+drop view if exists public.alerts;
+drop view if exists public.alerts_all;
+drop view if exists public.rent_schedule;
+drop view if exists public.ledger;
+
+-- ============ 4) جدول الإيجار: تخصيص الدفعة لشهرها، وفي أي تاريخ ============
+-- السند اللي فيه «الفترة» يروح لقسط ذاك الشهر أولاً؛ الباقي (وبدون فترة) يسدد الأقدم فالأقدم.
+-- نحسب سندات الإيجار المربوطة بنفس عملة العقد فقط، وبتاريخها حتى تاريخ التقرير.
+create or replace function public.rent_rows(p_ws uuid, p_date date)
+returns table (lease_id uuid, workspace_id uuid, unit_id uuid, property_id uuid, tenant text, contract_no text, monthly_rent numeric,
+  paid_total numeric, cancel_date date, installment int, due_date date, paid_amount numeric, status text, currency text)
+language sql stable security invoker set search_path = '' as $$
+  with l as (
+    select d.id, d.workspace_id, d.unit_id, d.property_id, d.tenant, d.contract_no, d.currency, d.start_date, d.months, d.monthly_rent,
+      (select min(c.cancel_date) from public.documents c where c.kind = 'lease_cancel' and c.linked_id = d.id and c.workspace_id = d.workspace_id and c.cancel_date <= p_date) as cancel_date
+    from public.documents d
+    where (p_ws is null or d.workspace_id = p_ws) and d.kind = 'lease' and d.lease_role = 'landlord'
+      and d.start_date is not null and d.months > 0 and d.monthly_rent > 0
+  ), r as (
+    select r.linked_id, r.paid_amount, date_trunc('month', r.bill_month)::date as per
+    from public.documents r join l on l.id = r.linked_id and r.workspace_id = l.workspace_id
+    where r.kind = 'receipt' and r.service = 'rent' and r.paid_amount > 0 and r.currency = l.currency
+      and coalesce(r.doc_date, r.created_at::date) <= p_date
+  ), i as (
+    select l.*, g.n, (l.start_date + make_interval(months => g.n))::date as due,
+      date_trunc('month', l.start_date + make_interval(months => g.n))::date as mon
+    from l cross join lateral generate_series(0, l.months - 1) as g(n)
+  ), s as (
+    select i.*, (i.cancel_date is not null and i.due >= i.cancel_date) as cancelled,
+      coalesce((select sum(r.paid_amount) from r where r.linked_id = i.id and r.per = i.mon), 0) as spec
+    from i
+  ), pool as (
+    select l.id,
+      coalesce((select sum(r.paid_amount) from r where r.linked_id = l.id and (r.per is null or not exists (
+        select 1 from s where s.id = l.id and s.mon = r.per and not s.cancelled))), 0)
+      + coalesce((select sum(greatest(0, s.spec - case when s.cancelled then 0 else s.monthly_rent end)) from s where s.id = l.id), 0) as amt,
+      coalesce((select sum(r.paid_amount) from r where r.linked_id = l.id), 0) as total
+    from l
+  ), g as (
+    select s.*, p.amt as pool_amt, p.total,
+      case when s.cancelled then 0 else s.monthly_rent - least(s.monthly_rent, s.spec) end as gap
+    from s join pool p on p.id = s.id
+  ), a as (
+    select g.*, coalesce(sum(g.gap) over (partition by g.id order by g.n rows between unbounded preceding and 1 preceding), 0) as gap_before
+    from g
+  )
+  select a.id, a.workspace_id, a.unit_id, a.property_id, a.tenant, a.contract_no, a.monthly_rent, a.total, a.cancel_date, (a.n + 1)::int, a.due,
+    (case when a.cancelled then least(a.monthly_rent, a.spec)
+          else least(a.monthly_rent, a.spec) + least(a.gap, greatest(0, a.pool_amt - a.gap_before)) end)::numeric(14, 3),
+    case
+      when a.cancelled then 'cancelled'
+      when least(a.monthly_rent, a.spec) + least(a.gap, greatest(0, a.pool_amt - a.gap_before)) >= a.monthly_rent - 0.0005 then 'paid'
+      when a.due + 5 < p_date then 'late'
+      when least(a.monthly_rent, a.spec) + least(a.gap, greatest(0, a.pool_amt - a.gap_before)) > 0 then 'partial'
+      else 'upcoming'
+    end,
+    a.currency
+  from a
+  order by a.id, a.n
+$$;
+grant execute on function public.rent_rows(uuid, date) to authenticated;
+
+create view public.rent_schedule with (security_invoker = true) as
+select lease_id, workspace_id, unit_id, property_id, tenant, contract_no, monthly_rent, paid_total, cancel_date,
+  installment, due_date, paid_amount, status, currency
+from public.rent_rows(null, current_date);
+
 create or replace function public.rent_schedule_asof(p_ws uuid, p_date date)
 returns table (lease_id uuid, unit_id uuid, property_id uuid, tenant text, contract_no text, currency text, installment int,
   due_date date, monthly_rent numeric, paid_amount numeric, status text)
 language sql stable security invoker set search_path = '' as $$
-  with l as (
-    select d.id, d.unit_id, d.property_id, d.tenant, d.contract_no, d.currency, d.start_date, d.months, d.monthly_rent,
-      (select min(c.cancel_date) from public.documents c where c.kind = 'lease_cancel' and c.linked_id = d.id and c.cancel_date <= p_date) as cancel_date,
-      coalesce((select sum(r.paid_amount) from public.documents r where r.kind = 'receipt' and r.service = 'rent' and r.linked_id = d.id
-        and coalesce(r.doc_date, r.created_at::date) <= p_date), 0) as paid_total
-    from public.documents d
-    where d.workspace_id = p_ws and d.kind = 'lease' and d.lease_role = 'landlord' and d.start_date is not null and d.months > 0 and d.monthly_rent > 0
-  )
-  select l.id, l.unit_id, l.property_id, l.tenant, l.contract_no, l.currency, (i.n + 1)::int,
-    (l.start_date + make_interval(months => i.n))::date,
-    l.monthly_rent,
-    greatest(0, least(l.monthly_rent, l.paid_total - i.n * l.monthly_rent))::numeric(14, 3),
-    case
-      when l.cancel_date is not null and (l.start_date + make_interval(months => i.n))::date >= l.cancel_date then 'cancelled'
-      when l.paid_total >= (i.n + 1) * l.monthly_rent - 0.0005 then 'paid'
-      when (l.start_date + make_interval(months => i.n))::date + 5 < p_date then 'late'
-      when l.paid_total > i.n * l.monthly_rent then 'partial'
-      else 'upcoming'
-    end
-  from l cross join lateral generate_series(0, l.months - 1) as i(n)
-  order by l.id, i.n
+  select lease_id, unit_id, property_id, tenant, contract_no, currency, installment, due_date, monthly_rent, paid_amount, status
+  from public.rent_rows(p_ws, p_date) where p_ws is not null
 $$;
 grant execute on function public.rent_schedule_asof(uuid, date) to authenticated;
 
--- الإشعار الدائن (مرتجع من المورد) ينقص المصاريف: نحسبه دخل ما لم يحدده المستخدم
-create or replace function public.documents_subtype() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if new.kind = 'invoice' and new.doc_subtype = 'credit_note' and not new.direction_manual then new.direction := 'in'; end if;
-  return new;
-end $$;
-drop trigger if exists documents_subtype on public.documents;
-create trigger documents_subtype before insert or update on public.documents
-  for each row execute function public.documents_subtype();
+-- ============ 5) الدفتر: المرتجع بالسالب، والعملة غير المؤكدة ما تدخل ============
+create view public.ledger with (security_invoker = true) as
+select d.id, d.workspace_id, d.kind, d.direction, d.property_id, d.unit_id,
+  coalesce(d.bill_month, d.doc_date) as on_date,
+  case when d.kind = 'receipt' then d.paid_amount when d.doc_subtype = 'credit_note' then -abs(d.amount) else d.amount end as amount,
+  d.currency
+from public.documents d
+where d.direction in ('in', 'out') and coalesce(d.bill_month, d.doc_date) is not null and d.currency_confirmed
+  and (case when d.kind = 'receipt' then d.paid_amount else d.amount end) is not null;
 
-
--- ============ سرعة التنبيهات مع آلاف المستندات ============
--- تنبيه «نفس المبلغ لنفس المورد مرتين» كان يفحص كل فاتورة مقابل كل فاتورة (60 ثانية مع 10,000 مستند).
--- الحين يدور الفاتورة السابقة بفهرس، داخل نفس المساحة، ويحترم صلاحية رؤية الخدمة.
+-- ============ 6) التنبيهات: كل تنبيه بعملة مستنده، وما نقارن عملات مختلفة ============
 create index if not exists documents_dup_amount_idx on public.documents (workspace_id, amount, (public.norm_ar(party))) where kind = 'invoice';
-create or replace function public.dup_amount_prev(p_ws uuid, p_id uuid, p_amount numeric, p_date date, p_created timestamptz, p_party text)
+create or replace function public.dup_amount_prev(p_ws uuid, p_id uuid, p_amount numeric, p_currency text, p_date date, p_created timestamptz, p_party text)
 returns table (doc_date date, amount numeric)
 language sql stable security definer set search_path = '' as $$
   select x.doc_date, x.amount from public.documents x
-  where x.workspace_id = p_ws and x.kind = 'invoice' and x.amount = p_amount and public.norm_ar(x.party) = public.norm_ar(p_party)
+  where x.workspace_id = p_ws and x.kind = 'invoice' and x.amount = p_amount and x.currency = p_currency and x.currency_confirmed
+    and coalesce(x.doc_subtype, 'invoice') = 'invoice' and public.norm_ar(x.party) = public.norm_ar(p_party)
     and x.id <> p_id and x.doc_date between p_date - 31 and p_date and (x.doc_date < p_date or x.created_at < p_created)
-    and public.is_member(p_ws) and public.can_see(x.workspace_id, x.kind, x.category_id)
+    -- العضو يشوف بس اللي مسموح له؛ دوال الخادم (service_role) تشوف الكل
+    and (coalesce(auth.role(), '') = 'service_role' or (public.is_member(p_ws) and public.can_see(x.workspace_id, x.kind, x.category_id)))
   order by x.doc_date desc limit 1
 $$;
-revoke execute on function public.dup_amount_prev(uuid, uuid, numeric, date, timestamptz, text) from public, anon;
-grant execute on function public.dup_amount_prev(uuid, uuid, numeric, date, timestamptz, text) to authenticated;
+revoke execute on function public.dup_amount_prev(uuid, uuid, numeric, text, date, timestamptz, text) from public, anon;
+grant execute on function public.dup_amount_prev(uuid, uuid, numeric, text, date, timestamptz, text) to authenticated;
 
-create or replace view public.alerts_all with (security_invoker = true) as
+create view public.alerts_all with (security_invoker = true) as
 select 'rent_late'::text as alert, s.workspace_id, s.lease_id as doc_id, s.unit_id, s.property_id,
   count(*)::int as n, sum(s.monthly_rent - s.paid_amount)::numeric(14, 3) as amount, min(s.due_date) as ref_date,
-  null::numeric as other_amount, max(s.tenant) as label
+  null::numeric as other_amount, max(s.tenant) as label, max(s.currency) as currency
 from public.rent_schedule s where s.status = 'late'
 group by s.workspace_id, s.lease_id, s.unit_id, s.property_id
 union all
 select 'lease_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.end_date - current_date)::int, d.monthly_rent, d.end_date, null,
-  coalesce(d.tenant, d.landlord)
+  coalesce(d.tenant, d.landlord), d.currency
 from public.documents d
 where d.kind = 'lease' and d.end_date between current_date and current_date + 60
   and not exists (select 1 from public.documents c where c.kind = 'lease_cancel' and c.linked_id = d.id)
 union all
-select 'receipt_unlinked', d.workspace_id, d.id, d.unit_id, d.property_id, 1, d.paid_amount, d.doc_date, null, coalesce(d.tenant, d.account_no)
+select 'receipt_unlinked', d.workspace_id, d.id, d.unit_id, d.property_id, 1, d.paid_amount, d.doc_date, null, coalesce(d.tenant, d.account_no), d.currency
 from public.documents d where d.kind = 'receipt' and d.linked_id is null
 union all
 select 'bill_spike', b.workspace_id, b.id, b.unit_id, b.property_id,
-  round((b.amount / nullif(p.amount, 0) - 1) * 100)::int, b.amount, b.bill_month, p.amount, b.account_no
+  round((b.amount / nullif(p.amount, 0) - 1) * 100)::int, b.amount, b.bill_month, p.amount, b.account_no, b.currency
 from public.documents b
 join lateral (
   select x.amount from public.documents x
-  where x.workspace_id = b.workspace_id and x.kind = b.kind and x.bill_month = (b.bill_month - interval '1 year')::date
+  where x.workspace_id = b.workspace_id and x.kind = b.kind and x.bill_month = (b.bill_month - interval '1 year')::date and x.currency = b.currency
     and public.norm_acct(coalesce(x.account_no, x.consumer_no)) = public.norm_acct(coalesce(b.account_no, b.consumer_no))
   order by x.created_at limit 1
 ) p on true
@@ -192,11 +366,16 @@ where b.kind in ('electricity', 'water') and b.bill_month >= (current_date - int
   and p.amount > 0 and b.amount > p.amount * 1.4 and b.amount - p.amount >= 3
 union all
 select 'warranty_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.warranty_until - current_date)::int, d.amount, d.warranty_until, null,
-  coalesce(d.description, d.party)
+  coalesce(d.description, d.party), d.currency
 from public.documents d
 where d.warranty_until between current_date and current_date + 45
 union all
-select 'dup_amount', d.workspace_id, d.id, d.unit_id, d.property_id, (d.doc_date - p.doc_date)::int, d.amount, d.doc_date, p.amount, d.party
+select 'dup_amount', d.workspace_id, d.id, d.unit_id, d.property_id, (d.doc_date - p.doc_date)::int, d.amount, d.doc_date, p.amount, d.party, d.currency
 from public.documents d
-join lateral public.dup_amount_prev(d.workspace_id, d.id, d.amount, d.doc_date, d.created_at, d.party) p on true
-where d.kind = 'invoice' and d.amount >= 1 and d.party is not null and d.doc_date >= current_date - 120;
+join lateral public.dup_amount_prev(d.workspace_id, d.id, d.amount, d.currency, d.doc_date, d.created_at, d.party) p on true
+where d.kind = 'invoice' and coalesce(d.doc_subtype, 'invoice') = 'invoice' and d.currency_confirmed
+  and d.amount >= 1 and d.party is not null and d.doc_date >= current_date - 120;
+
+create view public.alerts with (security_invoker = true) as
+select a.* from public.alerts_all a
+where not exists (select 1 from public.alert_dismissals x where x.workspace_id = a.workspace_id and x.alert = a.alert and x.doc_id = a.doc_id);

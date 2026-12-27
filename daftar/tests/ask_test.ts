@@ -11,7 +11,7 @@ const rows = [
   R({ kind: "electricity", date: "2024-02-01", amount: 99, unit: "شقة 2", property: "عمارة الخوض" }),
   R({ kind: "invoice", date: "2025-05-10", amount: 45, party: "مؤسسة الصيانة", description: "صيانة مكيفات", property: "عمارة الخوض", vat_amount: 2.25 }),
   R({ kind: "receipt", direction: "in", date: "2025-02-03", amount: 180, tenant: "أحمد", unit: "شقة 1", property: "عمارة الخوض" }),
-  R({ kind: "invoice", date: "2025-06-01", amount: 12, currency: "SAR", party: "بنده" }),
+  R({ kind: "invoice", date: "2025-06-01", amount: 12, currency: "SAR", party: "بنده", vat_amount: 1.5 }),
 ];
 
 Deno.test("تطبيع النص العربي", () => {
@@ -31,7 +31,7 @@ Deno.test("تجميع حسب الوحدة والبحث بدون همزات", () 
   assert(r.groups!.some((g) => g.key === "شقة 2" && g.totals.OMR === 129.25));
   const s = runQuery(rows, { text: "الصيانه" });
   assertEquals(s.count, 1);
-  assertEquals(s.vat_total, 2.25);
+  assertEquals(s.vat_total, { OMR: 2.25 });
 });
 
 Deno.test("العملات ما تنجمع مع بعض", () => {
@@ -67,4 +67,10 @@ Deno.test("الحد الشهري وتحديد الطلبات يوقف قبل Cla
   });
   assertEquals(res.status, 429);
   assert(!called);
+});
+
+Deno.test("الضريبة لكل عملة لحالها، والمرتجع بالسالب", () => {
+  const r = runQuery(rows.concat([R({ kind: "invoice", date: "2025-05-11", amount: -21, vat_amount: -1, party: "مؤسسة الصيانة" })]), { kinds: ["invoice"] });
+  assertEquals(r.totals, { OMR: 24, SAR: 12 });
+  assertEquals(r.vat_total, { OMR: 1.25, SAR: 1.5 });
 });

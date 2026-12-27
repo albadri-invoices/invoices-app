@@ -21,6 +21,7 @@ export const PROMPT = [
   "  amount = FINAL invoice total including VAT; net_amount = total before VAT (المبلغ قبل الضريبة / Subtotal / Taxable amount);",
   "  vat_amount = VAT/ضريبة القيمة المضافة amount; vat_no = seller VAT/tax number (الرقم الضريبي); due_date = payment due date if printed;",
   "  prepaid_amount = amount already paid / advance / deposit shown on the invoice (المدفوع / دفعة مقدمة), balance_due = amount still due (المتبقي / Balance Due);",
+  '  For a credit/debit note put the ORIGINAL invoice number it refers to in bill_no (if printed).',
   '  doc_subtype = "credit_note" for a credit note / إشعار دائن / مرتجع, "debit_note" for a debit note / إشعار مدين, "receipt" for a cash/payment receipt, else "invoice".',
   "  Copy each number exactly as printed. Never compute a missing number: leave it \"\" if it is not printed.",
   "  warranty_months = warranty period in months if a warranty/ضمان is printed (e.g. 'ضمان سنتين' -> 24).",
@@ -76,6 +77,8 @@ export type Doc = {
   start_date: string | null; end_date: string | null; monthly_rent: number | null; cancel_date: string | null;
   warranty_until: string | null;
   net_amount: number | null; balance_due: number | null; due_date: string | null; doc_subtype: string | null;
+  // false = العملة مخمّنة: ما يدخل المجاميع لين يأكدها المستخدم
+  currency_confirmed: boolean;
   direction?: string;
   note: string | null;
   review_reasons: string[];
@@ -159,7 +162,7 @@ export function blank(): Doc {
     amount: null, currency: "", vat_amount: null, vat_no: null, account_no: null, consumer_no: null, total_payable: null,
     ref_no: null, service: null, paid_amount: null, contract_no: null, landlord: null, tenant: null, property_text: null,
     start_date: null, end_date: null, monthly_rent: null, cancel_date: null, warranty_until: null, note: null, review_reasons: [],
-    net_amount: null, balance_due: null, due_date: null, doc_subtype: null,
+    net_amount: null, balance_due: null, due_date: null, doc_subtype: null, currency_confirmed: true,
   };
 }
 
@@ -173,6 +176,7 @@ export function toDoc(x: Raw, fallback = "OMR"): Doc {
   if (cur) d.currency = cur;
   else {
     d.currency = normCurrency(fallback) ?? "OMR";
+    d.currency_confirmed = false;
     why.push(String(x.currency || "").trim() ? "العملة غير معروفة، تأكد منها" : "العملة غير مكتوبة، تأكد منها");
   }
   const dec = DEC[d.currency] ?? 2;
@@ -191,10 +195,13 @@ export function toDoc(x: Raw, fallback = "OMR"): Doc {
     d.due_date = cleanDate(x.due_date);
     const pre = n(x.prepaid_amount);
     d.balance_due = n(x.balance_due);
-    if (pre != null && pre > 0) d.paid_amount = pre;
+    // المدفوع مقدماً ينحفظ كما هو، حتى لو صفر (صفر = ما اندفع شي، مو «غير معروف»)
+    if (pre != null) d.paid_amount = pre;
     const st = String(x.doc_subtype || "").toLowerCase();
     d.doc_subtype = st === "credit_note" || st === "debit_note" || st === "receipt" ? st : "invoice";
-    if (d.doc_subtype === "credit_note") { d.direction = "in"; why.push("إشعار دائن (مرتجع): راجع اتجاه المبلغ"); }
+    // المرتجع ينقص المصاريف والضريبة (مو دخل): المبالغ تنحفظ موجبة، والإشارة تنحسب في التقارير
+    if (d.doc_subtype === "credit_note" || d.doc_subtype === "debit_note") d.ref_no = str(x.bill_no, 60);
+    if (d.doc_subtype === "credit_note") for (const k of ["amount", "vat_amount", "net_amount"] as const) if (d[k] != null) d[k] = Math.abs(d[k] as number);
     // تحقق مستقل من الأرقام (ما نعتمد على ثقة النموذج)
     const tol = 10 ** -dec * 2 + 0.01;
     if (d.amount != null && d.net_amount != null && d.vat_amount != null && Math.abs(d.net_amount + d.vat_amount - d.amount) > tol) {

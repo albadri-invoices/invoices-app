@@ -22,7 +22,8 @@ const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|realtime|ERR_CONNECTION|ERR_INTERNET_DISCONNECTED|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
+let quiet = false; // أخطاء متعمدة في اختبار سلامة الرفع
+page.on('console', (m) => { if (m.type() === 'error' && !quiet && !/WebSocket|realtime|ERR_CONNECTION|ERR_INTERNET_DISCONNECTED|websocket|status of 409/i.test(m.text())) errors.push(m.text()); });
 page.on('response', (r) => { if (r.status() >= 500 || r.status() === 403) console.log('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + r.url().slice(0, 140)); });
 const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: false });
 
@@ -224,7 +225,8 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
     values ($1, 'invoice', 'CN-105', 'مورد الضريبة', 'OM1100099999', '2026-12-09', 10, 0.5, 10.5, 'OMR', 'credit_note')`, [wsId]);
   await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, vat_amount, amount, currency)
     values ($1, 'invoice', 'NOVAT-1', 'مورد بدون رقم', '2026-12-10', 1, 21, 'OMR')`, [wsId]);
-  ok((await db.query("select direction from documents where doc_no = 'CN-105'")).rows[0].direction === 'in', 'credit note counts as income (reduces expenses)');
+  ok((await db.query("select d.direction, l.amount from documents d join ledger l on l.id = d.id where d.doc_no = 'CN-105'")).rows.every((r) => r.direction === 'out' && +r.amount === -10.5),
+    'credit note is not cash income: it reduces expenses (-10.5 in the ledger)');
   await page.reload(); await page.waitForSelector('.hero');
   await page.click('[data-nav=props]');
   await page.click(`[data-prop="${pc}"]`);
@@ -253,8 +255,12 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
   const vRow = await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => t.innerText).find((t) => t.includes('65.000')) || '');
   ok(/100\.000/.test(vRow) && /5\.000/.test(vRow) && /105\.000/.test(vRow) && /40\.000/.test(vRow) && /65\.000/.test(vRow) && /\b5\b/.test(vRow),
     'invoice row: 100 before VAT, 5%, VAT 5, total 105, paid 40, remaining 65: ' + vRow.replace(/\s+/g, ' '));
-  const vtn = +vt.replace(/,/g, '');
-  ok(Math.abs(vp - (vtn - 5 * 65 / 105)) < 0.01, `VAT on actual payments counts only the paid part of the 105 invoice (total ${vtn}, paid-part ${vp})`);
+  // المتوقع من البيانات: فقط الفواتير اللي سدادها مكتوب (مقدماً/متبقي)، بنسبة المدفوع. السداد غير المعروف ما ينحسب
+  const kn = (await db.query(`select amount, vat_amount, paid_amount, balance_due from documents where workspace_id = $1 and kind = 'invoice' and currency = 'OMR'
+    and coalesce(doc_subtype, 'invoice') <> 'credit_note' and direction = 'out' and currency_confirmed and vat_amount is not null and doc_date between '2026-01-01' and '2026-12-31'`, [wsId])).rows;
+  const expPaid = kn.reduce((s, r) => { const paid = r.balance_due != null ? r.amount - r.balance_due : r.paid_amount != null ? +r.paid_amount : null; return paid == null ? s : s + r.vat_amount * Math.min(1, Math.max(0, paid) / r.amount); }, 0);
+  ok(Math.abs(vp - expPaid) < 0.01 && Math.abs(vp - 5 * 40 / 105) < 0.01, `VAT on payments counts only invoices with a known payment (105 invoice: 5×40/105 = ${vp})`);
+  ok((await page.$eval('[data-vatcur=OMR] [data-vatunknown]', (e) => e.parentElement.innerText).catch(() => '')).includes('سدادها غير معروف'), 'invoices with unknown payment are shown separately, not counted as paid');
   await shot('25-vat-center');
   await page.screenshot({ path: `${OUT}/25b-vat-center-full.png`, fullPage: true });
   await page.click('#vatt tbody tr');
@@ -265,6 +271,210 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
   await page.goto(BASE); await page.waitForSelector('.hero');
   await page.click('.nav .fab');
   console.log('  VAT total shown: ' + vt);
+}
+
+
+// ---------- 7د) 5.3.1: المراجعة المستقلة — عملات، سداد، مرتجعات، XML، سلامة الرفع ----------
+{
+  const wsId = (await db.query("select id from workspaces where name = 'عقارات العائلة'")).rows[0].id;
+  const aiCount = async () => (await state()).log.filter((l) => l.startsWith('AI ')).length;
+  const numOf = (t) => +String(t).replace(/[^\d.\-]/g, '');
+  const m0 = (await db.query("select to_char(current_date, 'YYYY-MM') m")).rows[0].m;
+  const led = async (cur) => +(await db.query(`select coalesce(sum(amount), 0) s from ledger where workspace_id = $1 and direction = 'out' and currency = $2 and to_char(on_date, 'YYYY-MM') = $3`, [wsId, cur, m0])).rows[0].s;
+
+  // (1) الرئيسية: 100 ريال + 20 دولار هذا الشهر ما يصيرون 120
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, description) values
+    ($1, 'invoice', 'H-100', 'مورد الرئيسية', current_date, 100, 'OMR', 'رئيسية 100'), ($1, 'invoice', 'H-20', 'مورد الرئيسية', current_date, 20, 'USD', 'رئيسية 20')`, [wsId]);
+  await page.goto(BASE); await page.waitForSelector('.hero');
+  const hero = async () => Object.fromEntries(await page.$$eval('[data-hero-out] [data-cur]', (els) => els.map((e) => [e.dataset.cur, e.firstChild.textContent])));
+  const h1 = await hero(); const eO = await led('OMR'), eU = await led('USD');
+  ok(Math.abs(numOf(h1.OMR) - eO) < 0.001 && Math.abs(numOf(h1.USD) - eU) < 0.001 && eU >= 20,
+    `home hero shows each currency separately (OMR ${h1.OMR} = ${eO}, USD ${h1.USD} = ${eU}), never added together`);
+  ok(!Object.values(h1).some((v) => Math.abs(numOf(v) - (eO + eU)) < 0.001), 'home hero never shows OMR+USD as one number');
+  ok(await page.$('[data-chart-cur=USD]') && await page.$('[data-chart-cur=OMR]'), 'six-month chart has a separate chart per currency');
+  ok((await page.$$('.tiles [data-c=USD]')).length >= 1, 'service tiles show the USD amount separately');
+  await shot('26-home-currencies');
+
+  // (1ب) عملة غير مؤكدة: ما تدخل المجاميع لين يأكدها المستخدم
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, currency_confirmed, description)
+    values ($1, 'invoice', 'H-UNC', 'مورد مجهول العملة', current_date, 999, 'OMR', false, 'عملة مجهولة 999')`, [wsId]);
+  await page.reload(); await page.waitForSelector('.hero');
+  const h2 = await hero();
+  ok(Math.abs(numOf(h2.OMR) - eO) < 0.001, `unconfirmed-currency document (999) is not in the totals (OMR still ${h2.OMR})`);
+  ok(!!(await page.$('[data-unconf]')), 'home shows how many documents have an unconfirmed currency');
+  await page.click('[data-unconf]');
+  await page.waitForSelector('.row[data-doc]');
+  await page.click('.row[data-doc]:has-text("عملة مجهولة 999")');
+  await page.waitForSelector('#df [name=currency_confirmed]');
+  await page.check('#df [name=currency_confirmed]');
+  await page.click('[data-save]');
+  await page.waitForSelector('#sheet', { state: 'detached' });
+  const cc = (await db.query("select currency_confirmed, needs_review from documents where doc_no = 'H-UNC'")).rows[0];
+  ok(cc.currency_confirmed && Math.abs(await led('OMR') - eO - 999) < 0.001, 'after the user confirms the currency it enters the OMR totals');
+  await db.query("delete from documents where doc_no in ('H-UNC')");
+
+  // (1ج) تنبيه المبلغ المكرر بعملة مستنده، و33 دولار ما تطابق 33 ريال
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, amount, currency) values
+    ($1, 'invoice', 'AL-1', 'مورد التنبيه', current_date - 3, 33, 'USD'), ($1, 'invoice', 'AL-2', 'مورد التنبيه', current_date - 1, 33, 'USD'), ($1, 'invoice', 'AL-3', 'مورد التنبيه', current_date, 33, 'OMR')`, [wsId]);
+  // التنبيهات تنقرأ بصلاحية المالك (مثل التطبيق)
+  const owner = (await db.query("select user_id from members where workspace_id = $1 and role = 'owner' limit 1", [wsId])).rows[0].user_id;
+  const cl = await db.connect();
+  let al;
+  try {
+    await cl.query('begin'); await cl.query('set local role authenticated');
+    await cl.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: owner, role: 'authenticated' })]);
+    al = (await cl.query("select a.currency, d.doc_no from alerts a join documents d on d.id = a.doc_id where a.alert = 'dup_amount' and d.party = 'مورد التنبيه'")).rows;
+    await cl.query('commit');
+  } finally { cl.release(); }
+  ok(al.length === 1 && al[0].doc_no === 'AL-2' && al[0].currency === 'USD', 'duplicate-amount alert matches only the same currency, and carries it: ' + JSON.stringify(al));
+  await page.reload(); await page.waitForSelector('.hero');
+  ok((await page.textContent('.alerts')).includes('$'), 'the alert amount is shown in its own currency ($)');
+
+  // (2) حالات السداد والضريبة (بالدينار الكويتي عشان تكون معزولة)
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, paid_amount, balance_due, currency) values
+    ($1, 'invoice', 'K-UNPAID', 'مورد الكويت', 'KW1', '2026-10-05', 100, 5, 105, 0, 105, 'KWD'),
+    ($1, 'invoice', 'K-PART', 'مورد الكويت', 'KW1', '2026-10-06', 100, 5, 105, 40, 65, 'KWD'),
+    ($1, 'invoice', 'K-FULL', 'مورد الكويت', 'KW1', '2026-10-07', 100, 5, 105, null, 0, 'KWD'),
+    ($1, 'invoice', 'K-UNK', 'مورد الكويت', 'KW1', '2026-10-08', 100, 5, 105, null, null, 'KWD'),
+    ($1, 'invoice', 'K-OVER', 'مورد الكويت', 'KW1', '2026-10-09', 100, 5, 105, 120, null, 'KWD'),
+    ($1, 'invoice', 'K-RCPT', 'مورد الكويت', 'KW1', '2026-10-10', 100, 5, 105, null, null, 'KWD')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, ref_no, party, doc_date, paid_amount, currency) values ($1, 'receipt', 'K-PAY', 'K-RCPT', 'مورد الكويت', '2026-11-15', 105, 'KWD')`, [wsId]);
+  const kz = (await db.query("select doc_no, paid_amount from documents where doc_no in ('K-UNPAID', 'K-PAY')")).rows;
+  ok(kz.find((r) => r.doc_no === 'K-UNPAID').paid_amount === '0.000', 'zero paid stays 0, not null');
+  const vatOpen = async (mode, setup) => {
+    await page.goto(BASE); await page.waitForSelector('.hero');
+    await page.click('[data-nav=more]').catch(() => {});
+    await page.evaluate(() => document.querySelector('[data-nav=export]') && document.querySelector('[data-nav=export]').click());
+    await page.waitForSelector('[data-nav=vat]'); await page.click('[data-nav=vat]'); await page.waitForSelector('#vatf');
+    await page.click(`[data-vm=${mode}]`); if (setup) await setup();
+    await page.selectOption('#vcur', 'KWD').catch(() => {}); await page.waitForTimeout(300);
+  };
+  await vatOpen('y', () => page.selectOption('#vy', '2026'));
+  const pay = Object.fromEntries(await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => [t.children[1].textContent + '|' + t.innerText.match(/K-\w+|105\.000/)?.[0], t.querySelector('[data-pay]')?.dataset.pay])));
+  const st = await page.$$eval('#vatt tbody tr [data-pay]', (els) => els.map((e) => e.dataset.pay).sort());
+  ok(JSON.stringify(st) === JSON.stringify(['over', 'paid', 'paid', 'partial', 'unknown', 'unpaid']), 'payment states: unpaid, partial, paid, unknown, overpaid, and paid by a linked receipt: ' + JSON.stringify(st));
+  const kv = async (a) => numOf(await page.$eval(`[data-vatcur=KWD] [${a}]`, (e) => e.textContent));
+  ok(Math.abs(await kv('data-vatpaid') - (0 + 5 * 40 / 105 + 5 + 5 + 5)) < 0.002 && Math.abs(await kv('data-vatunknown') - 5) < 0.002 && Math.abs(await kv('data-vattotal') - 30) < 0.002,
+    `year: VAT on proven payments ${await kv('data-vatpaid')} (unpaid 0 + partial 1.905 + full 5 + overpaid capped 5 + receipt 5), unknown 5 not counted`);
+  ok((await page.textContent('#vatt')).includes('مدفوع أكثر من الفاتورة'), 'overpaid invoice is flagged');
+  await vatOpen('m', () => page.fill('#vmo', '2026-10').then(() => page.dispatchEvent('#vmo', 'change')));
+  ok(Math.abs(await kv('data-vatpaid') - (5 * 40 / 105 + 5 + 5)) < 0.002 && Math.abs(await kv('data-vatunknown') - 10) < 0.002,
+    'October: a payment dated in November does not count as paid in October');
+  await shot('27-vat-payment-states');
+
+  // (3) المرتجع: فاتورة 105 ضريبة 5 ومرتجع 21 ضريبة 1 (مدخل بالسالب) = ضريبة صافية 4، بدون دخل نقدي
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, currency) values ($1, 'invoice', 'B-105', 'مورد البحرين', 'BH1', '2026-09-03', 100, 5, 105, 'BHD')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_subtype, doc_no, ref_no, party, vat_no, doc_date, net_amount, vat_amount, amount, currency) values ($1, 'invoice', 'credit_note', 'B-CN', 'B-105', 'مورد البحرين', 'BH1', '2026-09-10', -20, -1, -21, 'BHD')`, [wsId]);
+  const bcn = (await db.query("select d.amount, d.direction, d.linked_id = (select id from documents where doc_no = 'B-105') as linked from documents d where d.doc_no = 'B-CN'")).rows[0];
+  ok(+bcn.amount === 21 && bcn.direction === 'out' && bcn.linked, 'credit note entered as -21 is stored once as 21 (no double sign flip), not income, linked to its invoice');
+  await page.goto(BASE); await page.waitForSelector('.hero');
+  await page.click('[data-nav=more]').catch(() => {});
+  await page.evaluate(() => document.querySelector('[data-nav=export]') && document.querySelector('[data-nav=export]').click());
+  await page.waitForSelector('[data-nav=vat]'); await page.click('[data-nav=vat]'); await page.waitForSelector('#vatf');
+  await page.click('[data-vm=y]'); await page.selectOption('#vy', '2026'); await page.selectOption('#vcur', 'BHD'); await page.waitForTimeout(300);
+  ok(Math.abs(numOf(await page.$eval('[data-vatcur=BHD] [data-vattotal]', (e) => e.textContent)) - 4) < 0.0005, 'VAT center: net VAT 4 (5 − 1)');
+  await page.goto(BASE); await page.waitForSelector('.hero');
+  await page.click('[data-nav=more]').catch(() => {});
+  await page.evaluate(() => document.querySelector('[data-nav=export]') && document.querySelector('[data-nav=export]').click());
+  await page.waitForSelector('#ey'); await page.selectOption('#ey', '2026');
+  const [xd] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=xlsx]')]);
+  const xf = `${OUT}/vat-credit.xlsx`; await xd.saveAs(xf);
+  const XLSX = require('../../web/vendor/xlsx-mini-0.18.5.js');
+  const wb = XLSX.read(fs.readFileSync(xf));
+  const sheet = (n) => XLSX.utils.sheet_to_json(wb.Sheets[n] || {});
+  const mon = sheet('الملخص الشهري').find((r) => r['الشهر'] === '2026-09' && r['العملة'] === 'BHD') || {};
+  const qt = sheet('الضريبة ربع سنوي').find((r) => String(r['الفترة']).startsWith('2026') && String(r['الفترة']).endsWith('3') && r['العملة'] === 'BHD') || {};
+  ok(mon['ضريبة المشتريات'] === 4 && mon['المصاريف'] === 84 && mon['الدخل'] === 0, 'Excel monthly: VAT 4, expenses 84, no income: ' + JSON.stringify(mon));
+  ok(qt['ضريبة المشتريات'] === 4 && qt['إجمالي المشتريات'] === 84, 'Excel quarterly: VAT 4 on purchases 84: ' + JSON.stringify(qt));
+  const usdMon = sheet('الملخص الشهري').filter((r) => r['الشهر'] === m0);
+  ok(usdMon.some((r) => r['العملة'] === 'USD') && usdMon.some((r) => r['العملة'] === 'OMR'), 'Excel monthly summary keeps OMR and USD in separate rows');
+
+  // (4) XML: عملة ناقصة، غير مدعومة، ضريبة بعملة ثانية، مدفوع مقدماً صفر وكامل، مرتجع ومدين
+  const U = (o) => `<?xml version="1.0" encoding="UTF-8"?><${o.root || 'Invoice'} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${o.root || 'Invoice'}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+    <cbc:ID>${o.id}</cbc:ID><cbc:IssueDate>2026-08-0${o.day || 1}</cbc:IssueDate>${o.type ? `<cbc:InvoiceTypeCode>${o.type}</cbc:InvoiceTypeCode>` : ''}${o.cur ? `<cbc:DocumentCurrencyCode>${o.cur}</cbc:DocumentCurrencyCode>` : ''}
+    <cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>مورد XML ${o.id}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+    <cac:TaxTotal><cbc:TaxAmount currencyID="${o.taxCur || o.cur || 'SAR'}">5.00</cbc:TaxAmount></cac:TaxTotal>
+    <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount>100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount>105.00</cbc:TaxInclusiveAmount>${o.pre != null ? `<cbc:PrepaidAmount>${o.pre}</cbc:PrepaidAmount>` : ''}<cbc:PayableAmount>${o.pay ?? 105}</cbc:PayableAmount></cac:LegalMonetaryTotal>
+  </${o.root || 'Invoice'}>`;
+  const xs = [{ id: 'X-NOCUR' }, { id: 'X-XYZ', cur: 'XYZ' }, { id: 'X-TAXCUR', cur: 'USD', taxCur: 'SAR' }, { id: 'X-PRE0', cur: 'SAR', pre: '0.00', pay: '105.00' },
+    { id: 'X-PREFULL', cur: 'SAR', pre: '105.00', pay: '0.00' }, { id: 'X-CN', cur: 'SAR', root: 'CreditNote' }, { id: 'X-DN', cur: 'SAR', type: '383' }, { id: 'X-BADSUM', cur: 'SAR', pre: '40.00', pay: '60.00' }];
+  await page.click('.nav .fab').catch(() => {}); await page.waitForSelector('.drop input[type=file]');
+  await page.setInputFiles('.drop input[type=file]', xs.map((o, i) => ({ name: o.id + '.xml', mimeType: 'text/xml', buffer: Buffer.from(U({ ...o, day: (i % 9) + 1 }), 'utf8') })));
+  await waitQueueDone();
+  const xr = Object.fromEntries((await db.query(`select doc_no, currency, currency_confirmed, vat_amount, paid_amount, balance_due, doc_subtype, direction, review_reasons from documents where doc_no like 'X-%'`)).rows.map((r) => [r.doc_no, r]));
+  ok(xr['X-NOCUR'] && !xr['X-NOCUR'].currency_confirmed && xr['X-NOCUR'].review_reasons.some((x) => x.includes('العملة غير مكتوبة')), 'XML without currency: not silently defaulted (unconfirmed + review)');
+  ok(xr['X-XYZ'] && !xr['X-XYZ'].currency_confirmed && xr['X-XYZ'].review_reasons.some((x) => x.includes('XYZ')), 'XML with unsupported currency XYZ: unconfirmed + review');
+  ok(xr['X-TAXCUR'] && xr['X-TAXCUR'].vat_amount == null && xr['X-TAXCUR'].review_reasons.some((x) => x.includes('بعملة غير عملة الفاتورة')), 'XML tax in another currency is not taken as the invoice VAT');
+  ok(xr['X-PRE0'] && xr['X-PRE0'].paid_amount === '0.000' && xr['X-PRE0'].balance_due === '105.000', 'XML PrepaidAmount=0 / PayableAmount=105 stored as written');
+  ok(xr['X-PREFULL'] && xr['X-PREFULL'].paid_amount === '105.000' && xr['X-PREFULL'].balance_due === '0.000', 'XML fully prepaid 105 stored as written');
+  ok(xr['X-CN'] && xr['X-CN'].doc_subtype === 'credit_note' && xr['X-CN'].direction === 'out', 'XML CreditNote: credit note, reduces expenses');
+  ok(xr['X-DN'] && xr['X-DN'].doc_subtype === 'debit_note', 'XML type 383: debit note');
+  ok(xr['X-BADSUM'] && xr['X-BADSUM'].review_reasons.some((x) => x.includes('المدفوع مقدماً')), 'XML totals checked independently (105 − 40 ≠ 60 → review)');
+
+  // (5) سلامة الرفع
+  const wsFiles = async () => (await state()).files.filter((f) => f.startsWith('docs/' + wsId + '/'));
+  const rows = async (no) => (await db.query('select id, image_path from documents where doc_no = $1', [no])).rows;
+  quiet = true;
+  const isInsert = (r) => r.request().method() === 'POST' && /\/rest\/v1\/documents\?/.test(r.request().url());
+  await page.click('[data-act=qclear]').catch(() => {});
+  // أ) انقطاع قبل ما يوصل الحفظ للخادم
+  await ai([R({ invoice_no: 'NET-A', date: '2026-07-01', vendor: 'مورد الشبكة', amount: '11.000' })]);
+  let cut = 1; const hA = (route) => { if (isInsert(route) && cut-- > 0) return route.abort('internetdisconnected'); return route.fallback(); };
+  await page.route('**/rest/v1/documents*', hA);
+  const a0 = await aiCount(), f0 = (await wsFiles()).length;
+  await page.setInputFiles('.drop input[type=file]', [await img('net-a', '#f0e0ff')]);
+  await page.waitForFunction(() => document.querySelector('.q-item.ok'), null, { timeout: 40000 });
+  await page.unroute('**/rest/v1/documents*', hA);
+  ok((await rows('NET-A')).length === 1 && (await aiCount()) === a0 + 1 && (await wsFiles()).length === f0 + 1, 'connection cut before commit: retried, one record, one file, one AI read');
+  // ب) انقطاع بعد ما انحفظ في الخادم (الرد ما وصل)
+  await page.click('[data-act=qclear]');
+  await ai([R({ invoice_no: 'NET-B', date: '2026-07-02', vendor: 'مورد الشبكة', amount: '12.000' })]);
+  cut = 1; const hB = async (route) => { if (isInsert(route) && cut-- > 0) { await route.fetch(); return route.abort('internetdisconnected'); } return route.fallback(); };
+  await page.route('**/rest/v1/documents*', hB);
+  const b0 = await aiCount(), g0 = (await wsFiles()).length;
+  await page.setInputFiles('.drop input[type=file]', [await img('net-b', '#e0fff0')]);
+  await page.waitForFunction(() => document.querySelector('.q-item.ok'), null, { timeout: 40000 });
+  await page.unroute('**/rest/v1/documents*', hB);
+  ok((await rows('NET-B')).length === 1 && (await aiCount()) === b0 + 1 && (await wsFiles()).length === g0 + 1, 'connection cut after commit: verified by id, no duplicate record, no second AI read');
+  // ج) خطأ دائم من قاعدة البيانات بعد رفع الأصل: ما يقول «انحفظ»، والأصل ينشال
+  await page.click('[data-act=qclear]');
+  await ai([R({ invoice_no: 'DB-FAIL', date: '2026-07-03', vendor: 'مورد الخطأ', amount: '13.000' })]);
+  const hC = (route) => isInsert(route) ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: '22P02', message: 'invalid input', details: null, hint: null }) }) : route.fallback();
+  await page.route('**/rest/v1/documents*', hC);
+  const c0 = (await wsFiles()).length;
+  await page.setInputFiles('.drop input[type=file]', [await img('db-fail', '#fff0e0')]);
+  await page.waitForFunction(() => document.querySelector('.q-item.bad'), null, { timeout: 30000 });
+  await page.unroute('**/rest/v1/documents*', hC);
+  await page.waitForTimeout(800);
+  ok(!(await page.$('.q-item.ok')) && (await rows('DB-FAIL')).length === 0, 'DB failure after uploading the original: shown as failed, not as saved');
+  ok((await wsFiles()).length === c0, 'the uploaded original was removed (no orphan file) after checking no record uses it');
+  // د) نفس الملف مرتين في نفس الدفعة
+  await page.click('[data-act=qclear]');
+  await ai([R({ invoice_no: 'TWIN-1', date: '2026-07-04', vendor: 'مورد التوأم', amount: '14.000' }), R({ invoice_no: 'TWIN-1', date: '2026-07-04', vendor: 'مورد التوأم', amount: '14.000' })]);
+  const tw = await img('twin', '#e0f0ff'); const t0 = (await wsFiles()).length;
+  await page.setInputFiles('.drop input[type=file]', [tw, { ...tw, name: 'twin-copy.jpg' }]);
+  await waitQueueDone();
+  ok((await rows('TWIN-1')).length === 1 && (await page.$$('.q-item.dup')).length === 1 && (await wsFiles()).length === t0 + 1, 'same file twice at once: one record, one duplicate, no extra file');
+  // هـ) خطأ في فحص الأصل (Storage list): ما نعلن نجاح ولا «انصلح»
+  await page.click('[data-act=qclear]');
+  const hE = (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' });
+  await page.route('**/storage/v1/object/list/**', hE);
+  await page.setInputFiles('.drop input[type=file]', [tw]);
+  await page.waitForTimeout(2500);
+  const eMsg = await page.$eval('.q-item', (e) => e.className + ' ' + e.textContent);
+  ok(!/ok/.test(eMsg.split(' ')[1]) && !eMsg.includes('انصلح'), 'storage check error is not ignored (no false success): ' + eMsg.slice(0, 80));
+  await page.unroute('**/storage/v1/object/list/**', hE);
+  await page.waitForFunction(() => document.querySelector('.q-item.dup, .q-item.bad'), null, { timeout: 40000 });
+  ok(!!(await page.$('.q-item.dup')), 'after the storage check works again: recognised as an existing document');
+  // و) ملف تالف ما يتقرأ
+  await page.click('[data-act=qclear]');
+  const k0 = (await db.query('select count(*)::int n from documents where workspace_id = $1', [wsId])).rows[0].n;
+  await page.setInputFiles('.drop input[type=file]', [{ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not really an image at all') }]);
+  await page.waitForFunction(() => document.querySelector('.q-item.bad'), null, { timeout: 30000 });
+  ok((await db.query('select count(*)::int n from documents where workspace_id = $1', [wsId])).rows[0].n === k0, 'unreadable file: failed clearly, no record created');
+  await page.click('[data-act=qclear]');
+  await page.waitForTimeout(300); quiet = false;
+  await shot('28-upload-integrity');
 }
 
 // ---------- 8) المراجعة والتعديل ----------
@@ -394,10 +604,24 @@ ok(true, 'workspaces summary shows document counts');
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=backup]')]);
 const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
 {
-  const { execFileSync } = await import('node:child_process');
+  var { execFileSync } = await import('node:child_process');
   const z = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json; z=zipfile.ZipFile(sys.argv[1]); z.testzip(); n=z.namelist(); b=json.loads(z.read("backup.json")); print(json.dumps({"photos":len([x for x in n if x.startswith("photos/")]),"csv":"المستندات.csv" in n,"docs":len(b["documents"]),"units":len(b["units"]),"withImg":len([d for d in b["documents"] if d.get("image_path")])}))', bkp]).toString());
   ok(/\.zip$/.test(bkp) && z.docs > 5 && z.units >= 1 && z.csv, `full backup ZIP with table (${z.docs} docs)`);
   ok(z.photos > 0 && z.photos === z.withImg, `backup contains every photo (${z.photos}/${z.withImg})`);
+  // الاسترجاع: مستخدم جديد بمساحة فاضية، والتحقق من كل مستند وكل ملف (بالبصمة)
+  await fetch(BASE + 'auth/v1/otp', { method: 'POST', body: JSON.stringify({ email: 'restore@test.om' }) });
+  const ses = await (await fetch(BASE + 'auth/v1/verify', { method: 'POST', body: JSON.stringify({ email: 'restore@test.om', token: '123456', type: 'email' }) })).json();
+  const anon = await page.evaluate(() => window.DAFTAR_CONFIG.SUPABASE_ANON_KEY);
+  let rep = null;
+  try {
+    rep = JSON.parse(execFileSync('node', ['../../tools/restore-backup.mjs', bkp, 'مسترجعة'], { env: { ...process.env, SUPABASE_URL: BASE.replace(/\/$/, ''), SUPABASE_ANON_KEY: anon, ACCESS_TOKEN: ses.access_token } }).toString());
+  } catch (e) { rep = { ok: false, out: String(e.stdout || e.message).slice(0, 1500) }; }
+  fs.writeFileSync(`${OUT}/restore-report.json`, JSON.stringify(rep, null, 1));
+  ok(rep.ok && rep.counts_restored.documents === z.docs && rep.counts_restored.files_verified === z.photos && rep.field_differences === 0 && rep.link_differences === 0,
+    `backup restored into an empty workspace: ${rep.counts_restored ? rep.counts_restored.documents + ' docs, ' + rep.counts_restored.files_verified + ' files verified by SHA-256' : JSON.stringify(rep).slice(0, 400)}`);
+  const rws = rep.workspace_id ? (await db.query('select count(*)::int n, count(*) filter (where kind = \'receipt\' and linked_id is not null)::int l from documents where workspace_id = $1', [rep.workspace_id])).rows[0] : {};
+  const ows = (await db.query("select count(*) filter (where kind = 'receipt' and linked_id is not null)::int l from documents where workspace_id = $1", [W1])).rows[0];
+  ok(rws.l === ows.l, `restored receipts are linked like the original (${rws.l}/${ows.l})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');
@@ -451,7 +675,8 @@ await page.waitForTimeout(800);
 await page.click('[data-kind^="cat:"]');
 await page.waitForTimeout(300);
 {
-  const n = (await db.query("select count(*)::int n from documents d join categories c on c.id = d.category_id where c.name = 'صيانة'")).rows[0].n;
+  // نعد في نفس المساحة بس (اختبار الاسترجاع أنشأ مساحة ثانية فيها نفس البيانات)
+  const n = (await db.query("select count(*)::int n from documents d join categories c on c.id = d.category_id where c.name = 'صيانة' and d.workspace_id = $1", [W1])).rows[0].n;
   ok(n >= 1 && (await page.$$('.row[data-doc]')).length === n, `custom service filter chip works (${n})`);
 }
 // تشغيل وإطفاء خدمة
@@ -487,7 +712,7 @@ await p2.reload();
 await p2.waitForSelector('.hero');
 await p2.waitForTimeout(800);
 ok(!!(await p2.$('.nav .fab')), 'employee now has upload button');
-const kinds2 = await db.query("select count(*)::int n from documents where kind in ('electricity','water')");
+const kinds2 = await db.query("select count(*)::int n from documents where kind in ('electricity','water') and workspace_id = $1", [W1]);
 await p2.click('[data-nav=docs]');
 await p2.waitForSelector('#q');
 ok((await p2.$$('.row[data-doc]')).length === kinds2.rows[0].n, 'employee sees only allowed services');

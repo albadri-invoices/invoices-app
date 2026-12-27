@@ -29,7 +29,7 @@ Deno.serve((req) =>
       const docs: Record<string, unknown>[] = [];
       for (let from = 0; from < 20000; from += 1000) {
         const { data, error } = await sb.from("documents")
-          .select("id,kind,direction,doc_date,bill_month,start_date,party,description,amount,paid_amount,currency,unit_id,property_id,tenant,contract_no,account_no,warranty_until,vat_amount")
+          .select("id,kind,direction,doc_date,bill_month,start_date,party,description,amount,paid_amount,currency,unit_id,property_id,tenant,contract_no,account_no,warranty_until,vat_amount,doc_subtype,currency_confirmed")
           .eq("workspace_id", ws).order("created_at", { ascending: false }).range(from, from + 999);
         if (error) throw error;
         docs.push(...data);
@@ -37,12 +37,15 @@ Deno.serve((req) =>
       }
       const rows: Row[] = docs.map((d: any) => {
         const un = d.unit_id ? units.get(d.unit_id) : null;
-        const amt = d.kind === "receipt" ? d.paid_amount : d.amount;
+        // المرتجع بالسالب (ينقص المصاريف)، والعملة غير المؤكدة ما تدخل المجاميع
+        const sg = d.doc_subtype === "credit_note" ? -1 : 1;
+        const raw = d.kind === "receipt" ? d.paid_amount : d.amount;
+        const amt = d.currency_confirmed === false || raw == null ? null : sg * Math.abs(+raw);
         return {
           id: d.id, kind: d.kind, direction: d.direction, date: d.bill_month || d.doc_date || d.start_date || null, party: d.party,
           description: d.description, amount: amt == null ? null : +amt, currency: d.currency, unit: un ? un.name : null,
           property: props.get(d.property_id || (un && un.property_id)) || null, tenant: d.tenant, contract_no: d.contract_no,
-          account_no: d.account_no, warranty_until: d.warranty_until, vat_amount: d.vat_amount == null ? null : +d.vat_amount,
+          account_no: d.account_no, warranty_until: d.warranty_until, vat_amount: d.vat_amount == null || d.currency_confirmed === false ? null : sg * Math.abs(+d.vat_amount),
         };
       });
       const unitNames = [...units.values()].map((x) => (props.get(x.property_id) ? props.get(x.property_id) + " – " : "") + x.name);

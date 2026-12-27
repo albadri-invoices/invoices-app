@@ -172,8 +172,22 @@ Deno.test("الأرقام الناقصة ما تنخترع", () => {
   assertEquals([d.net_amount, d.vat_amount, d.balance_due], [null, null, null]);
 });
 
-Deno.test("الإشعار الدائن يتصنّف مرتجع ويحتاج مراجعة", () => {
-  const d = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "CN-1", date: "2026-03-01", vendor: "مورد", currency: "SAR", amount: "115", doc_subtype: "credit_note" } as never);
-  assertEquals([d.doc_subtype, d.direction], ["credit_note", "in"]);
-  assert(d.review_reasons.some((r) => r.includes("إشعار دائن")));
+Deno.test("الإشعار الدائن: مرتجع، مو دخل، والإشارة ما تنقلب مرتين، ومربوط برقم الفاتورة الأصلية", () => {
+  const d = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "CN-1", date: "2026-03-01", vendor: "مورد", currency: "SAR", amount: "115", doc_subtype: "credit_note", bill_no: "INV-9" } as never);
+  assertEquals([d.doc_subtype, d.direction, d.amount, d.ref_no], ["credit_note", undefined, 115, "INV-9"]);
+  const neg = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "CN-2", date: "2026-03-01", vendor: "مورد", currency: "OMR", amount: "-21.000", vat_amount: "-1.000", net_amount: "-20.000", doc_subtype: "credit_note" } as never);
+  assertEquals([neg.amount, neg.vat_amount, neg.net_amount], [21, 1, 20]);
+});
+
+Deno.test("المدفوع مقدماً صفر يبقى صفر (مو «غير معروف»)", () => {
+  const d = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "9", date: "2026-03-01", vendor: "مورد", currency: "OMR", amount: "105.000", prepaid_amount: "0", balance_due: "105.000" } as never);
+  assertEquals([d.paid_amount, d.balance_due], [0, 105]);
+  assertEquals(d.review_reasons, []);
+});
+
+Deno.test("العملة المخمّنة تنعلّم غير مؤكدة (ما تدخل المجاميع)", () => {
+  const none = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "1", date: "2026-03-01", vendor: "م", amount: "5" } as never, "AED");
+  assertEquals([none.currency, none.currency_confirmed], ["AED", false]);
+  const ok = toDoc({ ...base, ...empty, doc_type: "invoice", invoice_no: "1", date: "2026-03-01", vendor: "م", amount: "5", currency: "USD" } as never, "AED");
+  assertEquals([ok.currency, ok.currency_confirmed], ["USD", true]);
 });
