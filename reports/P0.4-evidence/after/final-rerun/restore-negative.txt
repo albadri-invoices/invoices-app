@@ -1,0 +1,50 @@
+ok   rejected with zero writes: amount 105 → 999 without updating the fingerprint — بصمة المستندات ما تطابق: النسخة متعدّلة أو تالفة
+ok   rejected with zero writes: documents fingerprint removed — بصمة المستندات مفقودة
+ok   rejected with zero writes: structure fingerprint removed — بصمة العقارات والوحدات والخدمات مفقودة
+ok   rejected with zero writes: partial backup (complete=false) — النسخة مو كاملة (complete=false)
+ok   rejected with zero writes: partial scope (limited employee) — النسخة جزئية حسب الصلاحية (partial (editor))
+ok   rejected with zero writes: a file missing from the ZIP — ملف ناقص في ZIP: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: a file altered (same size) — بصمة الملف ما تطابق: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: one document removed, fingerprint recomputed (count mismatch) — عدد المستندات (68) ما يطابق المكتوب (69)
+ok   rejected with zero writes: file list shortened (count mismatch) — عدد الملفات (32) ما يطابق المكتوب (33)
+ok   rejected with zero writes: unit renamed without updating the fingerprint — بصمة العقارات والوحدات والخدمات ما تطابق
+ok   rejected with zero writes: link to a document outside the backup, fingerprint recomputed — مستند مربوط بمستند مو في النسخة: f6df6619-7489-4dfd-8c41-3ebb161a7185
+ok   rejected with zero writes: amount is text "abc" (fingerprint recomputed) — حقل amount غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "abc" (لازم رقم)
+ok   rejected with zero writes: impossible date 2026-02-30 (fingerprint recomputed) — حقل doc_date غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "2026-02-30" (لازم تاريخ YYYY-MM-DD)
+ok   rejected with zero writes: unknown kind (fingerprint recomputed) — حقل kind غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "hack"
+ok   rejected with zero writes: reviewed is "yes" not boolean (fingerprint recomputed) — حقل reviewed غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "yes" (لازم true/false)
+ok   rejected with zero writes: created_at removed (report dates would shift) — حقل created_at غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: undefined (وقت الإضافة الأصلي لازم يكون موجود وصالح)
+ok   rejected with zero writes: same id on a property and a document (both fingerprints recomputed) — معرّف مكرر (مستند و عقار): 807863ef-fbd9-4ef8-b09f-76d96fdc51a8
+ok   rejected with zero writes: document unit belongs to another property (fingerprint recomputed) — مستند وحدته من عقار ثاني: c59c3cb2-4206-4c09-a7a1-e2e67a374b6a
+ok   rejected with zero writes: file path in the list escapes the folder (../) — ملف ناقص في ZIP: ../../evil.jpg
+ok   rejected with zero writes: two list entries point to the same file — ملف مكرر في القائمة: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: extra photo in the ZIP that is not in the list — ملف زايد في ZIP مو في القائمة: photos/extra-file.jpg
+ok   rejected with zero writes: duplicate entry name inside the ZIP — ملف مكرر داخل ZIP: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: ZIP entry with a wrong CRC (corrupt) — CRC ما يطابق (الملف تالف): photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: ZIP entry declares a huge size (zip bomb) — ملف أكبر من الحد: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg (4294967280)
+ok   rejected with zero writes: ZIP entry path traversal (../../etc) — مسار خطر في ZIP: "../../etc/x.txt"
+ok   rejected with zero writes: amount 1e12 is beyond numeric(14,3) (fingerprint recomputed) — حقل amount غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: 1000000000000 (لازم رقم)
+ok   rejected with zero writes: amount with 4 decimals 12.3456 would be rounded by the DB (fingerprint recomputed) — حقل amount غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: 12.3456 (لازم رقم)
+ok   rejected with zero writes: amount text with 12 integer digits (fingerprint recomputed) — حقل amount غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "123456789012" (لازم رقم)
+ok   rejected with zero writes: doc_no 61 characters (DB limit 60, fingerprint recomputed) — حقل doc_no غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "ررررررررررررررررررررررررررررررررررررررررررررررررررررررررررررر" (نص لازم ما يزيد عن 60 حرف)
+ok   rejected with zero writes: note 501 characters (DB limit 500, fingerprint recomputed) — حقل note غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" (نص لازم ما يزيد عن 500 حرف)
+ok   rejected with zero writes: pay_role extra_ref is not allowed by the DB (fingerprint recomputed) — حقل pay_role غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "extra_ref"
+ok   rejected with zero writes: service value unknown to the DB (fingerprint recomputed) — حقل service غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "gas"
+ok   rejected with zero writes: created_at in the future 2099 (fingerprint recomputed) — حقل created_at غير صالح في f6df6619-7489-4dfd-8c41-3ebb161a7185: "2099-01-01T00:00:00Z" (وقت في المستقبل)
+ok   rejected with zero writes: property name 81 characters (DB limit 80, fingerprint recomputed) — عقار غير صالح (الاسم 1-80 حرف، المدينة 60، الملاحظات 500): 807863ef-fbd9-4ef8-b09f-76d96fdc51a8
+ok   rejected with zero writes: unit name 61 characters (DB limit 60, fingerprint recomputed) — وحدة غير صالحة (الاسم 1-60 حرف، الحسابات 40، الملاحظات 500): c48bd813-fd53-47d3-8b1b-9151bcc928cb
+ok   rejected with zero writes: unit utilities_paid_by unknown value (fingerprint recomputed) — وحدة غير صالحة (الاسم 1-60 حرف، الحسابات 40، الملاحظات 500): c48bd813-fd53-47d3-8b1b-9151bcc928cb
+ok   rejected with zero writes: two documents with the same image hash (internal conflict, fingerprint recomputed) — مستندين بنفس بصمة الصورة (c59c3cb2-4206-4c09-a7a1-e2e67a374b6a و ee4be97d-2226-4650-af0d-8eeb1e083031): القاعدة بترفض الثاني «مكرر»
+ok   rejected with zero writes: local header CRC differs from the central directory — الترويسة المحلية ما تطابق الفهرس: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: local header size differs from the central directory — الترويسة المحلية ما تطابق الفهرس: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: stored entry declares 1 byte more than it has — ملف غير مضغوط حجمه المكتوب (47073) غير حجمه الفعلي (47072): photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg
+ok   rejected with zero writes: deflate entry declares a smaller size than it inflates to — ما انفك ضغط photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg: ERR_BUFFER_TOO_LARGE
+ok   rejected with zero writes: deflate entry truncated — ما انفك ضغط photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg: Z_BUF_ERROR
+ok   rejected with zero writes: ZIP file bigger than the size limit — حجم ملف ZIP (706866) أكبر من الحد (2000)
+ok   rejected with zero writes: ZIP with more entries than the limit — ZIP فيه ملفات أكثر من الحد (36 > 3)
+ok   rejected with zero writes: one file bigger than the per-file limit — ملف أكبر من الحد: photos/2026-11-01_كهرباء_c59c3cb2-4206-4c09-a7a1-e2e67a374b6a.jpg (47072)
+ok   rejected with zero writes: total uncompressed size (memory) over the limit — حجم ZIP بعد فك الضغط أكبر من الحد (4000)
+ok   failure mid-restore: everything written is removed (0 docs, 0 units, 0 files left), workspace marked failed, never shown as restored — POST documents: 409 {"code":"PT409","details":"560e2ea2-e819-4af8-a4e1-2d6b0c861c46","hint":"duplicate","message":"فاتورة كهرباء لنفس الحساب 12345678 ونفس الشهر نوفمبر 2026 موجودة من قبل"} {"name":"❌ استرجاع فشل (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"f":0}
+ok   partial backup restored only with explicit permission, never reported complete (exit 3, name «عقارات العائلة (مسترجعة) — نسخة جزئية»)
+
+48 passed, 0 failed

@@ -1,0 +1,53 @@
+ok   fresh isolated workspace
+ok   12 same-currency receipts linked to their invoices (12)
+ok   USD receipt on an OMR invoice is not linked, with a visible reason ({"linked_id":null,"link_issue":"عملة السند تختلف عن عملة الفاتورة، ما انحسب دفعة"})
+ok   orig_created_at loaded by the real loading path: restored doc without doc_date is dated 2025-12-31 in Excel ({"r":"2025-12-31","d":""})
+ok   year list built from the unified report date includes 2025 (2026,2025,all)
+ok   Excel: the Dec 31 doc restored on Jan 2 is in 2025, not 2026 ([true,false])
+ok   Excel: doc_date 2026-01-05 wins over a conflicting bill_month 2025-12 (in 2026 only)
+ok   Excel keeps the raw dates separately next to the report date ({"r":"2026-01-05","d":"2026-01-05","m":"2025-12"})
+ok   CSV 2025 has the restored doc dated 2025-12-31; CSV 2026 does not (2025-12-31)
+ok   CSV uses the same report date for the conflicting doc (2026-01-05)
+ok   yearly income/expense totals (property screen) use the same report date: 2025 = 11 (restored), 2026 = 13 (conflicting month) ({"y25":"11.000","y26":"13.000"})
+ok   documents list groups by the same report date ([["يناير 2026"],["ديسمبر 2025"]])
+ok   105 / paid 40 / rounding +0.100 / due 65.100 ({"pay":"partial","doubt":null,"paid":"40.000","left":"65.100","warn":""})
+ok   independent receipt 20 not yet decided: proven 40, 20 unconfirmed ({"pay":"doubt","doubt":"20.000","paid":"40.000","left":"65.000","warn":""})
+ok   multiple receipts 30 + 50 = 80, due 20 ({"pay":"partial","doubt":null,"paid":"80.000","left":"20.000","warn":"نسبة غير معتادة"})
+ok   overpayment 70 on 50: over by 20 ({"pay":"over","doubt":null,"paid":"70.000","left":"-20.000","warn":"مدفوع أكثر من الفاتورة نسبة غير معتادة"})
+ok   receipt in USD on an OMR invoice: not added to the OMR payment ({"pay":"unknown","doubt":null,"paid":"—","left":"—","warn":"نسبة غير معتادة"})
+ok   Dec cut-off: undated receipt originally from Dec 30 (restored Jan 2) counts; undated receipt added Jan 3 does not ({"pay":"partial","doubt":null,"paid":"60.000","left":"40.000","warn":"نسبة غير معتادة"})
+ok   paid 40 + due 5 on total 105: shown as a conflict, not silently trusted ({"pay":"conflict","doubt":null,"paid":"40.000","left":"65.000","warn":"المستحق المكتوب ما يطابق الإجمالي ناقص المدفوع"})
+ok   prepaid_ref PAY-77 paid 40 vs receipt PAY-77 of 60: the 20 difference is not hidden ({"pay":"conflict","doubt":"20.000","paid":"40.000","left":"65.000","warn":"سند «نفس الدفعة» مبلغه أكبر من المدفوع المكتوب"})
+ok   «extra» chosen although the number = prepaid ref: conflict, not added until confirmed ({"pay":"conflict","doubt":"25.000","paid":"40.000","left":"65.000","warn":"سند علّمته «مستقلة» ورقمه نفس مرجع الدفعة المقدمة: أكّد القرار"})
+ok   paid not written, due 65 written: inferred paid 40, receipt 20 unconfirmed ({"pay":"doubt","doubt":"20.000","paid":"40.000","left":"65.000","warn":""})
+ok   currency precision: SAR 100.00 paid by 99.996 is paid (2 decimals) ({"pay":"paid","doubt":null,"paid":"100.00","left":"0.00","warn":""})
+ok   January period does not list the December invoice again
+ok   period ending Jan 31: both undated receipts count (60 + 15) ({"pay":"partial","doubt":null,"paid":"75.000","left":"25.000","warn":"نسبة غير معتادة"})
+ok   paid_amount = null, due 65: the receipt screen still asks «same or independent?» ({"box":true,"before":"","conflict":"","btns":["prepaid","extra"],"after":"extra"})
+ok   user marks the 20 receipt independent
+ok   matching reference + «extra»: conflict shown, the decision needs explicit confirmation and is recorded as extra_ref ({"box":true,"before":"extra","conflict":"role_ref","btns":["prepaid","extra_ref"],"after":"extra_ref"})
+ok   receipt PAY-77 (60) marked as the prepaid 40: screen says the difference is unconfirmed ({"box":true,"before":"prepaid","conflict":"same_more","btns":["prepaid","extra_ref"],"after":"prepaid"})
+ok   after confirming independent: 40 + 20 = 60 paid, 45 due ({"pay":"partial","doubt":null,"paid":"60.000","left":"45.000","warn":""})
+ok   independent receipt 20: 60 / 45 ({"pay":"partial","doubt":null,"paid":"60.000","left":"45.000","warn":""})
+ok   after the explicit decision: 40 + 25 = 65 ({"pay":"partial","doubt":null,"paid":"65.000","left":"40.000","warn":""})
+ok   invoice balance 60 vs net obligation 60 − credit 10 + debit 5 = 55, each in its own cell ({"l":60,"c":10,"d":5,"n":55})
+ok   last confirmed payment Dec 23 separate from last doubtful receipt Dec 30 ({"p":"2025-12-23","d":"2025-12-30"})
+ok   Excel cells 40 / 65.1 / rounding 0.1
+ok   Excel shows the paid/due conflict ("أرقام السداد متعارضة")
+ok   Excel: PAY-77 difference 20 stays visible as unconfirmed
+ok   Excel: inferred paid + confirmed receipt = 60 / 45
+ok   DebitNote without RequestedMonetaryTotal: warns that the expected totals block is missing (["مجاميع الفاتورة مو في المكان المتوقع (RequestedMonetaryTotal)، أخذناها من LegalMonetaryTotal"])
+ok   Invoice with both totals blocks that disagree: uses LegalMonetaryTotal and warns (["فيه مجموعين للفاتورة متعارضين: LegalMonetaryTotal 105.00 / RequestedMonetaryTotal 94.50"])
+ok   amounts without currencyID: warned, not silently accepted (["مبالغ بدون عملة مكتوبة (currencyID)، اعتبرناها بعملة الفاتورة: TaxInclusiveAmount، TaxExclusiveAmount، PayableAmount"])
+ok   two TaxTotal in the same currency and subtotals not matching: warned (["أكثر من مجموع ضريبة بنفس العملة، أخذنا الأول: 5.00، 3.00","تفاصيل الضريبة ما تساوي مجموعها: 4.000 / 5"])
+ok   two PrepaidPayment: none chosen silently, both kept in the stored data ([null,["PAY-A","PAY-B"]])
+ok   PrepaidPayment total 20 vs PrepaidAmount 50: warned (["مجموع الدفعات المقدمة ما يساوي المدفوع مقدماً: 20.000 / 50"])
+ok   all BillingReference IDs kept structured, none lost (["ORD-1","ORD-2"])
+ok   date validated in full before cutting: "2026-01-05xyz" is not read as 2026-01-05 ([null,null])
+ok   xsd:date with a time zone is accepted ("2026-01-05")
+ok   SAR amount with 3 decimals: currency precision warning (["فيه مبالغ بخانات عشرية أكثر من عملة الفاتورة: TaxInclusiveAmount، PayableAmount، TaxAmount"])
+ok   amount beyond numeric(14,3): not stored, review, and the file is still saved (["الإجمالي (شامل الضريبة) غير مكتوب في الملف، ما سجلنا مبلغ","فيه مبالغ أكبر من الحد المسموح أو بخانات عشرية كثيرة، ما سجلناها: TaxInclusiveAmount، TaxExclusiveAmount، PayableAmount"])
+ok   no page errors ()
+
+P04_E2E: 50 passed, 0 failed
+EXIT 0

@@ -1,0 +1,27 @@
+ok   two workspaces, a second member who can upload, and a limited staff member
+ok   old-version pending file with no owner is NOT uploaded as the first member who signs in (not uploaded)
+ok   it is quarantined: only a count is shown, no file name or picture, with a way to re-select or delete it
+ok   moved out of the store 5.2 reads into a separate quarantine with its identity and SHA-256 (old [], quarantine 1)
+ok   still not uploaded automatically for the owner either (nobody can prove whose it is)
+ok   re-selecting the same original recovers it: saved once, with its original identity, as the person who chose it (1 / same-id:owner)
+ok   and it leaves the quarantine
+ok   a new pending file is stored with its owner in the new queue, not in the store that 5.2 would read and upload as anyone
+ok   user switched while the AI read was in flight: nothing saved under the new user (nothing saved)
+ok   the file stays pending for its owner only, not shown to the other member
+ok   owner back: the pending file saved once as the owner, the repeated read not charged again (1/1, extra charges 0)
+ok   user switched while the original was uploading: no record created under the new user (nothing saved)
+ok   owner back: saved once, one original, one charge (1/1, files 1, charges 1)
+ok   limited staff sees the invoice while invoices are in their services
+ok   permission reduced (membership kept): the invoice is not shown from the device copy while new data loads
+ok   after loading: only what the reduced permission allows
+ok   the server refuses (403) instead of being unreachable: no saved copy of the data is shown
+ok   when the server answers again, the data is back
+ok   no connection: the recent device copy is shown, marked as not verified with the server (data true, notice true)
+ok   no connection and permission last verified 20 days ago: the old copy is not shown
+ok   sign-out fails on the server: the session is still removed from this device, it does not come back after reopening
+ok   a pending file of workspace B is not uploaded while the owner is in workspace A
+ok   opening workspace B uploads it there, once, with its identity
+ok   no page errors: 
+
+24 passed, 0 failed
+EXIT 0
