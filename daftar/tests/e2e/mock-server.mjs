@@ -179,23 +179,26 @@ const server = http.createServer(async (req, res) => {
     m = p.match(/^\/storage\/v1\/object\/list\/([^/]+)$/);
     if (m && req.method === 'POST') {
       const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });
-      const { prefix = '', search = '', limit = 100 } = JSON.parse(body.toString() || '{}');
+      const { prefix = '', search = '', limit = 100, offset = 0 } = JSON.parse(body.toString() || '{}');
       const out = [];
       for (const k of files.keys()) {
         if (!k.startsWith(m[1] + '/' + (prefix ? prefix + '/' : ''))) continue;
         const name = k.slice(m[1].length + 1 + (prefix ? prefix.length + 1 : 0));
         if (name.includes('/') || (search && !name.startsWith(search))) continue;
-        if (await storageCheck(c, 'select', m[1], (prefix ? prefix + '/' : '') + name)) out.push({ name, id: crypto.randomUUID() });
-        if (out.length >= limit) break;
+        const f = files.get(k);
+        if (await storageCheck(c, 'select', m[1], (prefix ? prefix + '/' : '') + name)) out.push({ name, id: f.id, updated_at: f.at, metadata: { eTag: '"' + f.etag + '"', size: f.data.length, mimetype: f.type } });
       }
-      return send(res, 200, out);
+      out.sort((a, b) => a.name < b.name ? -1 : 1);
+      return send(res, 200, out.slice(offset, offset + limit));
     }
     m = p.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
     if (m && req.method === 'POST') {
       const c = bearer(req); if (!c) return send(res, 401, { message: 'unauthorized' });
       const name = decodeURIComponent(m[2]);
       if (!(await storageCheck(c, 'insert', m[1], name))) return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
-      files.set(m[1] + '/' + name, unpart(req.headers['content-type'] || '', body));
+      const f0 = unpart(req.headers['content-type'] || '', body);
+      // مثل Supabase: لكل ملف معرّف ووقت تعديل وبصمة (eTag) تتغير لو انرفع ملف ثاني بنفس المسار
+      files.set(m[1] + '/' + name, Object.assign(f0, { id: (files.get(m[1] + '/' + name) || {}).id || crypto.randomUUID(), at: new Date().toISOString(), etag: crypto.createHash('md5').update(f0.data).digest('hex') }));
       return send(res, 200, { Key: m[1] + '/' + name, Id: crypto.randomUUID() });
     }
     if (p.match(/^\/storage\/v1\/object\/([^/]+)$/) && req.method === 'DELETE') {

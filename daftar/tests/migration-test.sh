@@ -56,6 +56,8 @@ ok "بيانات 5.2: $N0 مستند"
 # بصمة البيانات بأعمدة 5.2 فقط
 COLS="id,workspace_id,kind,direction,doc_no,doc_date,bill_month,party,amount,currency,vat_amount,vat_no,account_no,paid_amount,contract_no,tenant,start_date,end_date,monthly_rent,unit_id,property_id,linked_id,link_issue,review_reasons,img_hash,image_path"
 DH() { Q -c "select md5(string_agg(t::text, '|' order by t.id)) from (select $COLS from public.documents) t"; }
+# نفس البصمة بدون أسباب المراجعة (التراجع يضيف سبب «تقارير 5.2 محدودة» بس)
+DHX() { Q -c "select md5(string_agg(t::text, '|' order by t.id)) from (select ${COLS/,review_reasons/} from public.documents) t"; }
 KH() { Q -c "select md5(string_agg(workspace_id || key || document_id, '|' order by workspace_id, key)) from public.doc_keys"; }
 RS() { Q -c "select md5(string_agg(concat_ws(',', lease_id, installment, due_date, paid_amount, status), '|' order by lease_id, installment)) from public.rent_schedule"; }
 D0=$(DH); K0=$(KH); R0=$(RS)
@@ -108,14 +110,20 @@ insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amoun
 SQL
 [ "$(Q -c "select count(*) from public.documents where doc_no like 'NEW-%'")" = "4" ] || fail "بيانات 5.3 ما انكتبت"
 ok "انكتبت بيانات 5.3: فاتورتين NEW-500 من موردين مختلفين (مقبولة في 5.3)، مرتجع، وعملة غير مؤكدة"
-N1=$(Q -c "select count(*) from public.documents"); D1=$(DH)
+N1=$(Q -c "select count(*) from public.documents"); D1=$(DH); D1X=$(DHX)
 KOLD() { Q -c "select md5(string_agg(k.workspace_id || k.key || k.document_id, '|' order by k.workspace_id, k.key)) from public.doc_keys k join public.documents d on d.id = k.document_id where d.created_at < '$DUMP_AT'"; }
 
 # 5) تراجع كامل بعد كتابة بيانات 5.3
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -f supabase/rollback/20261226000001_v53_down.sql
 [ "$(Q -c "select count(*) from public.documents")" = "$N1" ] || fail "التراجع حذف مستندات"
-[ "$(DH)" = "$D1" ] || fail "التراجع غيّر بيانات المستندات"
-ok "التراجع ما حذف ولا غيّر أي مستند ($N1، منها 4 انكتبت في 5.3)"
+[ "$(DHX)" = "$D1X" ] || fail "التراجع غيّر بيانات المستندات"
+ok "التراجع ما حذف ولا غيّر أي مبلغ أو حقل ($N1، منها 4 انكتبت في 5.3)"
+LIM="من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه"
+LM=$(Q -c "select string_agg(doc_no || ':' || needs_review, ',' order by doc_no) from public.documents where '$LIM' = any (review_reasons)")
+[ "$LM" = "NEW-CN:true,NEW-UNC:true" ] || fail "علامة «تقارير 5.2 محدودة» ($LM)"
+[ "$(Q -c "select count(*) from public.ledger where id in (select id from public.documents where doc_no in ('NEW-CN', 'NEW-UNC'))")" = "0" ] || fail "المرتجع/العملة غير المؤكدة باقية في دفتر 5.2"
+[ "$(Q -c "select count(*) from public.documents where '$LIM' = any (review_reasons) and doc_no not like 'NEW-%'")" = "0" ] || fail "علامة على مستندات 5.2 القديمة"
+ok "تقارير 5.2 محمية: المرتجع والعملة غير المؤكدة معلّمة «تحتاج مراجعة» بسبب واضح، وطالعة من دفتر 5.2، والمستندات القديمة ما تأثرت ($(Q -c "select string_agg(note, ' ; ') from public.v53_rollback_report where note like 'limited_52%'"))"
 [ "$(KOLD)" = "$K0" ] || fail "مفاتيح المستندات القديمة ما رجعت مثل 5.2"
 ok "مفاتيح التكرار للمستندات القديمة رجعت مثل 5.2 بالضبط"
 RC=$(Q -c "select count(*) from public.v53_rollback_report where note like 'conflict:%' and document_id = (select id from public.documents where doc_no = 'NEW-500' and party = 'مورد الجنوب')")
@@ -131,10 +139,24 @@ R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "select set_con
 [[ "$R" == *PT409* ]] || fail "سلوك التكرار القديم ما رجع ($R)"
 ok "سلوك 5.2 رجع (نفس الرقم والمبلغ من مورد ثاني ينرفض مثل قبل)"
 PERM "التراجع"
+# تعديل المستند المتعارض وهو على 5.2: ينرفض كـ«مكرر» بدون ما يتغير شي (موثق)، ومراجعة المستند المعلّم تنقبل
+SOUTH=$(Q -c "select id from public.documents where doc_no = 'NEW-500' and party = 'مورد الجنوب'")
+R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "update public.documents set description = 'تعديل على 5.2' where id = '$SOUTH'" 2>&1 || true)
+[[ "$R" == *PT409* ]] && [ -z "$(Q -c "select description from public.documents where id = '$SOUTH'")" ] || fail "تعديل المتعارض على 5.2 ($R)"
+ok "تعديل الفاتورة المتعارضة على 5.2 ينرفض «مكرر» وما يتغير فيها شي (موثق في التقرير)"
+psql $H -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "update public.documents set reviewed = true where doc_no = 'NEW-UNC'" >/dev/null
+ok "المستخدم راجع مستند معلّم وهو على 5.2 (NEW-UNC)"
 
 # 6) تطبيق 5.3 مرة ثانية بعد التراجع
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
 [ "$(DH)" = "$D1" ] && [ "$(Q -c "select count(*) from public.documents")" = "$N1" ] || fail "التطبيق الثاني غيّر البيانات"
+[ "$(Q -c "select count(*) from public.documents where '$LIM' = any (review_reasons)")" = "0" ] || fail "علامة 5.2 باقية بعد إعادة الترقية"
+[ "$(Q -c "select string_agg(doc_no || ':' || reviewed, ',' order by doc_no) from public.documents where doc_no in ('NEW-CN', 'NEW-UNC')")" = "NEW-CN:false,NEW-UNC:true" ] || fail "حالة المراجعة بعد إعادة الترقية"
+ok "إعادة الترقية شالت علامة 5.2 ورجّعت البيانات بنفس البصمة، ومراجعة المستخدم على 5.2 انحفظت"
+psql $H -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "update public.documents set description = 'تعديل بعد إعادة الترقية' where id = '$SOUTH'" >/dev/null
+[ "$(Q -c "select description from public.documents where id = '$SOUTH'")" = "تعديل بعد إعادة الترقية" ] || fail "تعديل المتعارض بعد إعادة الترقية"
+psql $H -U postgres -d postgres -qc "update public.documents set description = null where id = '$SOUTH'"
+ok "بعد إعادة الترقية الفاتورة المتعارضة تنعدل عادي (5.3 يفرّق بين الموردين)"
 NK=$(Q -c "select count(distinct document_id) from public.doc_keys where key like 'inv2|%' and document_id in (select id from public.documents where doc_no = 'NEW-500')")
 [ "$NK" = "2" ] || fail "الفاتورتين ما رجع لهم مفتاح 5.3 ($NK)"
 [ "$(Q -c "select count(*) from public.v53_key_report where note = 'conflict' and document_id in (select id from public.documents where doc_no like 'NEW-%')")" = "0" ] || fail "تعارض غير متوقع بعد إعادة الترقية"
@@ -142,10 +164,19 @@ NK=$(Q -c "select count(distinct document_id) from public.doc_keys where key lik
 ok "إعادة الترقية: البيانات نفسها، والفاتورتين لهم مفاتيح 5.3 بدون تعارض، والعملة غير المؤكدة باقية"
 PERM "إعادة الترقية"
 
-# 7) ممنوع استرجاع نسخة قديمة فوق بيانات أحدث
-G=$(psql $H -U postgres -d postgres -qAt -v dump_at="$DUMP_AT" -f tools/db-restore-guard.sql 2>&1 || true)
-[[ "$G" == *REFUSED* ]] || fail "الحارس ما رفض الاسترجاع فوق بيانات أحدث ($G)"
-ok "الحارس رفض استرجاع نسخة 5.2 فوق بيانات أحدث: ${G##*REFUSED: }"
+# 7) ممنوع استرجاع نسخة قديمة فوق أي بيانات: حذف سجل، تغيير عضو وعقار، وأصل تغيّر بعد النسخة
+DUMPF=/tmp/claude-0/pre53-$$.sql; mkdir -p /tmp/claude-0; docker cp dbtest:/tmp/pre53.sql "$DUMPF" >/dev/null
+psql $H -U postgres -d postgres -qc "delete from public.documents where doc_no = 'INV-7' and workspace_id = '$W1'" \
+  -c "update public.members set display_name = 'اسم جديد بعد النسخة' where user_id = '$B'" -c "update public.properties set name = 'عمارة (اسم جديد)' where workspace_id = '$W1'" \
+  -c "update public.documents set image_path = '$W1/changed.jpg', img_hash = 'changed-after-backup' where doc_no = 'INV-8' and workspace_id = '$W1'"
+SNAP() { Q -c "select (select count(*) from public.documents) || '|' || (select string_agg(coalesce(display_name, '-'), ',' order by user_id) from public.members) || '|' || (select string_agg(name, ',' order by id) from public.properties) || '|' || (select img_hash from public.documents where doc_no = 'INV-8' and workspace_id = '$W1')"; }
+S0=$(SNAP)
+G=$(tools/db-restore.sh "$DUMPF" "$DUMP_AT" $H -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [[ "$G" != *RESTORED* ]] || fail "الحارس ما رفض الاسترجاع فوق بيانات موجودة ($G)"
+[ "$(SNAP)" = "$S0" ] || fail "الاسترجاع المرفوض غيّر شي"
+ok "الاسترجاع المرفوض ما كتب ولا سطر: المستند المحذوف ما رجع، والعضو والعقار والأصل المتغيّر بعد النسخة باقين على الأحدث (${G##*REFUSED: })"
+G=$(tools/db-restore.sh /etc/hostname "$DUMP_AT" $H -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] || fail "قبل ملف مو نسخة"
 
 # 8) الاسترجاع في قاعدة نظيفة منفصلة، ثم ترقيتها وفحص مفاتيح inv2
 H2="-h localhost -p 54330"
@@ -156,9 +187,9 @@ until psql $H2 -U supabase_admin -d postgres -qtc 'select 1' >/dev/null 2>&1; do
 psql $H2 -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -f tests/bootstrap.sql
 for f in supabase/migrations/*.sql; do [[ "$f" == *v53* ]] && continue; psql $H2 -U postgres -v ON_ERROR_STOP=1 -q -1 -f "$f" 2>/dev/null; done
 psql $H2 -U supabase_admin -d postgres -qc "insert into auth.users (id, email, aud, role) values ('$A','a@t.om','authenticated','authenticated'),('$B','b@t.om','authenticated','authenticated')"
-psql $H2 -U postgres -d postgres -qAt -v dump_at="$DUMP_AT" -f tools/db-restore-guard.sql >/dev/null 2>&1 || fail "الحارس رفض قاعدة نظيفة"
-docker cp dbtest:/tmp/pre53.sql /tmp/claude-pre53.sql >/dev/null && docker cp /tmp/claude-pre53.sql dbrestore:/tmp/pre53.sql >/dev/null && rm -f /tmp/claude-pre53.sql
-docker exec dbrestore psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -f /tmp/pre53.sql >/dev/null
+G=$(tools/db-restore.sh "$DUMPF" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1) || fail "الاسترجاع في قاعدة نظيفة انرفض ($G)"
+[[ "$G" == *RESTORED* ]] || fail "الاسترجاع ($G)"
+rm -f "$DUMPF"
 Q2() { psql $H2 -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
 [ "$(Q2 -c "select count(*) from public.documents")" = "$N0" ] || fail "عدد المستندات بعد الاسترجاع"
 [ "$(Q2 -c "select md5(string_agg(t::text, '|' order by t.id)) from (select $COLS from public.documents) t")" = "$D0" ] || fail "البيانات بعد الاسترجاع ما تطابق"

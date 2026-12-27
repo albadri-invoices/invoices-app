@@ -23,25 +23,27 @@ function readZip(buf) {
   }
   return out;
 }
+// entries: Map أو قائمة [اسم، بيانات، {crc, usize}] (القائمة تسمح بأسماء مكررة وقيم مزوّرة للاختبار)
 function writeZip(entries) {
-  const loc = [], cen = []; let off = 0;
-  for (const [name, data] of entries) {
-    const nb = Buffer.from(name, 'utf8'), crc = zlib.crc32(data);
+  const loc = [], cen = []; let off = 0; const list = [...entries];
+  for (const [name, data, o = {}] of list) {
+    const nb = Buffer.from(name, 'utf8'), crc = o.crc ?? zlib.crc32(data);
     const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt32LE(crc, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(nb.length, 26);
-    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(off, 42);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(o.usize ?? data.length, 24); c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(off, 42);
     loc.push(h, nb, data); cen.push(c, nb); off += 30 + nb.length + data.length;
   }
-  const cd = Buffer.concat(cen), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.size, 8); end.writeUInt16LE(entries.size, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  const cd = Buffer.concat(cen), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(list.length, 8); end.writeUInt16LE(list.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
   return Buffer.concat([...loc, cd, end]);
 }
 
 const base = readZip(fs.readFileSync(src));
 const B0 = JSON.parse(base.get('backup.json').toString('utf8'));
-const variant = (name, mut) => {
+const variant = (name, mut, raw) => {
   const z = new Map(base); const b = structuredClone(B0); mut(b, z);
   z.set('backup.json', Buffer.from(JSON.stringify(b, null, 1), 'utf8'));
-  const f = `${OUTDIR}/${name}.zip`; fs.writeFileSync(f, writeZip(z)); return f;
+  const f = `${OUTDIR}/${name}.zip`; fs.writeFileSync(f, writeZip(raw ? raw([...z]) : z)); return f;
 };
+const rehashStruct = (b) => { b.checksums.structure_sha256 = sha(Buffer.from(JSON.stringify({ custom_services: b.custom_services, properties: b.properties, units: b.units }), 'utf8')); };
 const rehashDocs = (b) => { b.checksums.documents_sha256 = sha(Buffer.from(JSON.stringify(b.documents), 'utf8')); };
 const d105 = B0.documents.findIndex((d) => +d.amount === 105);
 const withFile = B0.checksums.files[0];
@@ -58,14 +60,29 @@ const cases = [
   ['file list shortened (count mismatch)', (b) => { b.checksums.files.pop(); }],
   ['unit renamed without updating the fingerprint', (b) => { if (b.units[0]) b.units[0].name = 'مزيّف'; }],
   ['link to a document outside the backup, fingerprint recomputed', (b) => { b.documents[0].linked_id = crypto.randomUUID(); rehashDocs(b); }],
+  // 5.3.3: شكل البيانات وأنواعها، والمعرّفات، والروابط، والقائمة، وسلامة ZIP — كلها قبل أي كتابة
+  ['amount is text "abc" (fingerprint recomputed)', (b) => { b.documents[0].amount = 'abc'; rehashDocs(b); }],
+  ['impossible date 2026-02-30 (fingerprint recomputed)', (b) => { b.documents[0].doc_date = '2026-02-30'; rehashDocs(b); }],
+  ['unknown kind (fingerprint recomputed)', (b) => { b.documents[0].kind = 'hack'; rehashDocs(b); }],
+  ['reviewed is "yes" not boolean (fingerprint recomputed)', (b) => { b.documents[0].reviewed = 'yes'; rehashDocs(b); }],
+  ['created_at removed (report dates would shift)', (b) => { delete b.documents[0].created_at; rehashDocs(b); }],
+  ['same id on a property and a document (both fingerprints recomputed)', (b) => { b.documents[0].id = b.properties[0].id; rehashDocs(b); }],
+  ['document unit belongs to another property (fingerprint recomputed)', (b) => { const d = b.documents.find((x) => x.unit_id); const p2 = b.properties.find((p) => p.id !== b.units.find((u) => u.id === d.unit_id).property_id); d.property_id = p2 ? p2.id : crypto.randomUUID(); rehashDocs(b); }],
+  ['file path in the list escapes the folder (../)', (b) => { b.checksums.files[0].file = '../../evil.jpg'; }],
+  ['two list entries point to the same file', (b) => { const f1 = b.checksums.files[1]; if (f1) { f1.file = b.checksums.files[0].file; f1.size = b.checksums.files[0].size; f1.sha256 = b.checksums.files[0].sha256; } }],
+  ['extra photo in the ZIP that is not in the list', (b, z) => { z.set('photos/extra-file.jpg', Buffer.from('x')); }],
+  ['duplicate entry name inside the ZIP', () => {}, (list) => list.concat([list.find(([n]) => n.startsWith('photos/'))])],
+  ['ZIP entry with a wrong CRC (corrupt)', () => {}, (list) => list.map(([n, d]) => n.startsWith('photos/') ? [n, d, { crc: (zlib.crc32(d) ^ 1) >>> 0 }] : [n, d])],
+  ['ZIP entry declares a huge size (zip bomb)', () => {}, (list) => list.map(([n, d], i) => n.startsWith('photos/') && i < 3 ? [n, d, { usize: 0xfffffff0 }] : [n, d])],
+  ['ZIP entry path traversal (../../etc)', () => {}, (list) => list.concat([['../../etc/x.txt', Buffer.from('x')]])],
 ];
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const snap = async () => (await db.query('select (select count(*) from workspaces)::int w, (select count(*) from documents)::int d, (select count(*) from units)::int u, (select count(*) from storage.objects)::int f')).rows[0];
-for (const [name, mut] of cases) {
+for (const [name, mut, raw] of cases) {
   if (name.startsWith('amount') && d105 < 0) { ok(false, 'no 105 document in the backup'); continue; }
-  const f = variant(name.replace(/\W+/g, '-'), mut);
+  const f = variant(name.replace(/\W+/g, '-'), mut, raw);
   const before = await snap();
   let out = '', code = 0;
   try { out = execFileSync('node', [TOOL, f], { env: process.env }).toString(); } catch (e) { out = String(e.stdout || ''); code = e.status; }
@@ -73,6 +90,28 @@ for (const [name, mut] of cases) {
   const after = await snap();
   ok(code !== 0 && r.ok === false && r.writes === 0 && r.rejected_before_writing && JSON.stringify(before) === JSON.stringify(after),
     `rejected with zero writes: ${name} — ${(r.errors || [r.raw]).slice(0, 1).join('')}`);
+}
+// فشل في نص الاسترجاع (بعد الفحوصات): مستندين بنفس بصمة الصورة → الثاني ينرفض «مكرر» → كل اللي انكتب ينشال، وما يبقى ملف يتيم
+{
+  const f = variant('fail-mid-restore', (b) => { const ds = b.documents.filter((d) => d.img_hash && d.kind === 'invoice'); ds[ds.length - 1].img_hash = ds[0].img_hash; rehashDocs(b); });
+  const before = await snap();
+  let out = '', code = 0;
+  try { out = execFileSync('node', [TOOL, f], { env: process.env }).toString(); } catch (e) { out = String(e.stdout || ''); code = e.status; }
+  let r = {}; try { r = JSON.parse(out); } catch { r = { raw: out.slice(0, 300) }; }
+  const w = r.workspace_id ? (await db.query("select name, (select count(*) from documents where workspace_id = $1)::int d, (select count(*) from units where workspace_id = $1)::int u, (select count(*) from properties where workspace_id = $1)::int p, 0 f from workspaces where id = $1", [r.workspace_id])).rows[0] : null;
+  // الملفات في التخزين (نسأل الخادم نفسه بصلاحية المستخدم)
+  if (w) w.f = (await (await fetch(process.env.SUPABASE_URL + '/storage/v1/object/list/docs', { method: 'POST', headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + process.env.ACCESS_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ prefix: r.workspace_id, limit: 1000 }) })).json()).length;
+  ok(code !== 0 && r.ok === false && r.rolled_back === true && w && w.d === 0 && w.u === 0 && w.p === 0 && w.f === 0 && w.name.startsWith('❌'),
+    `failure mid-restore: everything written is removed (0 docs, 0 units, 0 files left), workspace marked failed, never shown as restored — ${(r.errors || []).slice(-2).join(' | ').slice(0, 200)} ${JSON.stringify(w)}`);
+}
+// نسخة جزئية بإذن صريح (ALLOW_PARTIAL=1): تنسترجع بس ما تطلع «كاملة» أبداً
+{
+  const f = variant('partial-allowed', (b) => { b.complete = false; b.missing_files = [{ id: '', file: null, why: 'test' }]; });
+  let out = '', code = 0;
+  try { out = execFileSync('node', [TOOL, f], { env: { ...process.env, ALLOW_PARTIAL: '1' } }).toString(); } catch (e) { out = String(e.stdout || ''); code = e.status; }
+  let r = {}; try { r = JSON.parse(out); } catch { r = { raw: out.slice(0, 300) }; }
+  const w = r.workspace_id ? (await db.query('select name from workspaces where id = $1', [r.workspace_id])).rows[0] : null;
+  ok(code === 3 && r.ok === false && r.partial === true && w && w.name.includes('نسخة جزئية'), `partial backup restored only with explicit permission, never reported complete (exit ${code}, name «${w && w.name}»)`);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.end();

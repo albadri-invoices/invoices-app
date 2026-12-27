@@ -3,7 +3,7 @@
    وأي لغة ثانية تترجمها دالة i18n على الخادم أول مرة وتنحفظ للكل. */
 (function () {
   'use strict';
-  var V = 'a966c7ac39';
+  var V = 'c18f25e28b';
   // اللغات الجاهزة كملفات (الباقي تنترجم أول ما أحد يطلبها)
   var STATIC = ['bn', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'id', 'ja', 'ko', 'pt', 'ru', 'sw', 'tr', 'ur', 'zh'];
   var RTL = ['ar', 'fa', 'ur', 'he', 'ps', 'ckb', 'ku', 'dv', 'yi', 'sd', 'ug'];

@@ -1,12 +1,12 @@
 // معالج «اسأل دفترك»
-import { type Query, type Row, runQuery, system, TOOL } from "./lib.ts";
+import { type DataInfo, type Query, type Row, runQuery, system, TOOL } from "./lib.ts";
 
 type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
 type Msg = { role: "user" | "assistant"; content: unknown };
 
 export type Deps = {
   consumeAsk: (auth: string, ws: string) => Promise<{ error: string | null; status: number }>;
-  loadData: (auth: string, ws: string) => Promise<{ name: string; rows: Row[]; units: string[] }>;
+  loadData: (auth: string, ws: string) => Promise<{ name: string; rows: Row[]; units: string[]; info?: DataInfo }>;
   callClaude: (req: { system: string; messages: Msg[]; tools: unknown[] }) => Promise<{ stop_reason: string; content: Block[] }>;
   today?: () => string;
 };
@@ -59,7 +59,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       messages.push({
         role: "user",
         content: uses.map((u) => {
-          const out = runQuery(data.rows, (u.input || {}) as Query);
+          const out = runQuery(data.rows, (u.input || {}) as Query, data.info || {});
           refs = out.rows.map((x) => x.id);
           return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) };
         }),

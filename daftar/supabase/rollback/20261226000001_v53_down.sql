@@ -175,4 +175,56 @@ begin
     ('documents_total', (select count(*) from public.documents)::text);
 end $$;
 drop function if exists public.legacy_currency_candidates(uuid);
+-- رسالة رفض التكرار بصيغة 5.2
+create or replace function public.documents_keys() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare k text; e public.documents; owner uuid;
+begin
+  delete from public.doc_keys where document_id = new.id;
+  foreach k in array public.doc_keys_for(new) loop
+    select document_id into owner from public.doc_keys where workspace_id = new.workspace_id and key = k;
+    if found then
+      select * into e from public.documents where id = owner;
+      raise exception '%', public.dup_reason(new, k, e)
+        using errcode = 'PT409', detail = owner::text, hint = 'duplicate';
+    end if;
+    begin
+      insert into public.doc_keys (workspace_id, key, document_id) values (new.workspace_id, k, new.id);
+    exception when unique_violation then
+      raise exception 'المستند موجود من قبل (رُفع في نفس اللحظة)' using errcode = 'PT409', hint = 'duplicate';
+    end;
+  end loop;
+  return null;
+end $$;
+drop function if exists public.v53_actor_sees(uuid, text, uuid);
+
+-- 5.3.3: مستندات 5.2 ما تفهمها (مرتجع/إشعار مدين، عملة غير مؤكدة، سند هو نفس الدفعة المقدمة، سند قد يكون مكرر):
+-- ما نحذف شي ولا نغيّر المبالغ. نعلّمها «تحتاج مراجعة» بسبب واضح عشان 5.2 يبينها، ونوثقها مع حالة المراجعة الأصلية،
+-- ونطلعها من دفتر 5.2 (ledger) عشان تقاريره ما تعرض رقم غلط كأنه معتمد. إعادة الترقية لـ 5.3 ترجعها مثل ما كانت.
+insert into public.v53_rollback_report (document_id, workspace_id, key, note)
+select d.id, d.workspace_id, 'reviewed=' || d.reviewed::text,
+  'limited_52: ' || concat_ws(' + ',
+    case when d.doc_subtype in ('credit_note', 'debit_note') then d.doc_subtype end,
+    case when d.currency_confirmed is false then 'unconfirmed_currency' end,
+    case when d.pay_role = 'prepaid' then 'prepaid_receipt' end,
+    case when d.kind = 'receipt' and not d.reviewed and exists (select 1 from unnest(d.review_reasons) r where r like 'قد يكون مكرر%') then 'possible_duplicate' end)
+from public.documents d
+where d.doc_subtype in ('credit_note', 'debit_note') or d.currency_confirmed is false or d.pay_role = 'prepaid'
+  or (d.kind = 'receipt' and not d.reviewed and exists (select 1 from unnest(d.review_reasons) r where r like 'قد يكون مكرر%'));
+alter table public.documents disable trigger user;
+update public.documents d set reviewed = false,
+  review_reasons = array_append(coalesce(d.review_reasons, '{}'), 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه')
+where d.id in (select document_id from public.v53_rollback_report where note like 'limited_52:%')
+  and not ('من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه' = any (coalesce(d.review_reasons, '{}')));
+alter table public.documents enable trigger user;
+insert into public.v53_rollback_report (note, key) values ('limited_52_total', (select count(*) from public.v53_rollback_report where note like 'limited_52:%')::text);
+create or replace view public.ledger with (security_invoker = true) as
+select d.id, d.workspace_id, d.kind, d.direction, d.property_id, d.unit_id,
+  coalesce(d.bill_month, d.doc_date) as on_date,
+  case when d.kind = 'receipt' then d.paid_amount else d.amount end as amount
+from public.documents d
+where d.direction in ('in', 'out') and coalesce(d.bill_month, d.doc_date) is not null
+  and (case when d.kind = 'receipt' then d.paid_amount else d.amount end) is not null
+  and not exists (select 1 from public.v53_rollback_report r where r.document_id = d.id and r.note like 'limited_52:%');
+
 commit;

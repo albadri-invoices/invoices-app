@@ -123,7 +123,9 @@ const S = {
   f: { q: '', kind: 'all', review: false, unit: '' },
   queue: [], qRunning: false, loading: false, online: navigator.onLine, chan: null,
   chat: [], wsSum: null, waLinks: null, year: null, cb: { fails: 0, until: 0 },
-  cats: [], activity: [], fresh: new Set(), perms: null, v42: true, v53: true, upCat: ''
+  cats: [], activity: [], fresh: new Set(), perms: null, v42: true, v53: true, upCat: '',
+  // يزيد مع كل خروج أو تبديل مستخدم: أي طلب قديم يرجع بعدها ينهمل
+  epoch: 0
 };
 // الصلاحيات: المالك كل شي، والموظف حسب اللي حدده المالك (أو حسب دوره إذا ما تحدد)
 const can = p => S.role === 'owner' || (S.perms && typeof S.perms[p] === 'boolean' ? S.perms[p] : (ROLE_P[S.role] || []).includes(p));
@@ -139,7 +141,7 @@ const relTime = t => {
   if (h < 48) return T("أمس"); return fmtD(new Date(t).toISOString().slice(0, 10));
 };
 const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
-const APP_VER = '5.3.2';
+const APP_VER = '5.3.3';
 const isOwner = () => S.role === 'owner';
 const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) return ''; const p = S.props.find(x => x.id === u.property_id); return (p ? p.name + ' – ' : '') + u.name; };
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
@@ -185,6 +187,7 @@ const IDB = (() => {
     put: (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
     del: (s, k) => tx(s, 'readwrite', st => st.delete(k)),
     all: s => tx(s, 'readonly', st => st.getAll()),
+    keys: s => tx(s, 'readonly', st => st.getAllKeys()),
     clear: s => tx(s, 'readwrite', st => st.clear())
   };
 })();
@@ -252,8 +255,16 @@ async function boot() {
   const fromLink = /access_token=/.test(location.hash);
   const { data } = await sb.auth.getSession();
   sb.auth.onAuthStateChange((ev, session) => {
-    if (ev === 'SIGNED_OUT') { S.session = null; S.user = null; stopRealtime(); renderLogin(); }
-    else if (session) { S.session = session; S.user = session.user; }
+    // خروج أو انتهاء الجلسة (من هالتبويب أو تبويب ثاني): نمسح كل شي معروض ونوقف التحديثات
+    if (ev === 'SIGNED_OUT' || !session) {
+      if (S.user) { const expired = !S.loggingOut; endSession(); renderLogin(); if (expired) toast(T("انتهت الجلسة، سجّل دخولك مرة ثانية"), 5000); }
+      return;
+    }
+    // مستخدم ثاني دخل على نفس الجهاز: ما نخلي بيانات الأول تبين له
+    if (S.user && session.user.id !== S.user.id) {
+      endSession(); S.session = session; S.user = session.user; setTimeout(afterLogin, 0); return;
+    }
+    S.session = session; S.user = session.user;
   });
   if (/access_token=|error_description=/.test(location.hash)) {
     const m = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
@@ -265,6 +276,50 @@ async function boot() {
     if (fromLink || qs.get('code') || qs.get('token_hash')) toast(T("تم تسجيل دخولك ✓"));
     await afterLogin();
   } else { renderLogin(); if (linkErr) $('#lerr').textContent = linkErr; }
+}
+
+// إنهاء جلسة المستخدم الحالي على هالجهاز. wipe = نمسح نسخته المحفوظة من البيانات (خروج صريح).
+// الملفات المعلقة ما تنحذف: محفوظة باسم صاحبها وترجع له بس لما يدخل هو
+function endSession(opts = {}) {
+  const uid = S.user && S.user.id;
+  S.epoch++;
+  stopRealtime(); clearTimeout(rtT);
+  try { closeSheet(); } catch (e) {}
+  for (const q of S.queue) if (q.thumb) URL.revokeObjectURL(q.thumb);
+  Object.assign(S, { session: null, user: null, wss: [], ws: null, role: null, perms: null, docs: [], byId: new Map(), props: [], units: [], alerts: [],
+    usage: 0, members: [], invites: [], chat: [], wsSum: null, waLinks: null, cats: [], activity: [], queue: [], qRunning: false, loadErr: null,
+    view: 'home', propId: null, unitId: null, membersFor: null, startView: null, expY: null, vat: null, waCode: null });
+  lsSet('ws', null);
+  if (opts.wipe && uid) { lsSet('wss:' + uid, null); return wipeUserData(uid, opts.dropQueue); }
+  return Promise.resolve();
+}
+async function wipeUserData(uid, dropQueue) {
+  for (const k of (await IDB.keys('cache')) || []) if (String(k).endsWith(':' + uid)) await IDB.del('cache', k);
+  if (dropQueue) for (const it of (await IDB.all('queue')) || []) if (it.uid === uid) await IDB.del('queue', it.id);
+}
+async function signOutHere(scope, dropQueue) {
+  const uid = S.user && S.user.id;
+  S.loggingOut = true;
+  try { await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) {}
+  await endSession();
+  if (uid) { lsSet('wss:' + uid, null); await wipeUserData(uid, dropQueue); }
+  S.loggingOut = false;
+  renderLogin();
+}
+// العضوية انشالت (أو المساحة انحذفت): نمسح نسختها من الجهاز وما نعرض بياناتها
+async function workspaceGone(ws) {
+  const uid = S.user && S.user.id;
+  await IDB.del('cache', cacheKey(ws));
+  S.wss = S.wss.filter(w => w.id !== ws);
+  if (uid) lsSet('wss:' + uid, JSON.stringify(S.wss));
+  if (S.ws && S.ws.id === ws) {
+    stopRealtime();
+    Object.assign(S, { ws: null, docs: [], byId: new Map(), props: [], units: [], alerts: [], activity: [], cats: [], members: [], invites: [], chat: [] });
+    S.queue = S.queue.filter(q => q.ws !== ws || q.st === 'wait');
+    try { closeSheet(); } catch (e) {}
+    toast(T("ما عاد عندك صلاحية على هالمساحة، وانشالت بياناتها من هالجهاز"), 6000);
+    if (S.wss.length) await openWorkspace(S.wss[0].id); else renderOnboard();
+  }
 }
 
 function renderSetup() {
@@ -345,7 +400,9 @@ async function loadWorkspaces() {
     sb.from('workspaces').select('*').order('created_at'),
     sb.from('members').select('workspace_id,role' + (v42 ? ',perms' : '')).eq('user_id', S.user.id)
   ]);
+  const ep = S.epoch;
   let [w, m] = await q(true);
+  if (ep !== S.epoch) return;
   if (missingCol(w.error) || missingCol(m.error)) { S.v42 = false; [w, m] = await q(false); }
   const wsKey = 'wss:' + S.user.id;
   if (w.error || m.error) {
@@ -357,6 +414,10 @@ async function loadWorkspaces() {
   const mine = new Map(m.data.map(x => [x.workspace_id, x]));
   S.wss = w.data.filter(x => mine.has(x.id)).map(x => ({ ...x, role: mine.get(x.id).role, perms: mine.get(x.id).perms || null }));
   lsSet(wsKey, JSON.stringify(S.wss));
+  // مساحة انشالت عضويتها (أو انحذفت): نسختها المحفوظة لهالمستخدم تنحذف من الجهاز
+  const keep = new Set(S.wss.map(x => cacheKey(x.id))), uid = S.user.id;
+  for (const k of (await IDB.keys('cache')) || []) if (String(k).endsWith(':' + uid) && !keep.has(k)) IDB.del('cache', k);
+  if (lsGet('ws') && !S.wss.some(x => x.id === lsGet('ws'))) lsSet('ws', null);
 }
 
 function renderOnboard(again = false) {
@@ -428,7 +489,7 @@ const DOC_COLS = 'id,workspace_id,img_hash,kind,direction,direction_manual,doc_n
   'account_no,consumer_no,total_payable,ref_no,service,paid_amount,contract_no,landlord,tenant,property_text,start_date,end_date,monthly_rent,months,' +
   'cancel_date,lease_role,warranty_until,property_id,unit_id,linked_id,link_note,link_issue,review_reasons,reviewed,needs_review,note,image_path,source,created_at,updated_at,created_by';
 // قبل تحديث قاعدة البيانات لنسخة 4.2 ما فيه عمود الخدمة؛ نشتغل بدونه
-const V53_COLS = ['net_amount', 'balance_due', 'due_date', 'doc_subtype', 'currency_confirmed'];
+const V53_COLS = ['net_amount', 'balance_due', 'due_date', 'doc_subtype', 'currency_confirmed', 'rounding_amount', 'prepaid_ref', 'pay_role'];
 const docCols = () => (S.v42 ? DOC_COLS + ',category_id' : DOC_COLS) + (S.v53 ? ',' + V53_COLS.join(',') : '');
 // قبل تحديث قاعدة البيانات 5.3 نشيل الحقول الجديدة من الحفظ
 const dropV53 = row => { if (!S.v53) for (const k of V53_COLS) delete row[k]; return row; };
@@ -450,7 +511,9 @@ async function openWorkspace(id) {
   S.view = 'home'; S.propId = null; S.unitId = null;
   S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null; S.cats = []; S.activity = []; S.upCat = '';
   // نعرض آخر نسخة محفوظة في الجهاز فوراً، وبعدها نحدّث من الخادم
+  const ep = S.epoch;
   const c = await IDB.get('cache', cacheKey(id));
+  if (ep !== S.epoch) return;
   if (c && S.ws && S.ws.id === id) {
     S.docs = c.docs || []; S.byId = new Map(S.docs.map(d => [d.id, d])); S.props = c.props || []; S.units = c.units || [];
     S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at; S.cats = c.cats || []; S.activity = c.activity || [];
@@ -459,6 +522,7 @@ async function openWorkspace(id) {
   restoreQueue(id);
   loadMembers();
   await reload();
+  if (ep !== S.epoch || !S.ws || S.ws.id !== id) return;
   startRealtime();
 }
 const cacheKey = id => 'ws:' + id + ':' + (S.user ? S.user.id : '');
@@ -468,9 +532,15 @@ async function reload() {
   if (!S.ws) return;
   if (reloadP) { reloadAgain = true; return reloadP; }
   S.loading = true; renderTop();
-  const ws = S.ws.id;
+  const ws = S.ws.id, ep = S.epoch, uid = S.user && S.user.id;
+  let gone = false;
   reloadP = (async () => {
     try {
+      // العضوية والصلاحيات من الخادم كل مرة: لو انشالت ما نعرض النسخة المحفوظة
+      const mine = await sb.from('members').select('role' + (S.v42 ? ',perms' : '')).eq('workspace_id', ws).eq('user_id', uid).maybeSingle();
+      if (ep !== S.epoch) return;
+      if (!mine.error && !mine.data) { gone = true; return; }
+      if (mine.data && S.ws && S.ws.id === ws) { S.role = mine.data.role; S.perms = mine.data.perms || null; S.ws.role = S.role; S.ws.perms = S.perms; }
       const month = today().slice(0, 7) + '-01';
       const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id'));
       const extra = S.v42 ? Promise.all([
@@ -487,7 +557,7 @@ async function reload() {
         extra
       ]);
       for (const r of [props, units, usage]) if (r.error) throw r.error;
-      if (!S.ws || S.ws.id !== ws) return;
+      if (ep !== S.epoch || !S.ws || S.ws.id !== ws) return;
       S.docs = docs; S.byId = new Map(docs.map(d => [d.id, d]));
       S.props = props.data; S.units = units.data; S.alerts = alerts.error ? S.alerts : alerts.data;
       S.usage = usage.data ? usage.data.scans : 0;
@@ -497,12 +567,17 @@ async function reload() {
       IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
     } catch (e) {
       // ما نعرض أرقام ناقصة كأنها كاملة: نبين إن التحميل فشل
+      if (ep !== S.epoch) return;
+      // الجلسة انتهت ورفض الخادم: نطلّع المستخدم بدل ما نعرض بيانات قديمة
+      if (e && (e.status === 401 || e.code === 'PGRST301' || /jwt|JWT/.test(e.message || ''))) { sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
       S.loadErr = errMsg(e);
       if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
     }
   })();
   await reloadP;
   reloadP = null; S.loading = false;
+  if (ep !== S.epoch) return;
+  if (gone) { reloadAgain = false; return workspaceGone(ws); }
   if (reloadAgain) { reloadAgain = false; return reload(); }
   render(true);
 }
@@ -865,10 +940,11 @@ const FD = {
   start_date: [T("بداية العقد"), 'date'], end_date: [T("نهاية العقد"), 'date'], monthly_rent: [T("الإيجار الشهري"), 'num'], cancel_date: [T("تاريخ الإلغاء"), 'date'],
   warranty_until: [T("الضمان ساري حتى"), 'date'], lease_role: [T("أنا في هذا العقد"), 'role'],
   net_amount: [T("المبلغ قبل الضريبة"), 'num'], balance_due: [T("المتبقي"), 'num'], due_date: [T("تاريخ الاستحقاق"), 'date'],
-  doc_subtype: [T("نوع الفاتورة"), 'sub'], inv_paid: [T("المدفوع مقدماً"), 'num']
+  doc_subtype: [T("نوع الفاتورة"), 'sub'], inv_paid: [T("المدفوع مقدماً"), 'num'],
+  rounding_amount: [T("التقريب"), 'num'], prepaid_ref: [T("مرجع الدفعة المقدمة"), 'text']
 };
 const KF = {
-  invoice: ['party', 'doc_no', 'doc_date', 'doc_subtype', 'net_amount', 'vat_amount', 'amount', 'currency', 'vat_no', 'inv_paid', 'balance_due', 'due_date', 'warranty_until', 'description'],
+  invoice: ['party', 'doc_no', 'doc_date', 'doc_subtype', 'net_amount', 'vat_amount', 'amount', 'currency', 'vat_no', 'inv_paid', 'prepaid_ref', 'rounding_amount', 'balance_due', 'due_date', 'warranty_until', 'description'],
   electricity: ['account_no', 'bill_month', 'doc_no', 'amount', 'total_payable', 'currency', 'party', 'property_text'],
   water: ['account_no', 'bill_month', 'doc_no', 'amount', 'total_payable', 'currency', 'party', 'property_text'],
   receipt: ['service', 'doc_no', 'doc_date', 'paid_amount', 'currency', 'ref_no', 'account_no', 'tenant', 'contract_no', 'bill_month', 'description'],
@@ -876,7 +952,7 @@ const KF = {
   lease_cancel: ['contract_no', 'tenant', 'landlord', 'cancel_date', 'start_date', 'end_date', 'monthly_rent', 'currency'],
   warranty: ['party', 'description', 'doc_date', 'warranty_until'], other: ['description', 'doc_date', 'amount', 'currency', 'party']
 };
-const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent', 'net_amount', 'balance_due', 'inv_paid']);
+const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent', 'net_amount', 'balance_due', 'inv_paid', 'rounding_amount']);
 const SUBTYPE = { invoice: T("فاتورة"), credit_note: T("إشعار دائن (مرتجع)"), debit_note: T("إشعار مدين"), receipt: T("إيصال دفع") };
 
 function unitOptions(sel) {
@@ -924,6 +1000,7 @@ function editDoc(d0, draft) {
     ${d0 && d0.link_note ? `<div class="note">${esc(d0.link_note)}</div>` : ''}
     ${d0 && d0.note ? `<div class="note">${esc(d0.note)}</div>` : ''}
     ${linked ? `<button class="btn small" data-open="${linked.id}">${T("مربوط بـ")}: ${esc(linked.description || KIND[linked.kind])}</button>` : ''}
+    ${payRoleBox(d0, linked, ro)}
     ${children.length ? `<div class="list-tight"><p class="meta">${T("مستندات مربوطة بهذا")}:</p>${children.map(c => `<button class="btn small" data-open="${c.id}">${esc(c.description || KIND[c.kind])} · ${fmtN(docAmount(c), c.currency)}</button>`).join('')}</div>` : ''}
     <form id="df" class="fields">
       <div class="field"><label>${T("النوع")}</label><select name="kind" ${ro ? 'disabled' : ''}>${Object.keys(KIND).map(k => `<option value="${k}" ${k === d.kind ? 'selected' : ''}>${KIND[k]}</option>`).join('')}</select></div>
@@ -940,6 +1017,7 @@ function editDoc(d0, draft) {
     ${d0 ? `<p class="meta">${T("المصدر")}: ${{ ai: T("قراءة ذكية"), qr: T("رمز QR"), xml: T("ملف فاتورة إلكترونية XML"), manual: T("إدخال يدوي"), import: T("استيراد") }[d0.source] || ''} · ${T("أُضيف")} ${fmtD((d0.created_at || '').slice(0, 10))}</p>` : ''}`);
   el.querySelector('[data-x]').onclick = closeSheet;
   $$('[data-open]', el).forEach(b => b.onclick = () => openDoc(b.dataset.open));
+  $$('[data-payrole]', el).forEach(b => b.onclick = () => setPayRole(d0, b.dataset.payrole, b));
   if (d0 && d0.image_path) loadPhoto(d0.image_path, $('#ph', el));
   const form = $('#df', el);
   form.kind.onchange = () => { const cur = readForm(form, d); cur.kind = form.kind.value; editDoc(d0, cur); };
@@ -947,6 +1025,22 @@ function editDoc(d0, draft) {
   if (sv) sv.onclick = () => saveDoc(d0, readForm(form, d), sv);
   const del = el.querySelector('[data-del]');
   if (del) del.onclick = () => deleteDoc(d0);
+}
+// سند مربوط بفاتورة فيها «مدفوع مقدماً»: المستخدم يحدد إذا هو نفس الدفعة أو دفعة مستقلة (ما نحكم من التاريخ)
+function payRoleBox(d0, inv, ro) {
+  if (!S.v53 || !d0 || d0.kind !== 'receipt' || !inv || inv.kind !== 'invoice' || !(+inv.paid_amount > 0)) return '';
+  const auto = !d0.pay_role && inv.prepaid_ref && normRef(inv.prepaid_ref) === normRef(d0.doc_no);
+  const cur = d0.pay_role || (auto ? 'prepaid' : '');
+  const lbl = { prepaid: T("نفس المدفوع مقدماً (ما ينجمع)"), extra: T("دفعة مستقلة (تنجمع)") };
+  return `<div class="banner ${cur ? '' : 'warn'}" data-payrolebox="${cur}">${T("الفاتورة فيها مدفوع مقدماً")} ${fmtN(inv.paid_amount, inv.currency)}. ${cur ? T("هذا السند") + ': ' + lbl[cur] + (auto ? ' · ' + T("رقمه نفس مرجع الدفعة") : '') : T("هذا السند هو نفس الدفعة أو دفعة ثانية؟ لين تحدد، ما ينحسب مدفوع مثبت.")}
+    ${ro ? '' : `<div class="flex" style="margin-top:6px"><button class="btn small" data-payrole="prepaid">${lbl.prepaid}</button><button class="btn small" data-payrole="extra">${lbl.extra}</button></div>`}</div>`;
+}
+async function setPayRole(d0, role, btn) {
+  btn.disabled = true;
+  const { data, error } = await sb.from('documents').update({ pay_role: role }).eq('id', d0.id).select(docCols()).single();
+  btn.disabled = false;
+  if (error) { toast(errMsg(error)); return; }
+  upsertLocal(data); closeSheet(); toast(T("تم الحفظ ✓")); render();
 }
 function readForm(form, base) {
   const o = {};
@@ -1074,7 +1168,7 @@ function bindUpInputs() {
     for (const f of files) {
       const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
-      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now() });
+      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, uid: S.user.id, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now() });
     }
     if (S.view !== 'upload') go('upload'); else render(true);
     runQueue();
@@ -1089,9 +1183,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // يرجّع الملفات اللي ما انرفعت (انقفل التطبيق أو انقطع الإنترنت) ويكمل رفعها
 async function restoreQueue(ws) {
   const items = (await IDB.all('queue')) || [];
+  const uid = S.user && S.user.id;
+  if (!uid || !S.ws || S.ws.id !== ws) return;
   let n = 0;
   for (const it of items) {
-    if (it.ws !== ws || S.queue.some(q => q.id === it.id)) continue;
+    // كل ملف معلق لصاحبه: ما يرجع لمستخدم ثاني على نفس الجهاز. الملفات من نسخة قديمة (بدون صاحب) ترجع لعضو المساحة وتنحفظ باسمه
+    if (it.ws !== ws || S.queue.some(q => q.id === it.id) || (it.uid && it.uid !== uid)) continue;
+    if (!it.uid) IDB.put('queue', Object.assign({}, it, { uid }));
     const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
     S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: T("بالانتظار"), tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
     n++;
@@ -1101,10 +1199,10 @@ async function restoreQueue(ws) {
 async function runQueue() {
   if (S.qRunning || !S.ws) return;
   S.qRunning = true; renderTop();
-  const ws = S.ws.id;
+  const ws = S.ws.id, ep = S.epoch;
   const worker = async () => {
     for (;;) {
-      if (!S.ws || S.ws.id !== ws) return;
+      if (ep !== S.epoch || !S.ws || S.ws.id !== ws) return;
       const waiting = S.queue.filter(x => x.st === 'wait' && x.ws === ws);
       if (!waiting.length) return;
       if (!navigator.onLine) { waiting.forEach(x => qUpdate(x, { msg: T("بانتظار الإنترنت — بينرفع تلقائياً") })); return; }
@@ -1133,6 +1231,7 @@ async function runQueue() {
     }
   };
   await Promise.all([worker(), worker()]);
+  if (ep !== S.epoch) return;
   S.qRunning = false;
   await reload();
   const fresh = S.queue.filter(q => q.st === 'ok' && !q.told);
@@ -1327,7 +1426,11 @@ function parseUblXml(text) {
   const kids = (el, n) => el ? Array.from(el.children).filter(c => c.localName === n) : [];
   const kid = (el, ...path) => { let e = el; for (const n of path) { e = kids(e, n)[0]; if (!e) return null; } return e; };
   const txt = (el, ...path) => { const e = kid(el, ...path); return e ? e.textContent.trim() : ''; };
-  const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : null; };
+  // الأرقام: نقبل الرقم المكتوب بصيغة XML فقط (مثل 105.00 أو -5). أي نص ثاني ما نخمّنه
+  const badNum = [];
+  const num = (s, name) => { const t = String(s == null ? '' : s).trim(); if (t === '') return null;
+    if (!/^[+-]?\d+(\.\d+)?$/.test(t)) { badNum.push(name || t.slice(0, 20)); return null; } return +t; };
+  const validDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const dt = new Date(v + 'T00:00:00Z'); return !isNaN(dt) && dt.toISOString().slice(0, 10) === v; };
   const curRaw = (txt(root, 'DocumentCurrencyCode') || '').toUpperCase().slice(0, 6);
   // العملة: ما نخمّن. غير مكتوبة أو غير مدعومة = عملة مؤقتة + مراجعة، وما يدخل المجاميع لين تتأكد
   const curKnown = !!CUR_AR[curRaw];
@@ -1335,31 +1438,40 @@ function parseUblXml(text) {
   const sup = kid(root, 'AccountingSupplierParty', 'Party');
   const party = txt(sup, 'PartyLegalEntity', 'RegistrationName') || txt(sup, 'PartyName', 'Name');
   const vatNo = kids(sup, 'PartyTaxScheme').map(t => txt(t, 'CompanyID')).find(Boolean) || '';
-  // مبلغ الضريبة بعملة الفاتورة (في السعودية فيه أحياناً مبلغين: بعملة الفاتورة وبالريال)
+  // مبلغ الضريبة بعملة الفاتورة (في السعودية فيه أحياناً مبلغين: بعملة الفاتورة وبعملة الضريبة)
   const taxes = kids(root, 'TaxTotal').map(t => kid(t, 'TaxAmount')).filter(Boolean);
-  // ما نختار ضريبة بعملة ثانية: إذا كل مبالغ الضريبة بعملة غير عملة الفاتورة، نتركها فاضية ونطلب مراجعة
   const tcur = t => (t.getAttribute('currencyID') || '').toUpperCase();
   const taxEl = taxes.find(t => cur && tcur(t) === cur) || taxes.find(t => !tcur(t)) || null;
   const taxOther = !taxEl && taxes.length > 0;
-  const mon = kid(root, 'LegalMonetaryTotal');
+  // المجاميع: الإشعار المدين في UBL 2.1 مجاميعه في RequestedMonetaryTotal، والباقي في LegalMonetaryTotal
+  const isDebitDoc = root.localName === 'DebitNote';
+  const mon = kid(root, isDebitDoc ? 'RequestedMonetaryTotal' : 'LegalMonetaryTotal') || kid(root, isDebitDoc ? 'LegalMonetaryTotal' : 'RequestedMonetaryTotal');
   // كل مبلغ لازم يكون بعملة الفاتورة. مبلغ بعملة ثانية ما ناخذه (ما نحوّل ولا نخلط)
   const curBad = [];
   const amt = (name) => { const e = kid(mon, name); if (!e) return null; const c = (e.getAttribute('currencyID') || '').toUpperCase();
-    if (c && cur && c !== cur) { curBad.push(name); return null; } return num(e.textContent); };
+    if (c && cur && c !== cur) { curBad.push(name); return null; } return num(e.textContent, name); };
   // الإجمالي = TaxInclusiveAmount فقط. المستحق (PayableAmount) مو الإجمالي: لو فيه مدفوع مقدماً يصير أقل
   const total = amt('TaxInclusiveAmount');
   const net = amt('TaxExclusiveAmount');
   const prepaid = amt('PrepaidAmount');
   const payable = amt('PayableAmount');
-  const rounding = amt('PayableRoundingAmount') || 0;
-  // رقم الفاتورة الأصلية للمرتجع أو الإشعار المدين
-  const billRef = kids(root, 'BillingReference').map(b => txt(b, 'InvoiceDocumentReference', 'ID')).find(Boolean) || '';
-  const tax = taxEl ? num(taxEl.textContent) : null;
+  const roundingV = amt('PayableRoundingAmount');
+  const rounding = roundingV || 0;
+  // مرجع الدفعة المقدمة (إذا مكتوب): نستخدمه عشان نعرف السند اللي يوثق نفس الدفعة
+  const prepaidRef = kids(root, 'PrepaidPayment').map(p => txt(p, 'ID')).find(Boolean) || '';
+  // كل مبلغ في الملف (حتى البنود): أي عملة غير عملة الفاتورة تنكتب للمراجعة. الضريبة بعملة ثانية مقبولة لو فيه نسخة بعملة الفاتورة
+  const otherCurs = new Set();
+  for (const e of root.getElementsByTagName('*')) { const c = (e.getAttribute('currencyID') || '').toUpperCase();
+    if (!c || (cur && c === cur)) continue; if (e.localName === 'TaxAmount' && e.parentNode && e.parentNode.localName === 'TaxTotal' && taxEl) continue; otherCurs.add(c); }
+  // رقم الفاتورة الأصلية للمرتجع أو الإشعار المدين (إذا فيه أكثر من مرجع ما نربط تلقائياً)
+  const refs = [...new Set(kids(root, 'BillingReference').map(b => txt(b, 'InvoiceDocumentReference', 'ID')).filter(Boolean))];
+  const billRef = refs.length === 1 ? refs[0] : '';
+  const tax = taxEl ? num(taxEl.textContent, 'TaxAmount') : null;
   const due = txt(root, 'DueDate').slice(0, 10) || txt(root, 'PaymentMeans', 'PaymentDueDate').slice(0, 10);
   const no = txt(root, 'ID'), date = txt(root, 'IssueDate').slice(0, 10);
   const line = kids(root, root.localName === 'CreditNote' ? 'CreditNoteLine' : root.localName === 'DebitNote' ? 'DebitNoteLine' : 'InvoiceLine')[0];
   const item = txt(line, 'Item', 'Name');
-  const okDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const okDate = validDate(date);
   if (!party && !no && total == null) return null;
   const why = [];
   if (!okDate) why.push(T("التاريخ غير مقروء"));
@@ -1368,12 +1480,17 @@ function parseUblXml(text) {
     why.push(T("الإجمالي (شامل الضريبة) غير مكتوب في الملف، ما سجلنا مبلغ") + tip);
   }
   if (curBad.length) why.push(T("مبالغ مكتوبة بعملة غير عملة الفاتورة، ما سجلناها") + ': ' + curBad.join('، '));
+  if (otherCurs.size) why.push(T("فيه مبالغ بعملات ثانية في الملف") + ': ' + [...otherCurs].join('، '));
+  if (badNum.length) why.push(T("فيه مبالغ مو مكتوبة كرقم صحيح، ما سجلناها") + ': ' + badNum.join('، '));
+  if (!mon) why.push(T("مجاميع الفاتورة غير موجودة في الملف"));
   const credit = root.localName === 'CreditNote' || txt(root, 'InvoiceTypeCode') === '381';
   const debit = root.localName === 'DebitNote' || txt(root, 'InvoiceTypeCode') === '383';
   if (!curRaw) why.push(T("العملة غير مكتوبة، تأكد منها"));
   else if (!curKnown) why.push(T("العملة") + ' ' + curRaw + ' ' + T("غير مدعومة، تأكد منها"));
   if (taxOther) why.push(T("مبلغ الضريبة مكتوب بعملة غير عملة الفاتورة، ما سجلناه"));
-  if (credit && !billRef) why.push(T("المرتجع ما فيه رقم الفاتورة الأصلية"));
+  if (refs.length > 1) why.push(T("فيه أكثر من رقم فاتورة أصلية، ما ربطناه تلقائياً") + ': ' + refs.join('، ').slice(0, 120));
+  else if (credit && !billRef) why.push(T("المرتجع ما فيه رقم الفاتورة الأصلية"));
+  else if (debit && !billRef) why.push(T("الإشعار المدين ما فيه رقم الفاتورة الأصلية"));
   // تحقق مستقل من الأرقام المكتوبة فقط (ما نخترع رقم ناقص)
   const off = (a, b) => Math.abs(a - b) > 0.011;
   if (total != null && net != null && tax != null && off(net + tax, total)) why.push(T("المبلغ قبل الضريبة + الضريبة ما يساوي الإجمالي"));
@@ -1381,12 +1498,14 @@ function parseUblXml(text) {
   if (prepaid != null && total != null && prepaid > total + 0.011) why.push(T("المدفوع مقدماً أكثر من الإجمالي"));
   if ([total, net, tax, prepaid, payable].some(v => v != null && v < 0)) why.push(T("فيه مبلغ بالسالب في الملف، راجعه"));
   if (tax != null && total != null && tax > total) why.push(T("الضريبة أكبر من الإجمالي"));
-  if (okDate && /^\d{4}-\d{2}-\d{2}$/.test(due) && due < date) why.push(T("تاريخ الاستحقاق قبل تاريخ الفاتورة"));
+  if (due && !validDate(due)) why.push(T("تاريخ الاستحقاق غير مقروء"));
+  if (okDate && validDate(due) && due < date) why.push(T("تاريخ الاستحقاق قبل تاريخ الفاتورة"));
   const qrRef = kids(root, 'AdditionalDocumentReference').find(r => txt(r, 'ID') === 'QR');
   const qr = qrRef ? txt(qrRef, 'Attachment', 'EmbeddedDocumentBinaryObject') : '';
   const desc = [item, party].filter(Boolean).join(' — ');
   return {
-    doc: { kind: 'invoice', doc_subtype: credit ? 'credit_note' : debit ? 'debit_note' : 'invoice', net_amount: net, due_date: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
+    doc: { kind: 'invoice', doc_subtype: credit ? 'credit_note' : debit ? 'debit_note' : 'invoice', net_amount: net, due_date: validDate(due) ? due : null,
+      rounding_amount: roundingV, prepaid_ref: prepaidRef ? prepaidRef.slice(0, 60) : null,
       // نخزن المدفوع مقدماً والمستحق كما هم في الملف (حتى لو صفر)
       paid_amount: prepaid, balance_due: payable, ref_no: (credit || debit) && billRef ? billRef.slice(0, 60) : null, currency: cur || DEF_CUR, currency_confirmed: !!cur, party: party.slice(0, 120) || null, doc_no: no.slice(0, 60) || null,
       doc_date: okDate ? date : null, amount: total, vat_amount: tax, vat_no: vatNo.slice(0, 30) || null,
@@ -1658,7 +1777,7 @@ VIEWS.export = () => {
   <h1>${T("تصدير للمحاسب")}</h1>
   <div class="panel c3d list-tight">
     <p style="margin:0">${T("ملف Excel فيه: كل المستندات بتفاصيلها، ملخص شهري للدخل والمصاريف والضريبة، وجدول الإيجارات.")}</p>
-    <div class="field"><label>${T("السنة")}</label><select id="ey">${years.map(y => `<option ${y === today().slice(0, 4) ? 'selected' : ''}>${y}</option>`).join('')}<option value="all">${T("كل السنوات")}</option></select></div>
+    <div class="field"><label>${T("السنة")}</label><select id="ey">${years.map(y => `<option ${y === (S.expY || today().slice(0, 4)) ? 'selected' : ''}>${y}</option>`).join('')}<option value="all" ${S.expY === 'all' ? 'selected' : ''}>${T("كل السنوات")}</option></select></div>
     <button class="btn primary" data-act="xlsx">${I.dl}${T("تنزيل ملف")} Excel</button>
     <p class="meta">${T("فيه بعد تقرير ضريبة المشتريات لكل ربع سنة، والفواتير اللي فيها ضريبة بدون رقم ضريبي.")}</p>
   </div>
@@ -1673,39 +1792,55 @@ VIEWS.export = () => {
     <button class="btn" data-act="csv">${I.dl}${T("تنزيل")} CSV</button>
   </div>
   <p class="meta">${T("تقدر تضيف محاسبك كموظف بصلاحية «محاسب»: يشوف ويصدّر بدون ما يعدّل شي. من الإعدادات ← الموظفين.")}</p>
-  ${bind(() => { $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); $('[data-act=csv]').onclick = () => exportCsv($('#ey').value); })}`;
+  ${bind(() => { $('#ey').onchange = e => { S.expY = e.target.value; }; $('[data-act=xlsx]').onclick = e => exportXlsx($('#ey').value, e.currentTarget); $('[data-act=csv]').onclick = () => exportCsv($('#ey').value); })}`;
 };
 
 /* ---------- مركز تحليل الضريبة ---------- */
 // ضريبة المشتريات: فاتورة مشتريات (+)، إشعار دائن من المورد (−). المبيعات ما تدخل هنا
 const vatSign = d => isCredit(d) ? -1 : d.direction === 'out' ? 1 : 0;
-// حالة السداد من اللي مكتوب فعلاً فقط: «المدفوع مقدماً» و«المتبقي» في الفاتورة، وسندات الدفع المربوطة فيها بنفس العملة.
-// المكتوب في الفاتورة يمثل السداد لين تاريخها؛ السند المؤرخ في نفس اليوم أو قبله ممكن يكون نفس الدفعة، فناخذ الأكبر (ما نجمعهم).
-// السندات بعد تاريخ الفاتورة تنضاف. upTo = تاريخ القطع للتقرير: أي دفعة بعده ما تنحسب.
-// إذا ما فيه شي مكتوب: السداد «غير معروف»، وما نعتبرها مدفوعة.
+// تاريخ المستند الموحد لكل التقارير (مركز الضريبة، Excel، السداد): تاريخ المستند، وإلا الشهر، وإلا بداية العقد، وإلا تاريخ الإضافة
+const docDay = d => (d.doc_date || d.bill_month || d.start_date || d.orig_created_at || d.created_at || '').slice(0, 10);
+const normRef = s => String(s || '').toUpperCase().replace(/[^0-9A-Z\u0621-\u064A]/g, '');
+// حالة السداد من اللي مكتوب فعلاً فقط، كل رقم لحاله:
+//  - المدفوع مقدماً (paid_amount) والمستحق (balance_due) والتقريب (rounding_amount) كما في الفاتورة. المستحق = الإجمالي + التقريب − المدفوع
+//  - سندات الدفع المربوطة بنفس العملة لين تاريخ القطع. السند ما ينجمع مع «المدفوع مقدماً» إلا إذا عرفنا إنه دفعة مستقلة:
+//    • ما فيه مدفوع مقدماً مكتوب ← السند دفعة مستقلة أكيد
+//    • رقم السند = مرجع الدفعة المقدمة، أو المستخدم علّمه «نفس المدفوع مقدماً» ← نفس الدفعة، ما ينجمع
+//    • المستخدم علّمه «دفعة مستقلة» ← ينجمع
+//    • غير كذا ← «مشكوك فيه»: ينعرض لحاله وما يدخل المثبت. التاريخ وحده ما يحدد
+//  إذا ما فيه شي مكتوب ولا سند: السداد «غير معروف».
 function payState(d, upTo) {
-  const total = Math.abs(+d.amount), invD = d.doc_date || '';
-  const recs = S.docs.filter(r => r.kind === 'receipt' && r.linked_id === d.id && r.paid_amount != null && r.currency === d.currency && curOk(r)
-    && (!upTo || (r.doc_date || r.created_at || '').slice(0, 10) <= upTo));
-  const rd = r => (r.doc_date || r.created_at || '').slice(0, 10);
-  const r0 = recs.filter(r => !invD || rd(r) <= invD).reduce((s, r) => s + +r.paid_amount, 0);
-  const r1 = recs.filter(r => invD && rd(r) > invD).reduce((s, r) => s + +r.paid_amount, 0);
-  let written = null;
-  if (!upTo || !invD || invD <= upTo) {
-    if (d.balance_due != null) written = total - +d.balance_due;
-    else if (d.paid_amount != null) written = +d.paid_amount;
+  const total = Math.abs(+d.amount), rnd = d.rounding_amount != null ? +d.rounding_amount : 0, due0 = total + rnd, invD = docDay(d);
+  const inCut = !upTo || !invD || invD <= upTo;
+  let written = null, wSrc = '';
+  if (inCut) {
+    if (d.paid_amount != null) { written = +d.paid_amount; wSrc = 'paid'; }
+    else if (d.balance_due != null) { written = due0 - +d.balance_due; wSrc = 'balance'; }
   }
-  if (written == null && !recs.length) return { known: false, paid: null, left: null, status: 'unknown', lastPay: null, source: '' };
-  const paid = Math.max(written || 0, r0) + r1;
-  const left = total - paid;
-  const status = left < -0.0005 ? 'over' : left <= 0.0005 ? 'paid' : paid > 0.0005 ? 'partial' : 'unpaid';
-  const source = [written != null ? 'invoice' : '', recs.length ? 'receipts' : ''].filter(Boolean).join('+');
-  return { known: true, paid, left, status, lastPay: recs.map(rd).filter(Boolean).sort().pop() || null, source };
+  const recs = S.docs.filter(r => r.kind === 'receipt' && r.linked_id === d.id && r.paid_amount != null && r.currency === d.currency && curOk(r)
+    && (!upTo || docDay(r) <= upTo));
+  const pref = normRef(d.prepaid_ref);
+  let extra = 0, same = 0, doubt = 0;
+  for (const r of recs) {
+    const a = +r.paid_amount;
+    // سند «قد يكون مكرر» ما ينحسب دفعة مستقلة لين يراجعه المستخدم
+    if (!r.reviewed && (r.review_reasons || []).some(x => String(x).startsWith('قد يكون مكرر'))) { doubt += a; continue; }
+    if (r.pay_role === 'extra' || !(written > 0.0005)) extra += a;
+    else if (r.pay_role === 'prepaid' || (pref && normRef(r.doc_no) === pref)) same += a;
+    else doubt += a;
+  }
+  if (written == null && !recs.length) return { known: false, paid: null, left: null, doubt: 0, status: 'unknown', lastPay: null, source: '' };
+  const paid = (written || 0) + extra;
+  // المتبقي: إذا المستحق مكتوب وما فيه سندات مستقلة ناخذه كما هو (فيه التقريب)
+  const left = wSrc && d.balance_due != null && !extra ? +d.balance_due : due0 - paid;
+  const status = left < -0.0005 ? 'over' : doubt > 0.0005 && left > 0.0005 ? 'doubt' : left <= 0.0005 ? 'paid' : paid > 0.0005 ? 'partial' : 'unpaid';
+  const source = [written != null ? 'invoice' : '', extra || same ? 'receipts' : ''].filter(Boolean).join('+');
+  return { known: true, paid, left, doubt, rounding: rnd, status, lastPay: recs.map(docDay).filter(Boolean).sort().pop() || null, source };
 }
 // الضريبة المقابلة للمدفوع: تقديرية بنسبة المدفوع (مو مثبتة)
 const vatOnPaid = r => r.ps.known && r.vat != null && r.total ? r.vat * Math.min(1, Math.max(0, r.paid) / r.total) : null;
 const cutoff = to => (to && to < today() ? to : today());
-const PAYST = { paid: T("مدفوعة"), partial: T("مدفوعة جزئياً"), unpaid: T("غير مدفوعة"), over: T("مدفوع أكثر من الفاتورة"), unknown: T("السداد غير معروف") };
+const PAYST = { paid: T("مدفوعة"), partial: T("مدفوعة جزئياً"), unpaid: T("غير مدفوعة"), over: T("مدفوع أكثر من الفاتورة"), unknown: T("السداد غير معروف"), doubt: T("فيه دفعة ما تأكدنا منها") };
 function vatRows(docs, upTo) {
   return docs.filter(d => curOk(d) && (d.kind === 'invoice' || d.vat_amount != null) && d.amount != null && (d.direction === 'out' || isCredit(d))).map(d => {
     const sg = vatSign(d) || 1, vat = d.vat_amount != null ? Math.abs(+d.vat_amount) : null;
@@ -1723,9 +1858,10 @@ function vatRows(docs, upTo) {
     return { d, sg, net, vat, rate, total, paid, left, ps, cur: d.currency || DEF_CUR, warn };
   });
 }
-const vatXlsxRow = r => ({ 'التاريخ': r.d.doc_date || r.d.bill_month || '', 'النوع': SUBTYPE[r.d.doc_subtype] || KIND[r.d.kind], 'المورد': r.d.party || '',
+const vatXlsxRow = r => ({ 'التاريخ': docDay(r.d), 'النوع': SUBTYPE[r.d.doc_subtype] || KIND[r.d.kind], 'المورد': r.d.party || '',
   'الرقم الضريبي': r.d.vat_no || '', 'رقم الفاتورة': r.d.doc_no || '', 'العملة': r.cur, 'قبل الضريبة': r.net == null ? null : r.sg * r.net,
   'النسبة %': r.rate, 'الضريبة': r.vat == null ? null : r.sg * r.vat, 'الإجمالي': r.sg * r.total, 'حالة السداد': r.ps.status === 'credit' ? T("مرتجع") : PAYST[r.ps.status], 'المدفوع المثبت': r.paid, 'المتبقي': r.left, 'آخر دفعة': r.ps.lastPay || '',
+  'دفعات غير مؤكدة': r.ps.doubt ? +r.ps.doubt.toFixed(3) : null, 'التقريب': r.ps.rounding ? r.ps.rounding : null,
   'مصدر السداد': r.ps.source === 'invoice' ? T("مكتوب في الفاتورة") : r.ps.source === 'receipts' ? T("سندات مربوطة") : r.ps.source ? T("الفاتورة + سندات") : T("غير معروف"),
   'ضريبة المدفوع (تقديري)': r.ps.status === 'credit' ? null : vatOnPaid(r) == null ? null : +vatOnPaid(r).toFixed(3),
   'الخدمة': docSvcName(r.d), 'العقار / الوحدة': unitName(r.d.unit_id) || '', 'ملاحظات': r.warn.join('، ') });
@@ -1739,13 +1875,13 @@ function vatPeriod() {
 }
 VIEWS.vat = () => {
   const [from, to] = vatPeriod(); const p = S.vat;
-  const inP = d => { const dt = d.doc_date || d.bill_month || ''; return dt && dt >= from && dt <= to; };
+  const inP = d => { const dt = docDay(d); return dt && dt >= from && dt <= to; };
   let rows = vatRows(S.docs.filter(inP), cutoff(to));
   const curs = [...new Set(rows.map(r => r.cur))].sort();
   if (p.cur && curs.includes(p.cur)) rows = rows.filter(r => r.cur === p.cur);
   const q = (p.q2 || '').trim().toLowerCase();
   if (q) rows = rows.filter(r => [r.d.party, r.d.vat_no, r.d.doc_no, r.d.description].some(x => String(x || '').toLowerCase().includes(q)));
-  rows.sort((a, b) => String(b.d.doc_date || '').localeCompare(String(a.d.doc_date || '')));
+  rows.sort((a, b) => docDay(b.d).localeCompare(docDay(a.d)));
   // المجاميع لكل عملة لحالها
   const tot = {};
   for (const r of rows) { const t = tot[r.cur] || (tot[r.cur] = { n: 0, net: 0, vat: 0, total: 0, credVat: 0, vatPaid: 0, knownN: 0, knownVat: 0, unkN: 0, unkVat: 0, warn: 0 });
@@ -1784,12 +1920,12 @@ VIEWS.vat = () => {
   <div class="h-sec"><h2>${T("حسب الخدمة والعقار")}</h2></div><div class="panel c3d"><div class="bars">${by(r => docSvcName(r.d) + (r.d.unit_id ? ' · ' + unitName(r.d.unit_id) : ''), '')}</div></div>
   <div class="h-sec"><h2>${T("كل فاتورة")}</h2><button class="btn small" data-act="vatx">${I.dl}Excel</button></div>
   <div class="c3d table-wrap"><table class="t" id="vatt"><thead><tr><th>${T("التاريخ")}</th><th>${T("المورد")}</th><th>${T("الرقم الضريبي")}</th><th>${T("قبل الضريبة")}</th><th>%</th><th>${T("الضريبة")}</th><th>${T("الإجمالي")}</th><th>${T("السداد")}</th><th>${T("المدفوع")}</th><th>${T("المتبقي")}</th><th></th></tr></thead><tbody>
-  ${rows.slice(0, 300).map(r => `<tr data-open="${r.d.id}" class="${r.warn.length ? 'warnrow' : ''}"><td>${fmtD(r.d.doc_date)}${isCredit(r.d) ? ` <span class="tag">${T("مرتجع")}</span>` : ''}</td><td>${esc(r.d.party || '—')}</td><td><bdi>${esc(r.d.vat_no || '—')}</bdi></td>
+  ${rows.slice(0, 300).map(r => `<tr data-open="${r.d.id}" data-no="${esc(r.d.doc_no || '')}" class="${r.warn.length ? 'warnrow' : ''}"><td>${fmtD(docDay(r.d))}${isCredit(r.d) ? ` <span class="tag">${T("مرتجع")}</span>` : ''}</td><td>${esc(r.d.party || '—')}</td><td><bdi>${esc(r.d.vat_no || '—')}</bdi></td>
     <td class="num">${r.net == null ? '—' : fmtN(r.sg * r.net, r.cur)}</td><td class="num">${r.rate == null ? '—' : r.rate}</td><td class="num">${r.vat == null ? '—' : fmtN(r.sg * r.vat, r.cur)}</td>
-    <td class="num">${fmtN(r.sg * r.total, r.cur)} <small>${CUR_AR[r.cur] || r.cur}</small></td><td data-pay="${r.ps.status}">${r.ps.status === 'credit' ? '—' : esc(PAYST[r.ps.status])}</td><td class="num">${r.paid == null ? '—' : fmtN(r.paid, r.cur)}</td><td class="num">${r.left == null ? '—' : fmtN(r.left, r.cur)}</td>
+    <td class="num">${fmtN(r.sg * r.total, r.cur)} <small>${CUR_AR[r.cur] || r.cur}</small></td><td data-pay="${r.ps.status}">${r.ps.status === 'credit' ? '—' : esc(PAYST[r.ps.status])}${r.ps.doubt ? ` <small data-doubt="${r.ps.doubt.toFixed(3)}">(${fmtN(r.ps.doubt, r.cur)} ${T("غير مؤكدة")})</small>` : ''}</td><td class="num">${r.paid == null ? '—' : fmtN(r.paid, r.cur)}</td><td class="num">${r.left == null ? '—' : fmtN(r.left, r.cur)}</td>
     <td>${r.warn.map(w => `<span class="tag warn">${esc(w)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>
   ${rows.length > 300 ? `<p class="meta">${T("يظهر أول 300 فاتورة؛ ملف Excel فيه الكل")} (${rows.length})</p>` : ''}` : ''}
-  <p class="meta">${T("المدفوع المثبت محسوب من «المدفوع مقدماً» و«المتبقي» المكتوبين في الفاتورة، ومن سندات الدفع المربوطة فيها بنفس العملة وبتاريخ قبل نهاية الفترة (أو اليوم). السند بتاريخ الفاتورة أو قبلها نعتبره نفس المدفوع مقدماً وما نجمعه مرتين. إذا ما فيه شي مكتوب، السداد «غير معروف» وما نعتبرها مدفوعة. الضريبة على المدفوع تقديرية بنفس نسبة المدفوع. الفواتير اللي عملتها غير مؤكدة ما تدخل.")}</p>
+  <p class="meta">${T("المدفوع المثبت = «المدفوع مقدماً» المكتوب في الفاتورة (أو الإجمالي + التقريب − المتبقي)، زائد سندات الدفع المربوطة فيها بنفس العملة وبتاريخ قبل نهاية الفترة (أو اليوم). إذا الفاتورة فيها مدفوع مقدماً، السند ما ينجمع إلا إذا علّمته «دفعة مستقلة»؛ وإذا رقمه نفس مرجع الدفعة المقدمة أو علّمته «نفس المدفوع مقدماً» ما ينجمع. غير كذا ينعرض «غير مؤكد» لحاله وما ندخله في المثبت. إذا ما فيه شي مكتوب، السداد «غير معروف». الضريبة على المدفوع تقديرية بنفس نسبة المدفوع. الفواتير اللي عملتها غير مؤكدة ما تدخل.")}</p>
   ${bind(() => {
     $$('[data-vm]').forEach(b => b.onclick = () => { S.vat.mode = b.dataset.vm; render(true); });
     const on = (id, k, f = v => v) => { const e = $('#' + id); if (e) e.onchange = () => { S.vat[k] = f(e.value); render(true); }; };
@@ -1806,7 +1942,7 @@ function exportVat(rows, from, to) {
   saveBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `vat-${from}_${to}.xlsx`);
 }
 function exportCsv(year) {
-  const inY = d => year === 'all' || (d.bill_month || d.doc_date || d.start_date || '').startsWith(year);
+  const inY = d => year === 'all' || docDay(d).startsWith(year);
   // العملة غير المؤكدة ما تطلع للمحاسب لين تتأكد. المرتجع بالسالب
   const skipped = S.docs.filter(d => inY(d) && !curOk(d)).length;
   const docs = S.docs.filter(d => inY(d) && money(d) != null)
@@ -1822,8 +1958,8 @@ async function exportXlsx(year, btn) {
   if (!window.XLSX) { toast(T("مكتبة Excel ما تحملت، حدّث الصفحة")); return; }
   btn.disabled = true;
   try {
-    const inY = d => year === 'all' || (d.bill_month || d.doc_date || d.start_date || '').startsWith(year);
-    const docs = S.docs.filter(inY).sort((a, b) => String(a.bill_month || a.doc_date || '').localeCompare(String(b.bill_month || b.doc_date || '')));
+    const inY = d => year === 'all' || docDay(d).startsWith(year);
+    const docs = S.docs.filter(inY).sort((a, b) => docDay(a).localeCompare(docDay(b)));
     const n = v => v == null ? null : +v;
     const rows = docs.map(d => ({
       'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',
@@ -1834,7 +1970,7 @@ async function exportXlsx(year, btn) {
     }));
     const mon = new Map();
     for (const d of docs) {
-      const a = money(d); const dt = d.bill_month || d.doc_date; if (!dt || a == null) continue;
+      const a = money(d); const dt = docDay(d); if (!dt || a == null) continue;
       // كل عملة في سطر لحالها. المرتجع ينقص المصاريف والضريبة، مو دخل
       const k = dt.slice(0, 7) + '|' + (d.currency || DEF_CUR); const r = mon.get(k) || { in: 0, out: 0, vat: 0 };
       r[d.direction] += a; if (d.vat_amount && vatSign(d)) r.vat += vatSign(d) * Math.abs(+d.vat_amount); mon.set(k, r);
@@ -1946,7 +2082,7 @@ VIEWS.more = () => {
     ${(S.waLinks || []).filter(l => l.workspace_id === S.ws.id).map(l => { const mm = S.members.find(x => x.user_id === l.user_id); return `<div class="flex wa-num"><span class="grow"><bdi dir="ltr">+${esc(l.phone)}</bdi>${mm && l.user_id !== S.user.id ? ' · ' + esc(mm.display_name || mm.email) : ''} <span class="tag ok">${T("مربوط")} ✓</span></span><button class="btn small ghost" data-wax="${esc(l.phone)}">${T("فك الربط")}</button></div>`; }).join('')}
     <form id="waf" class="addcat"><select class="input" id="wacc" dir="ltr" aria-label="${T("مفتاح الدولة")}" style="flex:0 0 auto;width:auto">${WA_CC.map(([c, f]) => `<option value="${c}" ${c === waDefCC() ? 'selected' : ''}>${f} +${c}</option>`).join('')}</select><input class="input" id="waph" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="${esc(WA_HINT[waDefCC()] || '')}" maxlength="20"><button class="btn primary" type="submit">${T("ربط الرقم")}</button></form>
     ${CFG.WA_NUMBER ? '' : `<p class="meta" style="margin:0">${T("رقم Bills Center الرسمي على الواتساب قيد التفعيل؛ بنفتح الربط أول ما يجهز.")}</p>`}
-    <div id="wabox"></div>
+    <div id="wabox">${waBox()}</div>
     <p class="meta" style="margin:0">${T("نصيحة: اكتب اسم الخدمة مع الصورة (مثل «صيانة») وتنحفظ تحتها.")}</p>
   </div>` : ''}
   <div class="h-sec"><h2>${T("الخطط والأسعار")}</h2></div>
@@ -1982,9 +2118,16 @@ VIEWS.more = () => {
   <p class="meta" style="text-align:center">Bills Center ${APP_VER} · ${T("بياناتك خاصة بمساحتك ومحمية")} · <a href="privacy.html">${T("الخصوصية")}</a></p>
   ${bind(bindMore)}`;
 };
+function waBox() {
+  const w = S.waCode;
+  if (!w || !S.ws || w.ws !== S.ws.id || w.until < Date.now()) return '';
+  const num = String(CFG.WA_NUMBER || '').replace(/\D/g, '');
+  return `<div class="banner">${T("آخر خطوة: أرسل هالرمز من رقمك")} <bdi dir="ltr">+${esc(w.ph)}</bdi> ${T("لرقم")} Bills Center<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(w.code)}</bdi><br><span class="meta">${T("صالح 15 دقيقة")}</span></div>
+      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent((T("ربط") + " ") + w.code)}" target="_blank" rel="noopener">${T("افتح واتساب وأرسل الرمز")}</a>`;
+}
 function bindMore() {
   const a = s => $(`[data-act=${s}]`);
-  a('logout').onclick = async () => { stopRealtime(); await sb.auth.signOut(); S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); };
+  a('logout').onclick = () => signOutHere();
   a('newws').onclick = () => renderOnboard(true);
   a('cur').onclick = openCurrency;
   if (a('hijri')) a('hijri').onclick = () => { lsSet('kaydly.hijri', HIJRI ? '0' : '1'); location.reload(); };
@@ -2011,9 +2154,9 @@ function bindMore() {
     let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
     if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
     if (r.error) return toast(errMsg(r.error));
-    const num = String(CFG.WA_NUMBER).replace(/\D/g, '');
-    $('#wabox').innerHTML = `<div class="banner">${T("آخر خطوة: أرسل هالرمز من رقمك")} <bdi dir="ltr">+${esc(ph)}</bdi> ${T("لرقم")} Bills Center<br><bdi class="num" style="font-size:24px;letter-spacing:5px">${esc(r.data)}</bdi><br><span class="meta">${T("صالح 15 دقيقة")}</span></div>
-      <a class="btn primary" href="https://wa.me/${num}?text=${encodeURIComponent((T("ربط") + " ") + r.data)}" target="_blank" rel="noopener">${T("افتح واتساب وأرسل الرمز")}</a>`;
+    // الرمز ينحفظ في الحالة عشان ما يختفي لو الصفحة انعاد رسمها (تحديث البيانات)
+    S.waCode = { ph, code: r.data, ws: S.ws.id, until: Date.now() + 15 * 60000 };
+    $('#wabox').innerHTML = waBox();
   };
   $$('[data-wax]').forEach(b => b.onclick = async () => {
     const { error } = await sb.from('wa_links').delete().eq('phone', b.dataset.wax);
@@ -2024,8 +2167,7 @@ function bindMore() {
   if ($('#legacycur')) loadLegacyCur();
   a('signoutall').onclick = async () => {
     if (!confirm(T("بيطلع حسابك من كل الأجهزة (الجوالات والكمبيوترات)، وتحتاج تدخل من جديد برمز البريد. متأكد؟"))) return;
-    await sb.auth.signOut({ scope: 'global' }).catch(() => {});
-    S.ws = null; lsSet('ws', null); IDB.clear('cache'); IDB.clear('queue'); S.queue = []; renderLogin(); toast(T("طلعت من كل الأجهزة ✓"));
+    await signOutHere('global'); toast(T("طلعت من كل الأجهزة ✓"));
   };
   a('install').onclick = installApp;
   $$('[data-upg]').forEach(b => b.onclick = () => upgrade(b.dataset.upg));
@@ -2208,6 +2350,21 @@ async function downloadBackup(btn) {
     const docs = docs0.map(d => ({ ...d }));
     const withImg = docs.filter(d => d.image_path);
     let n = 0; const missing = []; const manifest = [];
+    // بصمة كل ملف أصلي في التخزين (المعرّف + وقت التعديل + eTag) قبل وبعد التنزيل: لو انرفع ملف ثاني بنفس المسار أثناء النسخ نوقف
+    const listFiles = async () => {
+      const m = new Map();
+      for (let off = 0; off < 1e6; off += 1000) {
+        const { data, error } = await sb.storage.from('docs').list(ws, { limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } });
+        if (error) throw error;
+        for (const f of data || []) m.set(ws + '/' + f.name, [f.id, f.updated_at, f.metadata && f.metadata.eTag, f.metadata && f.metadata.size].join('|'));
+        if (!data || data.length < 1000) return m;
+      }
+      return m;
+    };
+    const structJson = () => JSON.stringify({ custom_services: cats, properties: props, units });
+    const st1 = structJson();
+    let f0 = null;
+    try { f0 = await listFiles(); } catch (e) { missing.push({ id: '', file: null, why: T("ما قدرنا نتأكد إن الملفات ما تغيّرت أثناء النسخ") + ': ' + errMsg(e) }); }
     for (const d of withImg) {
       n++; if (n % 5 === 1) toast(`${T("نجهز النسخة… الصورة")} ${n} ${T("من")} ${withImg.length}`, 60000);
       let r = await sb.storage.from('docs').download(d.image_path).catch(() => ({ error: true }));
@@ -2215,6 +2372,12 @@ async function downloadBackup(btn) {
       if (r.error || !r.data) { missing.push({ id: d.id, file: d.image_path, why: T("تعذر التنزيل") }); continue; }
       const buf = await r.data.arrayBuffer();
       const ext = d.image_path.split('.').pop();
+      const meta = f0 && f0.get(d.image_path);
+      if (f0 && !meta) { missing.push({ id: d.id, file: d.image_path, why: T("الملف مو موجود في التخزين") }); continue; }
+      if (meta && meta.split('|')[3] && +meta.split('|')[3] !== buf.byteLength) throw new Error(T("ملف أصلي تبدّل أثناء النسخ، جرّب مرة ثانية"));
+      // PDF و XML ينحفظون مثل ما انرفعوا: بصمتهم لازم تطابق بصمة وقت الرفع، وإلا الأصل تبدّل
+      if ((ext === 'pdf' || ext === 'xml') && d.img_hash && /^[0-9a-f]{64}$/.test(d.img_hash) && (await sha256(buf)) !== d.img_hash) {
+        missing.push({ id: d.id, file: d.image_path, why: T("الملف الأصلي ما يطابق بصمته وقت الرفع") }); continue; }
       const name = `photos/${(d.bill_month || d.doc_date || d.created_at || '').slice(0, 10) || T("بدون-تاريخ")}_${(KIND[d.kind] || d.kind).replace(/[\\/ ]/g, '-')}_${d.id}.${ext}`;
       d._file = name;
       manifest.push({ doc_id: d.id, file: name, original_path: d.image_path, size: buf.byteLength, sha256: await sha256(buf) });
@@ -2225,6 +2388,16 @@ async function downloadBackup(btn) {
     if (after !== before) missing.push({ id: '', file: null, why: T("انضافت أو انحذفت مستندات أثناء النسخ") + ` (${before} → ${after})` });
     // تعديل مستند أثناء تنزيل الصور: ما نطلع نسخة فيها خليط من قبل وبعد
     if ((await stamp()) !== st0) throw new Error(T("مستند تعدّل أثناء النسخ، جرّب مرة ثانية"));
+    // العقارات والوحدات والخدمات: نفس اللقطة من البداية للنهاية
+    const [p2, u2, c2] = await Promise.all([
+      fetchAll(() => sb.from('properties').select('*').eq('workspace_id', ws).order('created_at').order('id')),
+      fetchAll(() => sb.from('units').select('*').eq('workspace_id', ws).order('created_at').order('id')),
+      S.v42 ? fetchAll(() => sb.from('categories').select('*').eq('workspace_id', ws).order('created_at').order('id')) : Promise.resolve([])]);
+    if (JSON.stringify({ custom_services: c2, properties: p2, units: u2 }) !== st1) throw new Error(T("العقارات أو الوحدات أو الخدمات تغيّرت أثناء النسخ، جرّب مرة ثانية"));
+    if (f0) {
+      const f1 = await listFiles();
+      for (const d of withImg) if (f0.get(d.image_path) !== f1.get(d.image_path)) throw new Error(T("ملف أصلي تبدّل أثناء النسخ، جرّب مرة ثانية"));
+    }
     // الموظف بصلاحية محدودة يشوف جزء من المساحة بس: النسخة ما تعتبر كاملة
     const scopeFull = isOwner();
     const complete = !missing.length && scopeFull;
@@ -2292,10 +2465,8 @@ async function deleteAccount() {
     }
     const { error } = await sb.rpc('delete_my_account');
     if (error) throw error;
-    await IDB.clear('cache'); await IDB.clear('queue');
-    await sb.auth.signOut().catch(() => {});
-    S.ws = null; lsSet('ws', null);
-    renderLogin(); toast(T("انحذف حسابك وبياناتك. شكراً لاستخدامك Bills Center"), 6000);
+    await signOutHere(null, true);
+    toast(T("انحذف حسابك وبياناتك. شكراً لاستخدامك Bills Center"), 6000);
   } catch (e) { toast(errMsg(e)); }
 }
 async function shareInvite(token, email, name) {

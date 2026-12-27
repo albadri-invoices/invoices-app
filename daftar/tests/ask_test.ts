@@ -74,3 +74,31 @@ Deno.test("الضريبة لكل عملة لحالها، والمرتجع بال
   assertEquals(r.totals, { OMR: 24, SAR: 12 });
   assertEquals(r.vat_total, { OMR: 1.25, SAR: 1.5 });
 });
+
+Deno.test("5.3.3: الترتيب بالمبلغ داخل كل عملة، والتجميع ما يجمع عملات مختلفة", () => {
+  const rows = [
+    R({ id: "o1", party: "أ", amount: 10, currency: "OMR" }), R({ id: "o2", party: "ب", amount: 30, currency: "OMR" }),
+    R({ id: "u1", party: "ج", amount: 500, currency: "USD" }), R({ id: "o3", party: "ج", amount: 5, currency: "OMR" }),
+  ];
+  const out = runQuery(rows, { sort: "amount_desc", group_by: "party" });
+  // العملة الرئيسية (الأكثر مستندات) OMR: ترتيبها 30، 10، 5، وبعدين الدولار
+  assertEquals(out.rows.map((r) => r.id), ["o2", "o1", "o3", "u1"]);
+  // «ج» عنده 500 دولار + 5 ريال: ما يتقدم على «ب» (30 ريال) بسبب جمع عملات مختلفة
+  assertEquals(out.groups!.map((g) => g.key), ["ب", "أ", "ج"]);
+  assertEquals(out.groups!.find((g) => g.key === "ج")!.totals, { OMR: 5, USD: 500 });
+});
+
+Deno.test("5.3.3: الاستعلام الناقص ينقال إنه ناقص (عملة غير مؤكدة، بدون مبلغ، بيانات مقطوعة)", () => {
+  const rows = [R({ id: "a", amount: 10 }), R({ id: "b", amount: 99, unconfirmed: true }), R({ id: "c", amount: null })];
+  const out = runQuery(rows, {});
+  assertEquals(out.totals, { OMR: 10 });
+  assertEquals(out.complete, false);
+  assertEquals(out.notes!.some((n) => n.startsWith("unconfirmed_currency: 1")), true);
+  assertEquals(out.notes!.some((n) => n.startsWith("no_amount: 1")), true);
+  assertEquals(out.rows.find((r) => r.id === "b")!.amount, null);
+  const full = runQuery([R({ id: "a", amount: 10 })], {});
+  assertEquals(full.complete, true);
+  const cut = runQuery([R({ id: "a", amount: 10 })], {}, { truncated: true, loaded: 20000 });
+  assertEquals(cut.complete, false);
+  assertEquals(cut.notes![0].startsWith("workspace_truncated"), true);
+});
