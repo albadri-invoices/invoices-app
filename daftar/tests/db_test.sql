@@ -469,6 +469,59 @@ select pg_temp.ok((select count(*) from public.dup_amount_prev(:'w1', gen_random
 select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w1', '2026-12-31')) = 0 and (select count(*) from public.ledger where workspace_id = :'w1') = 0, 'ولا إيجاراتها ولا دفترها');
 reset role;
 
+-- ===== 5.3.2 (6) العملة غير المؤكدة ما تدخل الإيجار، والتكرار مع هوية مجهولة =====
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into public.units (workspace_id, property_id, name) values (:'w1', :'pa', 'A-UNC') returning id as uunc \gset
+insert into public.documents (workspace_id, kind, contract_no, tenant, start_date, end_date, monthly_rent, unit_id, currency_confirmed)
+  values (:'w1', 'lease', 'UNC-1', 'مستأجر عملة مجهولة', '2026-01-01', '2026-12-31', 100, :'uunc', false) returning id as lunc \gset
+select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w1', '2026-12-31') where lease_id = :'lunc') = 0, 'عقد عملته غير مؤكدة ما يدخل جدول الإيجار');
+select pg_temp.ok(not exists (select 1 from public.alerts where doc_id = :'lunc' and alert = 'rent_late'), 'ولا تنبيه تأخير');
+update public.documents set currency_confirmed = true where id = :'lunc';
+select pg_temp.ok((select count(*) from public.rent_schedule_asof(:'w1', '2026-12-31') where lease_id = :'lunc') = 12, 'بعد التأكيد الصريح يدخل');
+insert into public.documents (workspace_id, kind, service, doc_no, contract_no, paid_amount, doc_date, currency_confirmed)
+  values (:'w1', 'receipt', 'rent', 'R-UNC', 'UNC-1', 100, '2026-01-05', false) returning id as runc \gset
+select pg_temp.ok((select paid_amount from public.rent_schedule_asof(:'w1', '2026-01-31') where lease_id = :'lunc' and installment = 1) = 0, 'سند عملته غير مؤكدة ما ينخصم');
+update public.documents set currency_confirmed = true where id = :'runc';
+select pg_temp.ok((select paid_amount from public.rent_schedule_asof(:'w1', '2026-01-31') where lease_id = :'lunc' and installment = 1) = 100, 'وبعد تأكيده ينخصم');
+-- نفس الرقم والمبلغ بدون أي هوية للمورد: ما نرفض، مراجعة
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount) values (:'w1', 'invoice', 'NOV-9', '2026-05-01', 77) returning id as nv1 \gset
+insert into public.documents (workspace_id, kind, doc_no, doc_date, amount) values (:'w1', 'invoice', 'NOV-9', '2026-05-02', 77) returning id as nv2 \gset
+select pg_temp.ok((select 'قد يكون مكرر: نفس رقم الفاتورة والمبلغ (المورد أو العملة غير معروفة)' = any(review_reasons) from public.documents where id = :'nv2'),
+  'نفس الرقم والمبلغ والمورد مجهول: ينحفظ ويروح للمراجعة بدل الرفض');
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency_confirmed) values (:'w1', 'invoice', 'UC-9', 'مورد العملة', '2026-05-01', 88, false) returning id as uc1 \gset
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency_confirmed) values (:'w1', 'invoice', 'UC-9', 'مورد العملة', '2026-05-02', 88, false) returning id as uc2 \gset
+select pg_temp.ok((select 'قد يكون مكرر: نفس رقم الفاتورة والمبلغ (المورد أو العملة غير معروفة)' = any(review_reasons) from public.documents where id = :'uc2'),
+  'نفس الرقم والمبلغ والعملة غير مؤكدة: مراجعة بدل الرفض');
+select pg_temp.ok(not exists (select 1 from public.doc_keys where document_id in (:'nv1', :'nv2', :'uc1', :'uc2') and key like 'inv2|%'), 'وما ينحفظ لها مفتاح رفض أكيد');
+select pg_temp.ok(pg_temp.err(format('update public.documents set currency_confirmed = true where id in (%L, %L)', :'uc1', :'uc2')) like 'PT409%',
+  'لما تتأكد العملة ويصيرون نفس المورد والعملة: التكرار يصير أكيد وينرفض');
+
+-- ===== 5.3.2 (6) فحص العملات القديمة: يعرض بدون أي تعديل =====
+reset role;
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, source, created_at)
+  values (:'w1', 'invoice', 'LEG-1', 'مورد قديم', '2025-06-01', 40, 'OMR', 'ai', '2025-06-02') returning id as leg1 \gset
+insert into public.documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, source, created_at)
+  values (:'w1', 'invoice', 'LEG-2', 'مورد يدوي', '2025-06-01', 41, 'OMR', 'manual', '2025-06-02') returning id as leg2 \gset
+set role authenticated;
+select pg_temp.login(:'ali', 'ali@test.om');
+select pg_temp.ok((select count(*) from public.legacy_currency_candidates(:'w1') where id = :'leg1') = 1, 'مستند قديم انقرا آلياً: يطلع في قائمة التحقق من العملة');
+select pg_temp.ok((select count(*) from public.legacy_currency_candidates(:'w1') where id = :'leg2') = 0, 'المدخل يدوي (المستخدم اختار العملة): ما يطلع');
+select pg_temp.ok((select count(*) from public.legacy_currency_candidates(:'w1') where created_at >= public.v53_installed_at()) = 0, 'مستندات 5.3 ما تطلع (لها عملة مؤكدة أو غير مؤكدة صريحة)');
+select pg_temp.ok((select currency_confirmed from public.documents where id = :'leg1') and exists (select 1 from public.ledger where id = :'leg1'), 'وما انشال من المجاميع بدون قرار المالك');
+update public.members set role = 'viewer' where workspace_id = :'w1' and user_id = :'omar';
+select pg_temp.login(:'omar', 'omar@test.om');
+select pg_temp.ok(pg_temp.err(format('insert into public.currency_checks (document_id, workspace_id) values (%L, %L)', :'leg1', :'w1')) like '42501%', 'المشاهد ما يقدر يأكد العملة');
+select pg_temp.login(:'ali', 'ali@test.om');
+update public.members set role = 'editor' where workspace_id = :'w1' and user_id = :'omar';
+select pg_temp.login(:'sara', 'sara@test.om');
+select pg_temp.ok((select count(*) from public.legacy_currency_candidates(:'w1')) = 0, 'غير العضو ما يشوف القائمة');
+select pg_temp.ok(pg_temp.err(format('insert into public.currency_checks (document_id, workspace_id) values (%L, %L)', :'leg1', :'w2')) like '42501%', 'ولا يقدر يأكد مستند مساحة ثانية من مساحته');
+select pg_temp.login(:'ali', 'ali@test.om');
+insert into public.currency_checks (document_id, workspace_id) values (:'leg1', :'w1');
+select pg_temp.ok((select count(*) from public.legacy_currency_candidates(:'w1') where id = :'leg1') = 0, 'بعد ما يأكدها المالك ما تطلع مرة ثانية');
+reset role;
+
 -- ===== حذف الحساب =====
 select pg_temp.login(:'sara', 'sara@test.om');
 select pg_temp.ok(public.delete_my_account() = 1, 'سارة تحذف حسابها ومساحتها');

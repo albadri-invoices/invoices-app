@@ -167,7 +167,7 @@ const ubl = `<?xml version="1.0" encoding="UTF-8"?>
     <cac:PartyLegalEntity><cbc:RegistrationName>شركة الصيانة المتقدمة</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
   <cac:TaxTotal><cbc:TaxAmount currencyID="SAR">30.00</cbc:TaxAmount></cac:TaxTotal>
   <cac:TaxTotal><cbc:TaxAmount currencyID="SAR">30.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="SAR">200.00</cbc:TaxableAmount></cac:TaxSubtotal></cac:TaxTotal>
-  <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">200.00</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="SAR">230.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+  <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">200.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="SAR">230.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="SAR">230.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
   <cac:InvoiceLine><cbc:ID>1</cbc:ID><cac:Item><cbc:Name>صيانة مكيفات</cbc:Name></cac:Item></cac:InvoiceLine>
 </Invoice>`;
 const aiB2 = (await state()).log.filter((l) => l.startsWith('AI ')).length;
@@ -287,7 +287,10 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
     ($1, 'invoice', 'H-100', 'مورد الرئيسية', current_date, 100, 'OMR', 'رئيسية 100'), ($1, 'invoice', 'H-20', 'مورد الرئيسية', current_date, 20, 'USD', 'رئيسية 20')`, [wsId]);
   await page.goto(BASE); await page.waitForSelector('.hero');
   const hero = async () => Object.fromEntries(await page.$$eval('[data-hero-out] [data-cur]', (els) => els.map((e) => [e.dataset.cur, e.firstChild.textContent])));
-  const h1 = await hero(); const eO = await led('OMR'), eU = await led('USD');
+  const eO = await led('OMR'), eU = await led('USD');
+  await page.waitForFunction(([o, u]) => { const m = Object.fromEntries([...document.querySelectorAll('[data-hero-out] [data-cur]')].map((e) => [e.dataset.cur, +e.firstChild.textContent.replace(/[^\d.\-]/g, '')]));
+    return Math.abs((m.OMR || 0) - o) < 0.001 && Math.abs((m.USD || 0) - u) < 0.001; }, [eO, eU], { timeout: 15000 }).catch(() => {});
+  const h1 = await hero();
   ok(Math.abs(numOf(h1.OMR) - eO) < 0.001 && Math.abs(numOf(h1.USD) - eU) < 0.001 && eU >= 20,
     `home hero shows each currency separately (OMR ${h1.OMR} = ${eO}, USD ${h1.USD} = ${eU}), never added together`);
   ok(!Object.values(h1).some((v) => Math.abs(numOf(v) - (eO + eU)) < 0.001), 'home hero never shows OMR+USD as one number');
@@ -301,7 +304,7 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
   await page.reload(); await page.waitForSelector('.hero');
   const h2 = await hero();
   ok(Math.abs(numOf(h2.OMR) - eO) < 0.001, `unconfirmed-currency document (999) is not in the totals (OMR still ${h2.OMR})`);
-  ok(!!(await page.$('[data-unconf]')), 'home shows how many documents have an unconfirmed currency');
+  ok(!!(await page.waitForSelector('[data-unconf]', { timeout: 15000 }).catch(() => null)), 'home shows how many documents have an unconfirmed currency');
   await page.click('[data-unconf]');
   await page.waitForSelector('.row[data-doc]');
   await page.click('.row[data-doc]:has-text("عملة مجهولة 999")');
@@ -328,7 +331,8 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
   } finally { cl.release(); }
   ok(al.length === 1 && al[0].doc_no === 'AL-2' && al[0].currency === 'USD', 'duplicate-amount alert matches only the same currency, and carries it: ' + JSON.stringify(al));
   await page.reload(); await page.waitForSelector('.hero');
-  ok((await page.textContent('.alerts')).includes('$'), 'the alert amount is shown in its own currency ($)');
+  await page.waitForFunction(() => (document.querySelector('.alerts') || {}).textContent?.includes('$'), null, { timeout: 15000 }).catch(() => {});
+  ok(((await page.textContent('.alerts').catch(() => '')) || '').includes('$'), 'the alert amount is shown in its own currency ($)');
 
   // (2) حالات السداد والضريبة (بالدينار الكويتي عشان تكون معزولة)
   await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, paid_amount, balance_due, currency) values
@@ -410,8 +414,74 @@ ok(await page.$$eval('.q-item.bad .q-msg', (els) => els.some((e) => /UBL/.test(e
   ok(xr['X-CN'] && xr['X-CN'].doc_subtype === 'credit_note' && xr['X-CN'].direction === 'out', 'XML CreditNote: credit note, reduces expenses');
   ok(xr['X-DN'] && xr['X-DN'].doc_subtype === 'debit_note', 'XML type 383: debit note');
   ok(xr['X-BADSUM'] && xr['X-BADSUM'].review_reasons.some((x) => x.includes('المدفوع مقدماً')), 'XML totals checked independently (105 − 40 ≠ 60 → review)');
+  // 5.3.2: الإجمالي المفقود ما ينعوض بالمستحق، وعملة كل مبلغ تنفحص، والمرتجع يرتبط من BillingReference
+  const NS = 'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"';
+  const sup = (n) => `<cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>300099990000003</cbc:CompanyID></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>${n}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>`;
+  const x2 = [
+    { name: 'X-NOTOT.xml', body: `<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" ${NS}><cbc:ID>X-NOTOT</cbc:ID><cbc:IssueDate>2026-08-11</cbc:IssueDate><cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>${sup('مورد الإجمالي')}<cac:TaxTotal><cbc:TaxAmount currencyID="SAR">5.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">100.00</cbc:TaxExclusiveAmount><cbc:PrepaidAmount currencyID="SAR">40.00</cbc:PrepaidAmount><cbc:PayableAmount currencyID="SAR">65.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>` },
+    { name: 'X-TOTCUR.xml', body: `<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" ${NS}><cbc:ID>X-TOTCUR</cbc:ID><cbc:IssueDate>2026-08-12</cbc:IssueDate><cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>${sup('مورد العملات')}<cac:TaxTotal><cbc:TaxAmount currencyID="SAR">5.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="USD">28.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="SAR">105.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>` },
+    { name: 'X-ORIG.xml', body: `<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" ${NS}><cbc:ID>X-ORIG-77</cbc:ID><cbc:IssueDate>2026-08-13</cbc:IssueDate><cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>${sup('مورد المرتجع')}<cac:TaxTotal><cbc:TaxAmount currencyID="SAR">15.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="SAR">115.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="SAR">115.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>` },
+    { name: 'X-CNREF.xml', body: `<?xml version="1.0"?><CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" ${NS}><cbc:ID>X-CNREF</cbc:ID><cbc:IssueDate>2026-08-20</cbc:IssueDate><cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode><cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>X-ORIG-77</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>${sup('مورد المرتجع')}<cac:TaxTotal><cbc:TaxAmount currencyID="SAR">3.00</cbc:TaxAmount></cac:TaxTotal><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="SAR">20.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="SAR">23.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="SAR">23.00</cbc:PayableAmount></cac:LegalMonetaryTotal></CreditNote>` },
+  ];
+  await page.setInputFiles('.drop input[type=file]', x2.slice(0, 3).map((x) => ({ name: x.name, mimeType: 'text/xml', buffer: Buffer.from(x.body, 'utf8') })));
+  await waitQueueDone();
+  await page.setInputFiles('.drop input[type=file]', x2.slice(3).map((x) => ({ name: x.name, mimeType: 'text/xml', buffer: Buffer.from(x.body, 'utf8') })));
+  await waitQueueDone();
+  const x3 = Object.fromEntries((await db.query(`select doc_no, amount, paid_amount, balance_due, net_amount, ref_no, linked_id, link_note, review_reasons, (select id from documents where doc_no = 'X-ORIG-77') as orig from documents where doc_no in ('X-NOTOT', 'X-TOTCUR', 'X-CNREF')`)).rows.map((r) => [r.doc_no, r]));
+  ok(x3['X-NOTOT'] && x3['X-NOTOT'].amount == null && x3['X-NOTOT'].balance_due === '65.000' && x3['X-NOTOT'].paid_amount === '40.000'
+    && x3['X-NOTOT'].review_reasons.some((x) => x.includes('الإجمالي (شامل الضريبة) غير مكتوب')), 'XML without TaxInclusiveAmount: total stays empty (not the 65 due), review with 100+5 hint');
+  ok((await db.query("select count(*)::int n from ledger where id = (select id from documents where doc_no = 'X-NOTOT')")).rows[0].n === 0, 'and the unreliable figure does not enter the reports');
+  ok(x3['X-TOTCUR'] && x3['X-TOTCUR'].amount == null && x3['X-TOTCUR'].review_reasons.some((x) => x.includes('بعملة غير عملة الفاتورة')), 'XML total in USD on a SAR invoice: not taken, review');
+  ok(x3['X-CNREF'] && x3['X-CNREF'].ref_no === 'X-ORIG-77' && x3['X-CNREF'].linked_id === x3['X-CNREF'].orig, 'XML credit note: original invoice number read from BillingReference and linked');
+
+  // 5.3.2: تاريخ القطع في كل تقرير، وما نجمع نفس الدفعة مرتين (بالريال القطري عشان تكون معزولة)
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, currency) values ($1, 'invoice', 'Q-DEC', 'مورد قطر', 'QA1', '2025-12-10', 100, 5, 105, 'QAR')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, ref_no, party, doc_date, paid_amount, currency) values ($1, 'receipt', 'Q-JAN', 'Q-DEC', 'مورد قطر', '2026-01-15', 50, 'QAR')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, vat_no, doc_date, net_amount, vat_amount, amount, paid_amount, currency) values
+    ($1, 'invoice', 'Q-PRE', 'مورد قطر', 'QA1', '2026-02-01', 100, 5, 105, 50, 'QAR'), ($1, 'invoice', 'Q-PRE2', 'مورد قطر', 'QA1', '2026-02-02', 100, 5, 105, 50, 'QAR')`, [wsId]);
+  await db.query(`insert into documents (workspace_id, kind, doc_no, ref_no, party, doc_date, paid_amount, currency) values
+    ($1, 'receipt', 'Q-PRE-R', 'Q-PRE', 'مورد قطر', '2026-02-01', 50, 'QAR'), ($1, 'receipt', 'Q-PRE2-R', 'Q-PRE2', 'مورد قطر', '2026-03-01', 55, 'QAR')`, [wsId]);
+  ok((await db.query("select count(*)::int n from documents where doc_no in ('Q-JAN', 'Q-PRE-R', 'Q-PRE2-R') and linked_id is not null")).rows[0].n === 3, 'payment receipts linked to their invoices');
+  const vatRowsOf = async (mode, setup) => { await vatOpen(mode, setup); await page.selectOption('#vcur', 'QAR').catch(() => {}); await page.waitForTimeout(300);
+    return Object.fromEntries(await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => [t.querySelector('[data-pay]').dataset.pay + '', t.children[8].textContent.trim()]))); };
+  await vatOpen('m', () => page.fill('#vmo', '2025-12').then(() => page.dispatchEvent('#vmo', 'change')));
+  await page.selectOption('#vcur', 'QAR').catch(() => {}); await page.waitForTimeout(300);
+  const decRow = await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => ({ pay: t.querySelector('[data-pay]').dataset.pay, paid: t.children[8].textContent.trim() })));
+  ok(decRow.length === 1 && decRow[0].pay === 'unknown' && decRow[0].paid === '—', 'VAT center, December: a January payment is not counted (' + JSON.stringify(decRow) + ')');
+  await page.goto(BASE); await page.waitForSelector('.hero'); await page.click('[data-nav=more]').catch(() => {});
+  await page.evaluate(() => document.querySelector('[data-nav=export]') && document.querySelector('[data-nav=export]').click());
+  await page.waitForSelector('#ey'); await page.selectOption('#ey', '2025');
+  const [qd] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=xlsx]')]);
+  const qf = `${OUT}/pay-cutoff-2025.xlsx`; await qd.saveAs(qf);
+  const XL = require('../../web/vendor/xlsx-mini-0.18.5.js');
+  const qrow = XL.utils.sheet_to_json(XL.read(fs.readFileSync(qf)).Sheets['الضريبة لكل فاتورة']).find((r) => r['رقم الفاتورة'] === 'Q-DEC') || {};
+  ok(qrow['المدفوع المثبت'] == null && qrow['حالة السداد'] === 'السداد غير معروف', 'Excel 2025 uses the same cut-off: January payment not counted (' + JSON.stringify({ s: qrow['حالة السداد'], p: qrow['المدفوع المثبت'] }) + ')');
+  await vatOpen('m', () => page.fill('#vmo', '2026-02').then(() => page.dispatchEvent('#vmo', 'change')));
+  await page.selectOption('#vcur', 'QAR').catch(() => {}); await page.waitForTimeout(300);
+  const febRows = await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => t.children[8].textContent.trim()).sort());
+  ok(JSON.stringify(febRows) === JSON.stringify(['50.00', '50.00']), 'prepaid 50 + the same 50 as a receipt on the invoice date = 50, not 100; a later receipt is not counted in February (' + febRows + ')');
+  await vatOpen('m', () => page.fill('#vmo', '2026-02').then(() => page.dispatchEvent('#vmo', 'change')));
+  await vatOpen('y', () => page.selectOption('#vy', '2026'));
+  await page.selectOption('#vcur', 'QAR').catch(() => {}); await page.waitForTimeout(300);
+  const yRows = await page.$$eval('#vatt tbody tr', (trs) => trs.map((t) => t.querySelector('[data-pay]').dataset.pay + ':' + t.children[8].textContent.trim()).sort());
+  ok(JSON.stringify(yRows) === JSON.stringify(['paid:105.00', 'partial:50.00']), 'year 2026: prepaid 50 + later receipt 55 = 105 paid; the other stays 50 (' + yRows + ')');
+  const kpiL = await page.$eval('[data-vatcur=QAR] [data-vatpaid]', (e) => e.parentElement.innerText);
+  ok(/2 فاتورة سدادها مثبت/.test(kpiL), 'proven / estimated / unknown shown separately: ' + kpiL.replace(/\s+/g, ' '));
+  // 5.3.2: فحص العملات القديمة: يعرض للمالك بدون تعديل جماعي
+  await db.query(`insert into documents (workspace_id, kind, doc_no, party, doc_date, amount, currency, source, created_at) values ($1, 'invoice', 'LEG-OLD', 'مورد قديم', '2025-03-01', 12, 'OMR', 'ai', '2025-03-02')`, [wsId]);
+  const legBefore = (await db.query("select currency_confirmed from documents where doc_no = 'LEG-OLD'")).rows[0].currency_confirmed;
+  await page.goto(BASE); await page.waitForSelector('.hero'); await page.click('[data-nav=more]');
+  await page.waitForSelector('[data-legacy]', { timeout: 10000 });
+  ok(legBefore === true, 'old auto-read documents stay in totals until the owner decides (no silent change)');
+  await page.click('[data-act=legacylist]'); await page.waitForSelector('[data-lg]');
+  const lgId = (await db.query("select id from documents where doc_no = 'LEG-OLD'")).rows[0].id;
+  await page.click(`[data-lgno="${lgId}"]`); await page.waitForTimeout(600);
+  ok((await db.query("select currency_confirmed from documents where doc_no = 'LEG-OLD'")).rows[0].currency_confirmed === false, 'owner marks one old document «unconfirmed»: only that one leaves the totals');
+  await page.click('#sheet [data-x]');
+  await db.query("delete from documents where doc_no = 'LEG-OLD'"); // مستند وهمي بدون أصل: ما نخليه يخلي النسخة الاحتياطية ناقصة
 
   // (5) سلامة الرفع
+  await page.goto(BASE); await page.waitForSelector('.hero'); await page.click('.nav .fab'); await page.waitForSelector('.drop input[type=file]', { state: 'attached' });
   const wsFiles = async () => (await state()).files.filter((f) => f.startsWith('docs/' + wsId + '/'));
   const rows = async (no) => (await db.query('select id, image_path from documents where doc_no = $1', [no])).rows;
   quiet = true;
@@ -601,6 +671,18 @@ ok(sk.rows.length === 1, 'scan recorded with idempotency key');
 await page.click('[data-nav=more]');
 await page.waitForFunction(() => document.body.textContent.includes('مستند ·') || /\d+ مستند/.test(document.querySelector('[data-ws]')?.textContent || ''), null, { timeout: 10000 });
 ok(true, 'workspaces summary shows document counts');
+// مستند يتعدّل أثناء تنزيل الصور (العدد ثابت): ما تطلع نسخة فيها خليط
+{
+  let once = true;
+  const h = async (route) => { if (route.request().method() === 'GET' && once) { once = false; await db.query("update documents set note = coalesce(note, '') || ' تعديل أثناء النسخ' where doc_no = 'OFF-1'"); } return route.fallback(); };
+  await page.route('**/storage/v1/object/**', h);
+  const dlP = page.waitForEvent('download', { timeout: 12000 }).then(() => true, () => false);
+  await page.click('[data-act=backup]');
+  const got = await dlP;
+  await page.unroute('**/storage/v1/object/**', h);
+  ok(!once && !got && (await page.textContent('body')).includes('تعدّل أثناء النسخ'), 'document edited during backup (same count): no mixed backup is produced, user asked to retry');
+  await page.waitForTimeout(500);
+}
 const [bk] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=backup]')]);
 const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
 {
@@ -622,6 +704,14 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   const rws = rep.workspace_id ? (await db.query('select count(*)::int n, count(*) filter (where kind = \'receipt\' and linked_id is not null)::int l from documents where workspace_id = $1', [rep.workspace_id])).rows[0] : {};
   const ows = (await db.query("select count(*) filter (where kind = 'receipt' and linked_id is not null)::int l from documents where workspace_id = $1", [W1])).rows[0];
   ok(rws.l === ows.l, `restored receipts are linked like the original (${rws.l}/${ows.l})`);
+  ok(rep.fields_checked > z.docs * 20, `every field of every document compared after restore (${rep.fields_checked} values)`);
+  // النسخ المتلاعب بها: رفض كامل وصفر كتابة
+  let neg = '';
+  try { neg = execFileSync('node', ['restore-negative.mjs', bkp], { env: { ...process.env, SUPABASE_URL: BASE.replace(/\/$/, ''), SUPABASE_ANON_KEY: anon, ACCESS_TOKEN: ses.access_token } }).toString(); }
+  catch (e) { neg = String(e.stdout || e.message); }
+  fs.writeFileSync(`${OUT}/restore-negative.txt`, neg);
+  const nm = neg.match(/(\d+) passed, (\d+) failed/);
+  ok(nm && +nm[1] >= 11 && nm[2] === '0', `tampered/partial backups rejected before any write (${nm ? nm[0] : neg.slice(-300)})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');

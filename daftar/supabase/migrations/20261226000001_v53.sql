@@ -46,8 +46,9 @@ begin
   if d.img_hash is not null and d.img_hash <> '' then k := k || ('img|' || d.img_hash); end if;
   case d.kind
     when 'invoice', 'warranty', 'other' then
-      if n <> '' and b is not null then
-        k := k || ('inv2|' || public.vendor_key(d) || '|' || t || '|' || n || '|' || b || '|' || coalesce(d.currency, ''));
+      -- رفض أكيد بس لما هوية المورد والعملة معروفة ومؤكدة. غير كذا: مراجعة بشرية (في documents_v53)
+      if n <> '' and b is not null and public.vendor_key(d) <> '' and coalesce(d.currency, '') <> '' and d.currency_confirmed then
+        k := k || ('inv2|' || public.vendor_key(d) || '|' || t || '|' || n || '|' || b || '|' || d.currency);
       end if;
     when 'electricity', 'water' then
       if a <> '' and d.bill_month is not null then k := k || ('ut|' || d.kind || '|' || a || '|' || to_char(d.bill_month, 'YYYY-MM')); end if;
@@ -211,6 +212,16 @@ begin
          and public.norm_ar(coalesce(x.party, x.tenant, x.account_no, '')) = public.norm_ar(coalesce(new.party, new.tenant, new.account_no, ''))) then
     reasons := reasons || 'قد يكون مكرر: نفس الجهة والمبلغ والتاريخ والعملة'::text;
   end if;
+  -- نفس الرقم والمبلغ بس المورد أو العملة غير معروفة: ما نرفض، نطلب مراجعة
+  reasons := array_remove(reasons, 'قد يكون مكرر: نفس رقم الفاتورة والمبلغ (المورد أو العملة غير معروفة)');
+  if new.kind in ('invoice', 'warranty', 'other') and public.norm_no(new.doc_no) <> '' and new.amount is not null
+     and (public.vendor_key(new) = '' or not new.currency_confirmed) and exists (
+       select 1 from public.documents x where x.workspace_id = new.workspace_id and x.id <> new.id and x.kind = new.kind
+         and coalesce(x.doc_subtype, 'invoice') = coalesce(new.doc_subtype, 'invoice')
+         and public.norm_no(x.doc_no) = public.norm_no(new.doc_no) and abs(x.amount) = abs(new.amount)
+         and (public.vendor_key(new) = '' or public.vendor_key(x) = '' or public.vendor_key(x) = public.vendor_key(new))) then
+    reasons := reasons || 'قد يكون مكرر: نفس رقم الفاتورة والمبلغ (المورد أو العملة غير معروفة)'::text;
+  end if;
   new.review_reasons := reasons;
   return new;
 end $$;
@@ -253,10 +264,11 @@ language sql stable security invoker set search_path = '' as $$
     from public.documents d
     where (p_ws is null or d.workspace_id = p_ws) and d.kind = 'lease' and d.lease_role = 'landlord'
       and d.start_date is not null and d.months > 0 and d.monthly_rent > 0
+      and d.currency_confirmed  -- عقد عملته غير مؤكدة ما يدخل التسوية لين يتأكد
   ), r as (
     select r.linked_id, r.paid_amount, date_trunc('month', r.bill_month)::date as per
     from public.documents r join l on l.id = r.linked_id and r.workspace_id = l.workspace_id
-    where r.kind = 'receipt' and r.service = 'rent' and r.paid_amount > 0 and r.currency = l.currency
+    where r.kind = 'receipt' and r.service = 'rent' and r.paid_amount > 0 and r.currency = l.currency and r.currency_confirmed
       and coalesce(r.doc_date, r.created_at::date) <= p_date
   ), i as (
     select l.*, g.n, (l.start_date + make_interval(months => g.n))::date as due,
@@ -344,13 +356,13 @@ select 'rent_late'::text as alert, s.workspace_id, s.lease_id as doc_id, s.unit_
 from public.rent_schedule s where s.status = 'late'
 group by s.workspace_id, s.lease_id, s.unit_id, s.property_id
 union all
-select 'lease_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.end_date - current_date)::int, d.monthly_rent, d.end_date, null,
+select 'lease_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.end_date - current_date)::int, case when d.currency_confirmed then d.monthly_rent end, d.end_date, null,
   coalesce(d.tenant, d.landlord), d.currency
 from public.documents d
 where d.kind = 'lease' and d.end_date between current_date and current_date + 60
   and not exists (select 1 from public.documents c where c.kind = 'lease_cancel' and c.linked_id = d.id)
 union all
-select 'receipt_unlinked', d.workspace_id, d.id, d.unit_id, d.property_id, 1, d.paid_amount, d.doc_date, null, coalesce(d.tenant, d.account_no), d.currency
+select 'receipt_unlinked', d.workspace_id, d.id, d.unit_id, d.property_id, 1, case when d.currency_confirmed then d.paid_amount end, d.doc_date, null, coalesce(d.tenant, d.account_no), d.currency
 from public.documents d where d.kind = 'receipt' and d.linked_id is null
 union all
 select 'bill_spike', b.workspace_id, b.id, b.unit_id, b.property_id,
@@ -358,14 +370,14 @@ select 'bill_spike', b.workspace_id, b.id, b.unit_id, b.property_id,
 from public.documents b
 join lateral (
   select x.amount from public.documents x
-  where x.workspace_id = b.workspace_id and x.kind = b.kind and x.bill_month = (b.bill_month - interval '1 year')::date and x.currency = b.currency
+  where x.workspace_id = b.workspace_id and x.kind = b.kind and x.bill_month = (b.bill_month - interval '1 year')::date and x.currency = b.currency and x.currency_confirmed
     and public.norm_acct(coalesce(x.account_no, x.consumer_no)) = public.norm_acct(coalesce(b.account_no, b.consumer_no))
   order by x.created_at limit 1
 ) p on true
 where b.kind in ('electricity', 'water') and b.bill_month >= (current_date - interval '120 days')::date
-  and p.amount > 0 and b.amount > p.amount * 1.4 and b.amount - p.amount >= 3
+  and p.amount > 0 and b.amount > p.amount * 1.4 and b.amount - p.amount >= 3 and b.currency_confirmed
 union all
-select 'warranty_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.warranty_until - current_date)::int, d.amount, d.warranty_until, null,
+select 'warranty_ending', d.workspace_id, d.id, d.unit_id, d.property_id, (d.warranty_until - current_date)::int, case when d.currency_confirmed then d.amount end, d.warranty_until, null,
   coalesce(d.description, d.party), d.currency
 from public.documents d
 where d.warranty_until between current_date and current_date + 45
@@ -379,3 +391,41 @@ where d.kind = 'invoice' and coalesce(d.doc_subtype, 'invoice') = 'invoice' and 
 create view public.alerts with (security_invoker = true) as
 select a.* from public.alerts_all a
 where not exists (select 1 from public.alert_dismissals x where x.workspace_id = a.workspace_id and x.alert = a.alert and x.doc_id = a.doc_id);
+
+
+-- ============ 8) فحص العملات القديمة (قبل 5.3) ============
+-- المستندات القديمة اعتبرناها «مؤكدة» عشان ما تختفي المجاميع فجأة. لكن اللي انقرت آلياً قبل 5.3 ممكن عملتها كانت مخمّنة.
+-- هذي القائمة تعرضها للمالك بدون أي تعديل جماعي: هو يأكد كل وحدة أو يعلّمها «غير مؤكدة».
+do $$ begin
+  if to_regprocedure('public.v53_installed_at()') is null then
+    execute format('create function public.v53_installed_at() returns timestamptz language sql immutable as %L',
+      'select ' || quote_literal(now()::text) || '::timestamptz');
+  end if;
+end $$;
+create table if not exists public.currency_checks (
+  document_id uuid primary key references public.documents on delete cascade,
+  workspace_id uuid not null references public.workspaces on delete cascade,
+  checked_by uuid default auth.uid(),
+  checked_at timestamptz not null default now()
+);
+alter table public.currency_checks enable row level security;
+drop policy if exists cc_select on public.currency_checks;
+create policy cc_select on public.currency_checks for select to authenticated using (public.is_member(workspace_id));
+drop policy if exists cc_insert on public.currency_checks;
+create policy cc_insert on public.currency_checks for insert to authenticated
+  with check (public.has_perm(workspace_id, 'edit') and exists (select 1 from public.documents d where d.id = document_id and d.workspace_id = currency_checks.workspace_id));
+revoke update, delete on public.currency_checks from anon, authenticated;
+
+create or replace function public.legacy_currency_candidates(p_ws uuid)
+returns table (id uuid, kind text, doc_no text, party text, doc_date date, amount numeric, currency text, source text, created_at timestamptz)
+language sql stable security invoker set search_path = '' as $$
+  select d.id, d.kind, d.doc_no, coalesce(d.party, d.tenant, d.landlord, d.account_no), coalesce(d.doc_date, d.bill_month, d.start_date),
+    coalesce(d.amount, d.paid_amount, d.monthly_rent), d.currency, d.source, d.created_at
+  from public.documents d
+  where d.workspace_id = p_ws and d.created_at < public.v53_installed_at()
+    and d.source in ('ai', 'qr', 'xml', 'import') and d.currency_confirmed
+    and coalesce(d.amount, d.paid_amount, d.monthly_rent) is not null
+    and not exists (select 1 from public.currency_checks c where c.document_id = d.id)
+  order by d.created_at desc
+$$;
+grant execute on function public.legacy_currency_candidates(uuid) to authenticated;

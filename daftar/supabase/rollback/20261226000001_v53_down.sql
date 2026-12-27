@@ -148,11 +148,31 @@ create or replace view public.alerts with (security_invoker = true) as
 select a.* from public.alerts_all a
 where not exists (select 1 from public.alert_dismissals x where x.workspace_id = a.workspace_id and x.alert = a.alert and x.doc_id = a.doc_id);
 
--- مفاتيح التكرار بصيغة 5.2 (القديمة ما تتعارض؛ أي تعارض ينكتب في التقرير ولا يوقف التراجع)
+-- مفاتيح التكرار بصيغة 5.2. ما نحذف أي مستند. المستند اللي انحفظ في 5.3 ويتعارض مع قاعدة 5.2
+-- (مثلاً نفس الرقم والمبلغ من موردين مختلفين) يبقى محفوظ بدون مفتاح 5.2، وينكتب في v53_rollback_report.
+-- تنبيه موثق: تعديل هذا المستند تحت 5.2 بيطلع «مكرر»، لين يرجع 5.3 أو يصلحه المالك.
+create table if not exists public.v53_rollback_report (
+  at timestamptz not null default now(), document_id uuid, workspace_id uuid, key text, conflict_with uuid, note text);
+alter table public.v53_rollback_report enable row level security;
+revoke all on public.v53_rollback_report from anon, authenticated;
 delete from public.doc_keys where key like 'inv2|%';
-insert into public.doc_keys (workspace_id, key, document_id)
-  select d.workspace_id, k, d.id from public.documents d cross join lateral unnest(public.doc_keys_for(d)) as k
-  where k like 'inv|%' or k like 'inv0|%' or k like 'rc0|%'
-  order by d.created_at, d.id
-  on conflict do nothing;
+do $$
+declare r record; o uuid; n int := 0; c int := 0;
+begin
+  for r in select d.workspace_id, d.id, k from public.documents d cross join lateral unnest(public.doc_keys_for(d)) as k
+           where k like 'inv|%' or k like 'inv0|%' or k like 'rc0|%' order by d.created_at, d.id loop
+    o := null;
+    select document_id into o from public.doc_keys where workspace_id = r.workspace_id and key = r.k;
+    if o is not null and o <> r.id then
+      c := c + 1;
+      insert into public.v53_rollback_report (document_id, workspace_id, key, conflict_with, note)
+        values (r.id, r.workspace_id, r.k, o, 'conflict: المستند محفوظ، بدون مفتاح 5.2');
+    elsif o is null then
+      insert into public.doc_keys (workspace_id, key, document_id) values (r.workspace_id, r.k, r.id); n := n + 1;
+    end if;
+  end loop;
+  insert into public.v53_rollback_report (note, key) values ('keys_52_rebuilt', n::text), ('conflicts', c::text),
+    ('documents_total', (select count(*) from public.documents)::text);
+end $$;
+drop function if exists public.legacy_currency_candidates(uuid);
 commit;

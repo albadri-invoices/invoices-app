@@ -34,6 +34,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 const H = { apikey: ANON, Authorization: 'Bearer ' + TOKEN };
 async function rest(method, path, body, extra = {}) {
+  if (method !== 'GET') report.writes++;
   const r = await fetch(URL0 + '/rest/v1/' + path, { method, headers: { ...H, 'content-type': 'application/json', Prefer: 'return=representation', ...extra }, body: body == null ? undefined : JSON.stringify(body) });
   const t = await r.text(); const j = t ? JSON.parse(t) : null;
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${t.slice(0, 300)}`);
@@ -50,23 +51,56 @@ async function all(path) {
 const CT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', xml: 'application/xml' };
 
 const zip = readZip(fs.readFileSync(zipPath));
-const b = JSON.parse(zip.get('backup.json').toString('utf8'));
-if (!b.documents || !Array.isArray(b.documents)) throw new Error('backup.json ما فيه مستندات');
-const report = { source_workspace: b.workspace, complete_backup: b.complete, counts_backup: b.counts, errors: [] };
+const report = { ok: false, writes: 0, errors: [] };
+const reject = () => { report.rejected_before_writing = true; console.log(JSON.stringify(report, null, 1)); process.exit(1); };
+if (!zip.has('backup.json')) { report.errors.push('ما فيه backup.json'); reject(); }
+let b;
+try { b = JSON.parse(zip.get('backup.json').toString('utf8')); } catch { report.errors.push('backup.json تالف'); reject(); }
+Object.assign(report, { source_workspace: b.workspace, complete_backup: b.complete, scope: b.scope, counts_backup: b.counts });
+const ALLOW_PARTIAL = process.env.ALLOW_PARTIAL === '1';
 
-// 1) تحقق من سلامة الملفات قبل أي كتابة
-const manifest = new Map(((b.checksums || {}).files || []).map((f) => [f.doc_id, f]));
+// 1) فحص كامل قبل أي كتابة: أي خلل = رفض، وصفر كتابة
+const E = (m) => report.errors.push(m);
+const arr = (x) => Array.isArray(x) ? x : null;
+const docsB = arr(b.documents), propsB = arr(b.properties), unitsB = arr(b.units), catsB = arr(b.custom_services);
+if (b.format !== 2) E(`صيغة النسخة غير مدعومة (${b.format})`);
+if (!docsB || !propsB || !unitsB || !catsB) E('أجزاء ناقصة في النسخة (المستندات أو العقارات أو الوحدات أو الخدمات)');
+const ck = b.checksums || {};
+if (!ck.documents_sha256) E('بصمة المستندات مفقودة');
+if (!ck.structure_sha256) E('بصمة العقارات والوحدات والخدمات مفقودة');
+if (!arr(ck.files)) E('قائمة بصمات الملفات مفقودة');
+if (!ALLOW_PARTIAL) {
+  if (b.complete !== true) E('النسخة مو كاملة (complete=false)');
+  if (b.scope !== 'workspace') E(`النسخة جزئية حسب الصلاحية (${b.scope})`);
+  if ((b.missing_files || []).length) E(`فيها ملفات ناقصة (${b.missing_files.length})`);
+}
+if (report.errors.length) reject();
+if (sha(Buffer.from(JSON.stringify(docsB), 'utf8')) !== ck.documents_sha256) E('بصمة المستندات ما تطابق: النسخة متعدّلة أو تالفة');
+if (sha(Buffer.from(JSON.stringify({ custom_services: catsB, properties: propsB, units: unitsB }), 'utf8')) !== ck.structure_sha256) E('بصمة العقارات والوحدات والخدمات ما تطابق');
+const c = b.counts || {};
+if (c.documents !== docsB.length) E(`عدد المستندات (${docsB.length}) ما يطابق المكتوب (${c.documents})`);
+if (c.properties !== propsB.length || c.units !== unitsB.length || c.services !== catsB.length) E('عدد العقارات أو الوحدات أو الخدمات ما يطابق المكتوب');
+if (c.files !== ck.files.length) E(`عدد الملفات (${ck.files.length}) ما يطابق المكتوب (${c.files})`);
+const ids = new Set(docsB.map((d) => d.id));
+if (ids.size !== docsB.length) E('معرّفات مستندات مكررة');
+const manifest = new Map(ck.files.map((f) => [f.doc_id, f]));
+if (manifest.size !== ck.files.length) E('ملفين لنفس المستند في القائمة');
 for (const [id, f] of manifest) {
+  if (!ids.has(id)) E(`ملف لمستند مو موجود: ${f.file}`);
   const data = zip.get(f.file);
-  if (!data) report.errors.push(`ملف ناقص في ZIP: ${f.file}`);
-  else if (sha(data) !== f.sha256 || data.length !== f.size) report.errors.push(`بصمة الملف ما تطابق: ${f.file}`);
+  if (!data) E(`ملف ناقص في ZIP: ${f.file}`);
+  else if (data.length !== f.size || sha(data) !== f.sha256) E(`بصمة الملف ما تطابق: ${f.file}`);
 }
-if (b.checksums && b.checksums.documents_sha256) {
-  // البصمة محسوبة على المستندات مع اسم الملف داخل النسخة
-  const docsJson = JSON.stringify(b.documents);
-  report.documents_hash_ok = sha(Buffer.from(docsJson, 'utf8')) === b.checksums.documents_sha256;
+for (const d of docsB) {
+  if (d.image_path && !manifest.has(d.id) && !ALLOW_PARTIAL) E(`مستند له أصل بس ملفه مو في النسخة: ${d.id}`);
+  if (d.unit_id && !unitsB.some((u) => u.id === d.unit_id)) E(`مستند مربوط بوحدة مو في النسخة: ${d.id}`);
+  if (d.property_id && !propsB.some((p) => p.id === d.property_id)) E(`مستند مربوط بعقار مو في النسخة: ${d.id}`);
+  if (d.category_id && !catsB.some((x) => x.id === d.category_id)) E(`مستند مربوط بخدمة مو في النسخة: ${d.id}`);
+  if (d.linked_id && !ids.has(d.linked_id)) E(`مستند مربوط بمستند مو في النسخة: ${d.id}`);
 }
-if (report.errors.length) { console.log(JSON.stringify(report, null, 1)); process.exit(1); }
+for (const u of unitsB) if (!propsB.some((p) => p.id === u.property_id)) E(`وحدة بدون عقارها: ${u.id}`);
+if (report.errors.length) reject();
+report.prechecks = 'passed';
 
 // 2) مساحة جديدة
 const ws = await rest('POST', 'rpc/create_workspace', { p_name: wsName || ((b.workspace && b.workspace.name) || 'نسخة') + ' (مسترجعة)' });
@@ -75,15 +109,15 @@ report.workspace_id = wsId;
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const catMap = new Map(), propMap = new Map(), unitMap = new Map(), docMap = new Map();
-for (const c of b.custom_services || []) {
+for (const c of catsB) {
   const [r] = await rest('POST', 'categories', { ...pick(c, ['name', 'icon', 'keywords']), workspace_id: wsId });
   catMap.set(c.id, r.id);
 }
-for (const p of b.properties || []) {
+for (const p of propsB) {
   const [r] = await rest('POST', 'properties', { ...pick(p, ['name', 'city', 'notes']), workspace_id: wsId });
   propMap.set(p.id, r.id);
 }
-for (const u of b.units || []) {
+for (const u of unitsB) {
   const [r] = await rest('POST', 'units', { ...pick(u, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']), property_id: propMap.get(u.property_id), workspace_id: wsId });
   unitMap.set(u.id, r.id);
 }
@@ -93,13 +127,14 @@ const COLS = ['account_no', 'amount', 'balance_due', 'bill_month', 'cancel_date'
   'direction', 'direction_manual', 'doc_date', 'doc_no', 'doc_subtype', 'due_date', 'end_date', 'extracted', 'img_hash', 'kind', 'landlord', 'lease_role',
   'lease_role_manual', 'monthly_rent', 'net_amount', 'note', 'paid_amount', 'party', 'property_text', 'ref_no', 'review_reasons', 'reviewed', 'service',
   'source', 'start_date', 'tenant', 'total_payable', 'vat_amount', 'vat_no', 'warranty_until'];
-const docs = b.documents.slice().sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
+const docs = docsB.slice().sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || String(x.id).localeCompare(String(y.id)));
 let files = 0;
 for (const d of docs) {
   const id = crypto.randomUUID(); docMap.set(d.id, id);
   const f = manifest.get(d.id);
   const path = f ? `${wsId}/${id}.${f.file.split('.').pop()}` : null;
   if (f) {
+    report.writes++;
     const up = await fetch(`${URL0}/storage/v1/object/docs/${path}`, { method: 'POST', headers: { ...H, 'content-type': CT[f.file.split('.').pop()] || 'application/octet-stream', 'x-upsert': 'true' }, body: zip.get(f.file) });
     if (!up.ok) { report.errors.push(`رفع ${f.file}: ${up.status} ${await up.text()}`); continue; }
     files++;
@@ -117,18 +152,20 @@ for (const d of docs.filter((x) => x.link_manual)) {
   catch (e) { report.errors.push(`ربط ${d.id}: ${e.message}`); }
 }
 
-// 5) تحقق: كل مستند وكل ملف
+// 5) تحقق: كل حقل في كل مستند، والروابط، والعقارات والوحدات والخدمات، وكل ملف
 const got = await all(`documents?select=*&workspace_id=eq.${wsId}`);
 const byId = new Map(got.map((x) => [x.id, x]));
-const KEY = ['kind', 'amount', 'currency', 'currency_confirmed', 'doc_date', 'bill_month', 'doc_no', 'party', 'vat_amount', 'net_amount', 'paid_amount', 'balance_due', 'doc_subtype', 'contract_no', 'monthly_rent', 'start_date', 'end_date', 'img_hash'];
-const norm = (v) => v == null ? null : typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v)) ? +v : String(v);
-let fieldDiff = 0, linkDiff = 0, fileOk = 0;
+const norm = (v) => v == null || v === '' ? null : Array.isArray(v) ? JSON.stringify([...v].sort()) : typeof v === 'object' ? JSON.stringify(v)
+  : typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v)) ? +v : String(v);
+let fieldDiff = 0, linkDiff = 0, fileOk = 0, checked = 0;
+const diff = (what) => { fieldDiff++; if (fieldDiff <= 20) report.errors.push(what); };
 for (const d of docs) {
   const r = byId.get(docMap.get(d.id));
   if (!r) { report.errors.push(`مستند ما رجع: ${d.id}`); continue; }
-  for (const k of KEY) if (k in d && norm(d[k]) !== norm(r[k])) { fieldDiff++; if (fieldDiff <= 10) report.errors.push(`اختلاف ${k} في ${d.id}: ${d[k]} ≠ ${r[k]}`); }
-  if ((d.unit_id ? unitMap.get(d.unit_id) : null) !== (r.unit_id || null)) { linkDiff++; report.errors.push(`الوحدة مختلفة في ${d.id}`); }
-  if (d.linked_id && docMap.get(d.linked_id) !== r.linked_id) { linkDiff++; report.errors.push(`الربط مختلف في ${d.id}`); }
+  for (const k of COLS) { if (!(k in d)) continue; checked++; if (norm(d[k]) !== norm(r[k])) diff(`اختلاف ${k} في ${d.id}: ${JSON.stringify(d[k])} ≠ ${JSON.stringify(r[k])}`); }
+  const want = (m, v) => v ? m.get(v) || '?' : null;
+  for (const [k, m] of [['unit_id', unitMap], ['property_id', propMap], ['category_id', catMap], ['linked_id', docMap]])
+    if (want(m, d[k]) !== (r[k] || null)) { linkDiff++; report.errors.push(`الرابط ${k} مختلف في ${d.id}`); }
   const f = manifest.get(d.id);
   if (f) {
     const dl = await fetch(`${URL0}/storage/v1/object/authenticated/docs/${r.image_path}`, { headers: H });
@@ -136,10 +173,20 @@ for (const d of docs) {
     if (data && sha(data) === f.sha256) fileOk++; else report.errors.push(`الملف بعد الاسترجاع ما يطابق: ${f.file}`);
   }
 }
+const chk = async (table, src, map, keys) => {
+  const rows = await all(`${table}?select=*&workspace_id=eq.${wsId}`); const m = new Map(rows.map((x) => [x.id, x]));
+  if (rows.length !== src.length) report.errors.push(`${table}: العدد ${rows.length} ≠ ${src.length}`);
+  for (const o of src) { const r = m.get(map.get(o.id)); if (!r) { report.errors.push(`${table}: ناقص ${o.id}`); continue; }
+    for (const k of keys) if (norm(o[k]) !== norm(r[k])) diff(`${table}.${k} مختلف في ${o.id}`);
+    if (table === 'units' && propMap.get(o.property_id) !== r.property_id) { linkDiff++; report.errors.push(`units.property_id مختلف في ${o.id}`); } }
+};
+await chk('categories', catsB, catMap, ['name', 'icon', 'keywords']);
+await chk('properties', propsB, propMap, ['name', 'city', 'notes']);
+await chk('units', unitsB, unitMap, ['name', 'notes', 'elec_account', 'water_account', 'utilities_paid_by']);
 Object.assign(report, {
   counts_restored: { documents: got.length, properties: propMap.size, units: unitMap.size, services: catMap.size, files_uploaded: files, files_verified: fileOk },
-  field_differences: fieldDiff, link_differences: linkDiff,
-  ok: report.errors.length === 0 && got.length === b.documents.length && fileOk === manifest.size,
+  fields_checked: checked, field_differences: fieldDiff, link_differences: linkDiff,
 });
+report.ok = report.errors.length === 0 && got.length === docsB.length && fileOk === manifest.size && fieldDiff === 0 && linkDiff === 0;
 console.log(JSON.stringify(report, null, 1));
 process.exit(report.ok ? 0 : 1);

@@ -1,6 +1,8 @@
 // يحفظ ملفات التطبيق في الجهاز عشان يفتح بسرعة. البيانات نفسها ما تنحفظ هنا.
-const CACHE = 'kaydly-5.3.0';
-const SHELL = ['./', 'index.html', 'app.css?v=5.2.0', 'app.js?v=5.2.0', 'config.js?v=5.2.0', 'i18n.js?v=5.2.0', 'faq.js?v=5.2.0', 'vendor/supabase-2.99.3.js',
+// الإصدار لازم يطابق ?v= في index.html (يتأكد منه: node tools/version.mjs check)
+const V = '5.3.2';
+const CACHE = 'kaydly-' + V;
+const SHELL = ['./', 'index.html', `app.css?v=${V}`, `app.js?v=${V}`, `config.js?v=${V}`, `i18n.js?v=${V}`, `faq.js?v=${V}`, 'vendor/supabase-2.99.3.js',
   'vendor/jsqr-1.4.0.js', 'vendor/xlsx-mini-0.18.5.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -15,5 +17,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request).catch(() => caches.match('index.html')));
     return;
   }
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+  // الملفات: من الجهاز أولاً. الترجمات والأيقونات تنحفظ أول ما تنطلب عشان تشتغل بدون إنترنت
+  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((res) => {
+    if (res.ok && /\/(i18n|icons)\//.test(u.pathname)) { const c = res.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); }
+    return res;
+  })));
 });
