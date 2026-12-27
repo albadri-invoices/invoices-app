@@ -1,0 +1,29 @@
+ok   rejected with zero writes: amount 105 → 999 without updating the fingerprint — بصمة المستندات ما تطابق: النسخة متعدّلة أو تالفة
+ok   rejected with zero writes: documents fingerprint removed — بصمة المستندات مفقودة
+ok   rejected with zero writes: structure fingerprint removed — بصمة العقارات والوحدات والخدمات مفقودة
+ok   rejected with zero writes: partial backup (complete=false) — النسخة مو كاملة (complete=false)
+ok   rejected with zero writes: partial scope (limited employee) — النسخة جزئية حسب الصلاحية (partial (editor))
+ok   rejected with zero writes: a file missing from the ZIP — ملف ناقص في ZIP: photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg
+ok   rejected with zero writes: a file altered (same size) — بصمة الملف ما تطابق: photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg
+ok   rejected with zero writes: one document removed, fingerprint recomputed (count mismatch) — عدد المستندات (68) ما يطابق المكتوب (69)
+ok   rejected with zero writes: file list shortened (count mismatch) — عدد الملفات (32) ما يطابق المكتوب (33)
+ok   rejected with zero writes: unit renamed without updating the fingerprint — بصمة العقارات والوحدات والخدمات ما تطابق
+ok   rejected with zero writes: link to a document outside the backup, fingerprint recomputed — مستند مربوط بمستند مو في النسخة: 09e846a4-2fd6-4be7-916a-ec573054cdea
+ok   rejected with zero writes: amount is text "abc" (fingerprint recomputed) — حقل amount غير صالح في 09e846a4-2fd6-4be7-916a-ec573054cdea: "abc" (لازم رقم)
+ok   rejected with zero writes: impossible date 2026-02-30 (fingerprint recomputed) — حقل doc_date غير صالح في 09e846a4-2fd6-4be7-916a-ec573054cdea: "2026-02-30" (لازم تاريخ YYYY-MM-DD)
+ok   rejected with zero writes: unknown kind (fingerprint recomputed) — حقل kind غير صالح في 09e846a4-2fd6-4be7-916a-ec573054cdea: "hack"
+ok   rejected with zero writes: reviewed is "yes" not boolean (fingerprint recomputed) — حقل reviewed غير صالح في 09e846a4-2fd6-4be7-916a-ec573054cdea: "yes" (لازم true/false)
+ok   rejected with zero writes: created_at removed (report dates would shift) — حقل created_at غير صالح في 09e846a4-2fd6-4be7-916a-ec573054cdea: undefined (وقت الإضافة الأصلي لازم يكون موجود وصالح)
+ok   rejected with zero writes: same id on a property and a document (both fingerprints recomputed) — معرّف مكرر (مستند و عقار): 685faaa3-f28b-490e-a407-120fc6f0c9b8
+ok   rejected with zero writes: document unit belongs to another property (fingerprint recomputed) — مستند وحدته من عقار ثاني: 86c33cfb-f71f-4646-a656-ac3429cc9060
+ok   rejected with zero writes: file path in the list escapes the folder (../) — ملف ناقص في ZIP: ../../evil.jpg
+ok   rejected with zero writes: two list entries point to the same file — ملف مكرر في القائمة: photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg
+ok   rejected with zero writes: extra photo in the ZIP that is not in the list — ملف زايد في ZIP مو في القائمة: photos/extra-file.jpg
+ok   rejected with zero writes: duplicate entry name inside the ZIP — ملف مكرر داخل ZIP: photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg
+ok   rejected with zero writes: ZIP entry with a wrong CRC (corrupt) — CRC ما يطابق (الملف تالف): photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg
+ok   rejected with zero writes: ZIP entry declares a huge size (zip bomb) — ملف أكبر من الحد: photos/2026-11-01_كهرباء_86c33cfb-f71f-4646-a656-ac3429cc9060.jpg (4294967280)
+ok   rejected with zero writes: ZIP entry path traversal (../../etc) — مسار خطر في ZIP: "../../etc/x.txt"
+ok   failure mid-restore: everything written is removed (0 docs, 0 units, 0 files left), workspace marked failed, never shown as restored — مستند 07094f07-f4e7-495c-ab75-127f4188b865: POST documents: 409 {"code":"PT409","details":"a320d05b-3055-4963-aaad-f677d8103f07","hint":"duplicate","message":"نفس الصورة مرفوعة من قبل"} {"name":"❌ استرجاع فشل (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"f":0}
+ok   partial backup restored only with explicit permission, never reported complete (exit 3, name «عقارات العائلة (مسترجعة) — نسخة جزئية»)
+
+27 passed, 0 failed

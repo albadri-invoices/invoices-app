@@ -1,0 +1,189 @@
+ok   login by email code reached onboarding
+ok   services step shown with defaults
+ok   chosen services saved
+ok   custom services added at signup
+ok   workspace created and opened
+ok   property + unit created (Arabic digits accepted)
+ok   electricity bill auto-linked to unit by account number
+ok   rent schedule has 12 installments (got 12)
+ok   two installments paid from 400 receipt
+ok   five installments late (got 5)
+ok   unit file shows current tenant
+ok   home shows late rent alert
+ok   both duplicates rejected (got 2)
+ok   same image rejected before AI call
+ok   same invoice number+amount rejected with reason: نفس الصورة انرفعت قبل افتح الموجود | فاتورة من نفس المورد بنفس الرقم INV-77 ونفس المبلغ 52.500 موجودة من قبل افتح الموجود
+ok   duplicate image cost no AI read (AI calls 1)
+ok   ZATCA QR invoice saved from QR
+ok   QR invoice used no AI read
+ok   UBL XML e-invoice read correctly: {"id":"c2484e96-562c-4137-bd9c-d8d385f9ab4a","source":"xml","amount":"230.000","vat_amount":"30.000","vat_no":"310122393500003","doc_no":"INV-XML-7781","doc_date":"2026-12-01","currency":"SAR","party":"شركة الصيانة المتقدمة","image_path":"b6b039c7-b266-4aa3-bf4c-c8f8d44d9621/c2484e96-562c-4137-bd9c-d8d385f9ab4a.xml"}
+ok   XML e-invoice used no AI read
+ok   original XML file stored next to the document
+ok   non-invoice XML rejected with a clear reason
+ok   original uploaded before the record is saved
+ok   simulated: record saved without its original
+ok   same file again repaired the same record (one record, original attached): [{"id":"bfdfdf45-e3de-49ef-9c98-3dff00daeae6","image_path":"b6b039c7-b266-4aa3-bf4c-c8f8d44d9621/bfdfdf45-e3de-49ef-9c98-3dff00daeae6.jpg"}]
+ok   repair used no AI read
+ok   upload list says the record was repaired
+ok   credit note is not cash income: it reduces expenses (-10.5 in the ledger)
+ok   OMR 180 income and USD 20 expense shown separately, not 160: [["OMR","180.000\nالدخل (ر.ع)\n0.000\nالمصاريف (ر.ع)\n180.000\nالصافي (ر.ع)"],["USD","0.00\nالدخل ($)\n20.00\nالمصاريف ($)\n-20.00\nالصافي ($)"]]
+ok   future lease is not shown as the current lease
+ok   VAT center lists each invoice
+ok   VAT center marks the credit note and the invoice missing a VAT number
+ok   invoice row: 100 before VAT, 5%, VAT 5, total 105, paid 40, remaining 65: 08/12/2026 مورد الضريبة OM1100099999 100.000 5 5.000 105.000 ر.ع مدفوعة جزئياً 40.000 65.000 
+ok   VAT on payments counts only invoices with a known payment (105 invoice: 5×40/105 = 1.905)
+ok   invoices with unknown payment are shown separately, not counted as paid
+ok   opening an invoice from the VAT report works
+  VAT total shown: 8.000
+ok   home hero shows each currency separately (OMR 365.500 = 365.5, USD 40.00 = 40), never added together
+ok   home hero never shows OMR+USD as one number
+ok   six-month chart has a separate chart per currency
+ok   service tiles show the USD amount separately
+ok   unconfirmed-currency document (999) is not in the totals (OMR still 365.500)
+ok   home shows how many documents have an unconfirmed currency
+ok   after the user confirms the currency it enters the OMR totals
+ok   duplicate-amount alert matches only the same currency, and carries it: [{"currency":"USD","doc_no":"AL-2"}]
+ok   the alert amount is shown in its own currency ($)
+ok   zero paid stays 0, not null
+ok   payment states: unpaid, partial, paid, unknown, overpaid, and paid by a linked receipt: ["over","paid","paid","partial","unknown","unpaid"]
+ok   year: VAT on proven payments 16.905 (unpaid 0 + partial 1.905 + full 5 + overpaid capped 5 + receipt 5), unknown 5 not counted
+ok   overpaid invoice is flagged
+ok   October: a payment dated in November does not count as paid in October
+ok   credit note entered as -21 is stored once as 21 (no double sign flip), not income, linked to its invoice
+ok   VAT center: net VAT 4 (5 − 1)
+ok   Excel monthly: VAT 4, expenses 84, no income: {"الشهر":"2026-09","العملة":"BHD","الدخل":0,"المصاريف":84,"الصافي":-84,"ضريبة المشتريات":4}
+ok   Excel quarterly: VAT 4 on purchases 84: {"الفترة":"2026 - الربع 3","العملة":"BHD","عدد المشتريات":2,"إجمالي المشتريات":84,"ضريبة المشتريات":4,"فواتير فيها ضريبة":2,"ضريبة بدون رقم ضريبي":0}
+ok   Excel monthly summary keeps OMR and USD in separate rows
+ok   XML without currency: not silently defaulted (unconfirmed + review)
+ok   XML with unsupported currency XYZ: unconfirmed + review
+ok   XML tax in another currency is not taken as the invoice VAT
+ok   XML PrepaidAmount=0 / PayableAmount=105 stored as written
+ok   XML fully prepaid 105 stored as written
+ok   XML CreditNote: credit note, reduces expenses
+ok   XML type 383: debit note
+ok   XML totals checked independently (105 − 40 ≠ 60 → review)
+ok   XML without TaxInclusiveAmount: total stays empty (not the 65 due), review with 100+5 hint
+ok   and the unreliable figure does not enter the reports
+ok   XML total in USD on a SAR invoice: not taken, review
+ok   XML credit note: original invoice number read from BillingReference and linked
+ok   UBL DebitNote: totals read from RequestedMonetaryTotal (11.500), linked to its original (["11.500","debit_note"])
+ok   debit note without a reference: not linked, review reason
+ok   numbers like "1O5.00" / "5,00" are not guessed: left empty + review (["الإجمالي (شامل الضريبة) غير مكتوب في الملف، ما سجلنا مبلغ","فيه مبالغ مو مكتوبة كرقم صحيح، ما سجلناها: TaxInclusiveAmount، TaxAmount"])
+ok   impossible dates 2026-02-30 / month 13: not stored, review
+ok   credit note with two BillingReferences: not auto-linked, review lists both
+ok   rounding kept separately: 105 − 40 + 0.100 = 65.100, prepaid payment ID kept as reference (["0.100","PAY-X5"])
+ok   conflicting currencies (USD payable, AED line): not stored, clear review reason (["مبالغ مكتوبة بعملة غير عملة الفاتورة، ما سجلناها: PayableAmount","فيه مبالغ بعملات ثانية في الملف: USD، AED"])
+ok   XML without any monetary total: no amount invented, review
+ok   documents without a reliable total stay out of the reports
+ok   payment receipts linked to their invoices
+ok   VAT center, December: a January payment is not counted ([{"pay":"unknown","paid":"—"}])
+ok   Excel 2025 uses the same cut-off: January payment not counted ({"s":"السداد غير معروف"})
+ok   prepaid 50 + the same 50 as a receipt on the invoice date = 50, not 100; a later receipt is not counted in February (50.00,50.00)
+ok   5.3.3: receipts on invoices that already say «prepaid 50» are NOT added by date alone: proven stays 50, the receipt shows as unconfirmed (doubt:50.00,doubt:50.00)
+ok   proven / estimated / unknown shown separately: 4.76 ضريبة تقابل المدفوع المثبت (تقديري) · 2 فاتورة سدادها مثبت
+ok   the receipt screen asks «same prepaid or another payment?» and saves the answer ([{"before":"","after":"prepaid"},{"before":"","after":"extra"}])
+ok   after the user decides: same receipt = 50 (not 100); independent receipt 55 = 105 (paid:105.00,partial:50.00)
+ok   BHD receipts linked to their invoices
+ok   105 / prepaid 40 / rounding +0.100 / due 65.100: paid shows 40.000 and due 65.100 (not 39.900) ({"pay":"partial","doubt":null,"paid":"40.000","left":"65.100"})
+ok   same-day receipt 20 on an invoice with prepaid 40: proven 40 + 20 unconfirmed, not a guess ({"pay":"doubt","doubt":"20.000","paid":"40.000","left":"65.000"})
+ok   later receipt whose number = the prepaid payment reference (PAY-77): same 40, total 40 not 80 ({"pay":"partial","doubt":null,"paid":"40.000","left":"65.000"})
+ok   after the user marks it an independent payment: 40 + 20 = 60 ({"pay":"partial","doubt":null,"paid":"60.000","left":"45.000"})
+ok   VAT center December: invoice dated by month only is in December; January payments (dated or added in January) not counted ({"B-D31":{"pay":"partial","doubt":null,"paid":"30.000","left":"75.000"},"B-DECM":{"pay":"unknown","doubt":null,"paid":"—","left":"—"}})
+ok   January period: December invoices are not listed again ()
+ok   Excel 2025 cells (same cut-off as the center): month-only invoice unknown; 31-Dec invoice paid cell = number 30, due 75 ([{"paid":null,"paidT":null,"left":null,"st":"السداد غير معروف","doubt":null,"rnd":null,"src":"غير معروف"},{"paid":30,"paidT":"n","left":75,"st":"مدفوعة جزئياً","doubt":null,"rnd":null,"src":"مكتوب في الفاتورة"}])
+ok   Excel 2026 cells: December invoices not repeated; rounding kept apart (paid 40, rounding 0.1, due 65.1); 60 and 40 as in the center ([{"paid":40,"paidT":"n","left":65.1,"st":"مدفوعة جزئياً","doubt":null,"rnd":0.1,"src":"مكتوب في الفاتورة"},{"paid":60,"paidT":"n","left":45,"st":"مدفوعة جزئياً","doubt":null,"rnd":null,"src":"الفاتورة + سندات"},{"paid":40,"paidT":"n","left":65,"st":"مدفوعة جزئياً","doubt":null,"rnd":null,"src":"الفاتورة + سندات"}])
+ok   old auto-read documents stay in totals until the owner decides (no silent change)
+ok   owner marks one old document «unconfirmed»: only that one leaves the totals
+ok   connection cut before commit: retried, one record, one file, one AI read
+ok   connection cut after commit: verified by id, no duplicate record, no second AI read
+ok   DB failure after uploading the original: shown as failed, not as saved
+ok   the uploaded original was removed (no orphan file) after checking no record uses it
+ok   same file twice at once: one record, one duplicate, no extra file
+HTTP 500 POST http://127.0.0.1:8090/storage/v1/object/list/docs
+ok   storage check error is not ignored (no false success): q-item wait 
+    
+    twin.jpgتعذر مؤقتاً — بنعيد المحاولة بعد 5 ثانية
+    
+    
+ok   after the storage check works again: recognised as an existing document
+ok   unreadable file: failed clearly, no record created
+ok   review filter shows docs needing review
+ok   edit + mark reviewed saved
+ok   document photo stored and shown via signed URL
+ok   invite link created
+ok   invite link shows invite message
+ok   invited user joined the workspace
+ok   viewer has no upload button
+ok   viewer sees read-only document
+ok   stranger gets own empty onboarding, not the family workspace
+ok   excel export downloaded: daftar-2026.xlsx
+ok   ask answers with tool result and document links: 
+    كم دفعت كهرباء؟
+      دفعت كهرباء 20.500 ر.ع
+        فاتورة كهرباء – حساب 1
+ok   property card shows net income
+ok   property file shows income / expenses / net
+ok   warranty ending alert shown
+ok   alert dismissed and remembered
+ok   upload waits while offline
+ok   queued offline file survived reload and was saved
+ok   scan recorded with idempotency key
+ok   workspaces summary shows document counts
+ok   document edited during backup (same count): no mixed backup is produced, user asked to retry
+ok   an original file replaced at the same path during backup: no backup produced, user asked to retry
+ok   a property renamed during backup: no backup produced, user asked to retry
+ok   full backup ZIP with table (69 docs)
+ok   backup contains every photo (33/33)
+ok   backup restored into an empty workspace: 69 docs, 33 files verified by SHA-256
+ok   restored receipts are linked like the original (9/9)
+ok   every field of every document compared after restore (3036 values)
+ok   restore keeps the real created_at for a receipt without a date (reports still date it 2026-01-03), workspace gets its final name only after verification
+ok   tampered/partial backups rejected before any write (27 passed, 0 failed)
+ok   new account got a 14-day trial
+ok   pricing plans shown in settings
+ok   privacy panel lists who can see the workspace
+ok   sign out of all devices available
+ok   FAQ page answers all questions
+ok   FAQ item opens
+ok   CSV for accounting software downloaded
+ok   public about page shows pricing and FAQ
+ok   dashboard shows a tile per service (5 + 2 custom)
+ok   live activity feed on dashboard
+ok   activity shows who did it
+ok   service tile opens its documents
+ok   document auto-filed under custom service
+ok   custom service filter chip works (4)
+ok   turning off rentals hides properties tab
+ok   new custom service added instantly from settings
+ok   rentals back on
+ok   owner set employee permissions
+ok   employee now has upload button
+ok   employee sees only allowed services
+ok   whatsapp number entered in app is saved with its code
+ok   whatsapp number 0501234567 (+966) saved as 966501234567: got 966501234567
+ok   whatsapp number +971 50 123 4567 (+971) saved as 971501234567: got 971501234567
+ok   whatsapp number 33123456 (+974) saved as 97433123456: got 97433123456
+ok   whatsapp number ٥١٢٣٤٥٦٧ (+965) saved as 96551234567: got 96551234567
+ok   arabic phone stays Arabic RTL
+ok   new brand name shows
+ok   admin dashboard shows capacity gauges and KPIs
+ok   admin dashboard shows no user emails
+ok   language picker lists 40+ languages
+ok   Omani user sees plan prices in rials: 0 مجاناً | 2.900 ر.ع / شهر | 6.900 ر.ع / شهر | 18.900 ر.ع / شهر
+ok   settings has a Hijri date switch
+ok   Hijri date shows next to Gregorian after switching it on
+ok   Saudi visitor sees prices in SAR: 0 مجاناً | 29 ر.س / شهر | 65 ر.س / شهر | 179 ر.س / شهر
+ok   landing page has the Gulf section and 14-day trial
+ok   Saudi visitor has no stored Hijri choice (defaults on for SAR)
+ok   english phone gets English LTR
+ok   login screen fully English:  Bills CenterBills Management Center Your invoices and rental contracts in one place, orga
+ok   app navigation fully English: HomeDocumentsMy propertiesSettings
+ok   settings screen: no untranslated app text left: 
+ok   Chinese loads from link ?lang=zh
+ok   Urdu public page is RTL
+ok   Spanish public page has no Arabic left
+ok   new trials are 14 days
+ok   no page errors: 
+
+177 passed, 0 failed
+e2e=0

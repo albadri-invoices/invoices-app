@@ -1,0 +1,26 @@
+ok   one version for index.html, sw.js cache and app: VERSION_OK 5.3.3 (12 مواضع، 13 ملف في الذاكرة)
+ok   the old mismatch (sw.js caching 5.2 while index.html asks for 5.3) is caught by the check
+ok   real release files: 5.2 from git (5.2.0) and current 5.3.3
+ok   real 5.2 files over HTTPS: its service worker controls the page, cache kaydly-5.2.0, app.js?v=5.2.0
+NOTE real 5.2 opened offline after being closed: NO — 5.2 shows: أهلاً فيك 👋 خلنا نسوي مساحتك الخاصة. محد يشوفها غيرك إلا اللي تدعوهم. اسم المساحة ابدأ تسجيل خروج ما فيه إنترنت <p styl
+ok   invoice A queued offline by 5.2 with a fixed identity 3c8f8978-5a5f-4449-8ab3-b9c98bebd681 (5.2 items carry no owner)
+ok   upgrade to the real 5.3.3 files: only cache kaydly-5.3.3, page runs app.js?v=5.3.3
+ok   invoice A saved exactly once, with the identity it got in 5.2 and the SHA-256 of its original
+ok   5.3.3 opens with no internet after being closed
+ok   saved language works offline: English, left-to-right, no Arabic in the menu (Home Documents Transactions Settings)
+ok   owner's invoice C pending offline, stored under the owner
+ok   logout: nothing of the owner shown, owner's cached data and workspace list removed from the device, but the owner's pending invoice C is kept
+ok   second user (utilities only) on the same device: sees no invoices of the owner, the owner's pending invoice is neither shown nor uploaded by him
+ok   device cache is kept per user and workspace (["ws:92b913d5-0f32-4e25-a0fe-ba675fb9debe:1154af30-e1eb-42a6-80db-e28a29f47b5e"])
+ok   membership revoked: workspace data removed from the screen and from the device cache and saved list
+ok   and offline after revocation: no stale data of that workspace is shown
+ok   owner back: pending invoice C uploaded exactly once, as the owner, same identity and fingerprint
+NOTE after rollback, before the browser's update check: page runs app.js?v=5.2.0, cache ["kaydly-5.3.3"]
+ok   real rollback to the 5.2 files: back to cache kaydly-5.2.0 and app.js?v=5.2.0 (["kaydly-5.2.0"] 5.2.0)
+ok   invoice B queued in 5.3.3 before the rollback: saved exactly once by 5.2, same identity and fingerprint
+ok   each invoice has its record and its original file
+ok   exactly 3 original files stored, no orphans or copies (3)
+ok   charged once per invoice: 3 reads, 3 idempotency keys
+ok   no page errors: 
+
+22 passed, 0 failed
