@@ -243,6 +243,52 @@ ok(v['C-BAL'] && /ما يطابق/.test(v['C-BAL']['ملاحظات'] || '') && v
 ok(v['C-REF'] && v['C-REF']['دفعات غير مؤكدة'] === 20, 'Excel: PAY-77 difference 20 stays visible as unconfirmed');
 ok(v['C-INF'] && v['C-INF']['المدفوع المثبت'] === 60 && v['C-INF']['المتبقي'] === 45, 'Excel: inferred paid + confirmed receipt = 60 / 45');
 
+// ---------- 3) الفاتورة الإلكترونية UBL ----------
+{
+  const NS = 'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"';
+  const sup = (n) => `<cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>300099990000003</cbc:CompanyID></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>${n}</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>`;
+  const doc = (root, inner) => `<?xml version="1.0"?><${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" ${NS}>${inner}</${root}>`;
+  const head = (id, d = '2026-09-01', extra = '') => `<cbc:ID>${id}</cbc:ID><cbc:IssueDate>${d}</cbc:IssueDate>${extra}<cbc:DocumentCurrencyCode>SAR</cbc:DocumentCurrencyCode>${sup('مورد P04')}`;
+  const tax = (v, c = 'SAR', subs = '') => `<cac:TaxTotal><cbc:TaxAmount${c ? ` currencyID="${c}"` : ''}>${v}</cbc:TaxAmount>${subs}</cac:TaxTotal>`;
+  const sub = (v) => `<cac:TaxSubtotal><cbc:TaxAmount currencyID="SAR">${v}</cbc:TaxAmount></cac:TaxSubtotal>`;
+  const mt = (tag, o = {}) => { const c = o.c === undefined ? ' currencyID="SAR"' : o.c ? ` currencyID="${o.c}"` : '';
+    return `<cac:${tag}><cbc:TaxExclusiveAmount${c}>${o.net ?? '100.00'}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount${c}>${o.inc ?? '105.00'}</cbc:TaxInclusiveAmount>${o.pre ? `<cbc:PrepaidAmount${c}>${o.pre}</cbc:PrepaidAmount>` : ''}<cbc:PayableAmount${c}>${o.pay ?? '105.00'}</cbc:PayableAmount></cac:${tag}>`; };
+  const pp = (id, v) => `<cac:PrepaidPayment><cbc:ID>${id}</cbc:ID><cbc:PaidAmount currencyID="SAR">${v}</cbc:PaidAmount></cac:PrepaidPayment>`;
+  const ref = (n) => `<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${n}</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>`;
+  const files = [
+    ['U-DNLEG', doc('DebitNote', head('U-DNLEG') + ref('X-1') + tax('1.50') + mt('LegalMonetaryTotal', { net: '10.00', inc: '11.50', pay: '11.50' }))],
+    ['U-BOTH', doc('Invoice', head('U-BOTH') + tax('5.00') + mt('LegalMonetaryTotal') + mt('RequestedMonetaryTotal', { net: '90.00', inc: '94.50', pay: '94.50' }))],
+    ['U-NOCID', doc('Invoice', head('U-NOCID') + tax('5.00', '') + mt('LegalMonetaryTotal', { c: '' }))],
+    ['U-2TAX', doc('Invoice', head('U-2TAX') + tax('5.00', 'SAR', sub('3.00') + sub('1.00')) + tax('3.00') + mt('LegalMonetaryTotal'))],
+    ['U-2PP', doc('Invoice', head('U-2PP') + pp('PAY-A', '20.00') + pp('PAY-B', '20.00') + tax('5.00') + mt('LegalMonetaryTotal', { pre: '40.00', pay: '65.00' }))],
+    ['U-PPSUM', doc('Invoice', head('U-PPSUM') + pp('PAY-C', '20.00') + tax('5.00') + mt('LegalMonetaryTotal', { pre: '50.00', pay: '55.00' }))],
+    ['U-2REF', doc('Invoice', head('U-2REF') + ref('ORD-1') + ref('ORD-2') + tax('5.00') + mt('LegalMonetaryTotal'))],
+    ['U-DATEJUNK', doc('Invoice', head('U-DATEJUNK', '2026-01-05xyz', '<cbc:DueDate>2026-02-01junk</cbc:DueDate>') + tax('5.00') + mt('LegalMonetaryTotal'))],
+    ['U-DATETZ', doc('Invoice', head('U-DATETZ', '2026-01-05+03:00') + tax('5.00') + mt('LegalMonetaryTotal'))],
+    ['U-PREC', doc('Invoice', head('U-PREC') + tax('5.005') + mt('LegalMonetaryTotal', { inc: '105.005', pay: '105.005' }))],
+    ['U-HUGE', doc('Invoice', head('U-HUGE') + tax('5.00') + mt('LegalMonetaryTotal', { net: '123456789012.00', inc: '123456789017.00', pay: '123456789017.00' }))],
+  ];
+  await page.goto(BASE); await page.waitForSelector('.hero'); await page.click('.nav .fab'); await page.waitForSelector('.drop input[type=file]', { state: 'attached' });
+  await page.setInputFiles('.drop input[type=file]', files.map(([n, b]) => ({ name: n + '.xml', mimeType: 'text/xml', buffer: Buffer.from(b, 'utf8') })));
+  await page.waitForFunction(() => !document.querySelector('.q-item.work, .q-item.wait'), null, { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const u = Object.fromEntries((await db.query(`select doc_no, amount, net_amount, vat_amount, paid_amount, prepaid_ref, doc_date::text, due_date::text, review_reasons, extracted from documents where workspace_id = $1 and doc_no like 'U-%'`, [wsId])).rows.map((r) => [r.doc_no, r]));
+  const has = (k, t) => !!(u[k] && (u[k].review_reasons || []).some((x) => x.includes(t)));
+  const rr = (k) => J(u[k] ? u[k].review_reasons : 'not saved');
+  ok(u['U-DNLEG'] && u['U-DNLEG'].amount === '11.500' && has('U-DNLEG', 'RequestedMonetaryTotal'), 'DebitNote without RequestedMonetaryTotal: warns that the expected totals block is missing (' + rr('U-DNLEG') + ')');
+  ok(u['U-BOTH'] && u['U-BOTH'].amount === '105.000' && has('U-BOTH', 'متعارض'), 'Invoice with both totals blocks that disagree: uses LegalMonetaryTotal and warns (' + rr('U-BOTH') + ')');
+  ok(u['U-NOCID'] && has('U-NOCID', 'currencyID'), 'amounts without currencyID: warned, not silently accepted (' + rr('U-NOCID') + ')');
+  ok(u['U-2TAX'] && has('U-2TAX', 'أكثر من مجموع ضريبة') && has('U-2TAX', 'تفاصيل الضريبة'), 'two TaxTotal in the same currency and subtotals not matching: warned (' + rr('U-2TAX') + ')');
+  ok(u['U-2PP'] && u['U-2PP'].prepaid_ref == null && J((u['U-2PP'].extracted || {}).prepaid_refs) === J(['PAY-A', 'PAY-B']) && has('U-2PP', 'أكثر من دفعة مقدمة'),
+    'two PrepaidPayment: none chosen silently, both kept in the stored data (' + J(u['U-2PP'] && [u['U-2PP'].prepaid_ref, (u['U-2PP'].extracted || {}).prepaid_refs]) + ')');
+  ok(u['U-PPSUM'] && has('U-PPSUM', 'مجموع الدفعات المقدمة'), 'PrepaidPayment total 20 vs PrepaidAmount 50: warned (' + rr('U-PPSUM') + ')');
+  ok(u['U-2REF'] && J((u['U-2REF'].extracted || {}).billing_refs) === J(['ORD-1', 'ORD-2']), 'all BillingReference IDs kept structured, none lost (' + J(u['U-2REF'] && (u['U-2REF'].extracted || {}).billing_refs) + ')');
+  ok(u['U-DATEJUNK'] && u['U-DATEJUNK'].doc_date == null && u['U-DATEJUNK'].due_date == null && has('U-DATEJUNK', 'التاريخ غير مقروء'), 'date validated in full before cutting: "2026-01-05xyz" is not read as 2026-01-05 (' + J(u['U-DATEJUNK'] && [u['U-DATEJUNK'].doc_date, u['U-DATEJUNK'].due_date]) + ')');
+  ok(u['U-DATETZ'] && u['U-DATETZ'].doc_date === '2026-01-05' && !has('U-DATETZ', 'التاريخ غير مقروء'), 'xsd:date with a time zone is accepted (' + J(u['U-DATETZ'] && u['U-DATETZ'].doc_date) + ')');
+  ok(u['U-PREC'] && has('U-PREC', 'خانات'), 'SAR amount with 3 decimals: currency precision warning (' + rr('U-PREC') + ')');
+  ok(u['U-HUGE'] && u['U-HUGE'].amount == null && has('U-HUGE', 'أكبر من الحد'), 'amount beyond numeric(14,3): not stored, review, and the file is still saved (' + rr('U-HUGE') + ')');
+}
+
 ok(errors.length === 0, 'no page errors (' + errors.slice(0, 3).join(' | ') + ')');
 console.log(`\nP04_E2E: ${pass} passed, ${fail} failed`);
 await browser.close(); await db.end();

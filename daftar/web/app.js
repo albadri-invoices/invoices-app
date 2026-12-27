@@ -168,12 +168,13 @@ const sb = (CFG.SUPABASE_URL && window.supabase)
 /* ================= التخزين المحلي (IndexedDB) =================
    - cache: آخر نسخة من بيانات كل مساحة، تفتح فوراً وبعدها تتحدث من الخادم (Caching)
    - queue: ملفات الرفع، تبقى حتى لو انقفل التطبيق أو انقطع الإنترنت (Message queue) */
-const IDB = (() => {
+const mkIDB = (name, upgrade) => {
   let dbp = null;
   const open = () => dbp || (dbp = new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error('no idb'));
-    const r = indexedDB.open('daftar', 1);
-    r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache'); if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'id' }); };
+    // الإصدار 1 دائماً: نسخة 5.2 تفتح «daftar» بالإصدار 1، فما نرفعه عشان التراجع يبقى يشتغل
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => upgrade(r.result);
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));
   const tx = async (store, mode, fn) => {
@@ -190,7 +191,22 @@ const IDB = (() => {
     keys: s => tx(s, 'readonly', st => st.getAllKeys()),
     clear: s => tx(s, 'readwrite', st => st.clear())
   };
-})();
+};
+const IDB = mkIDB('daftar', db => { if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache'); if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'id' }); });
+// 5.3.4: طابور الرفع في قاعدة منفصلة ما تقراها نسخة 5.2 (اللي ما تعرف صاحب الملف وترفعه باسم أي أحد داخل).
+// items = ملفات معلقة لصاحبها (uid). quarantine = ملفات من نسخة قديمة بدون صاحب معروف: ما تنعرض ولا تنرفع
+const QDB = mkIDB('daftar-queue', db => { if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' }); if (!db.objectStoreNames.contains('quarantine')) db.createObjectStore('quarantine', { keyPath: 'id' }); });
+// ننقل الطابور القديم (daftar/queue) مرة وحدة: اللي له صاحب للطابور الجديد، واللي بدون صاحب للحجر مع بصمته (SHA-256)
+// تنعاد كل ما نرجع الطابور (ممكن تبويب بنسخة قديمة كتب فيه بعدين)، بس وحدة وحدة
+let qMigrated = null;
+const migrateQueue = () => qMigrated || (qMigrated = (async () => {
+  for (const it of (await IDB.all('queue')) || []) {
+    if (!it || !it.id || !it.blob) { if (it && it.id) await IDB.del('queue', it.id); continue; }
+    if (it.uid) await QDB.put('items', it);
+    else { let hash = null; try { hash = await sha256(await it.blob.arrayBuffer()); } catch (e) {} await QDB.put('quarantine', Object.assign({}, it, { hash, movedAt: Date.now() })); }
+    await IDB.del('queue', it.id);
+  }
+})().finally(() => { qMigrated = null; }));
 
 /* ================= سجل الأخطاء (Observability) ================= */
 let logN = 0;
@@ -295,12 +311,20 @@ function endSession(opts = {}) {
 }
 async function wipeUserData(uid, dropQueue) {
   for (const k of (await IDB.keys('cache')) || []) if (String(k).endsWith(':' + uid)) await IDB.del('cache', k);
-  if (dropQueue) for (const it of (await IDB.all('queue')) || []) if (it.uid === uid) await IDB.del('queue', it.id);
+  if (dropQueue) for (const it of (await QDB.all('items')) || []) if (it.uid === uid) await QDB.del('items', it.id);
+}
+// مكتبة الدخول ما تشيل الجلسة من الجهاز لو الخادم رد بخطأ (500 أو بدون إنترنت)، حتى مع scope local (تتصل بالخادم بعد)
+async function dropLocalSession() {
+  try { sb.auth.stopAutoRefresh && sb.auth.stopAutoRefresh(); } catch (e) {}
+  try { if (typeof sb.auth._removeSession === 'function') await sb.auth._removeSession(); } catch (e) {}
+  try { const k = sb.auth.storageKey; if (k) for (const x of [k, k + '-code-verifier', k + '-user']) localStorage.removeItem(x); } catch (e) {}
 }
 async function signOutHere(scope, dropQueue) {
   const uid = S.user && S.user.id;
   S.loggingOut = true;
-  try { await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) {}
+  // لو الخروج من الخادم فشل (مثلاً بدون إنترنت) نشيل الجلسة من هالجهاز على الأقل، عشان ما ترجع بعد التحديث
+  let out; try { out = await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) { out = { error: e }; }
+  if (out && out.error) { await dropLocalSession(); if (scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000); }
   await endSession();
   if (uid) { lsSet('wss:' + uid, null); await wipeUserData(uid, dropQueue); }
   S.loggingOut = false;
@@ -514,8 +538,22 @@ async function openWorkspace(id) {
   S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null; S.cats = []; S.activity = []; S.upCat = '';
   // نعرض آخر نسخة محفوظة في الجهاز فوراً، وبعدها نحدّث من الخادم
   const ep = S.epoch;
-  const c = await IDB.get('cache', cacheKey(id));
+  let c = await IDB.get('cache', cacheKey(id));
   if (ep !== S.epoch) return;
+  // 5.3.4: ما نعرض النسخة المحفوظة قبل ما نتأكد من الصلاحية:
+  //  - متصل: نسأل الخادم عن العضوية والصلاحيات أول. انشالت = نمسح. تغيرت (حتى لو انقصت بدون ما تنشال العضوية) = ما نعرض القديم
+  //  - رد الخادم برفض أو انتهاء الجلسة = مو «بدون إنترنت»: ما نعرض شي محفوظ
+  //  - بدون اتصال فعلاً: نعرض النسخة المحفوظة بس إذا آخر تحقق من الصلاحية خلال 14 يوم، ومعها تنبيه
+  if (c) {
+    const v = await verifyMember(id);
+    if (ep !== S.epoch || !S.ws || S.ws.id !== id) return;
+    if (v.gone) return workspaceGone(id);
+    if (v.denied) { c = null; await IDB.del('cache', cacheKey(id)); }
+    else if (v.ok) { if (c.permsKey !== permsKey(v.role, v.perms)) { c = null; await IDB.del('cache', cacheKey(id)); } S.role = v.role; S.perms = v.perms; S.ws.role = v.role; S.ws.perms = v.perms; S.offlineCache = false; }
+    else if (!c.verifiedAt || Date.now() - c.verifiedAt > OFFLINE_MAX) c = null;
+    else S.offlineCache = true;
+    if (ep !== S.epoch || !S.ws || S.ws.id !== id) return;
+  }
   if (c && S.ws && S.ws.id === id) {
     S.docs = c.docs || []; S.byId = new Map(S.docs.map(d => [d.id, d])); S.props = c.props || []; S.units = c.units || [];
     S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at; S.cats = c.cats || []; S.activity = c.activity || [];
@@ -528,6 +566,21 @@ async function openWorkspace(id) {
   startRealtime();
 }
 const cacheKey = id => 'ws:' + id + ':' + (S.user ? S.user.id : '');
+const OFFLINE_MAX = 14 * 864e5;
+const permsKey = (role, perms) => JSON.stringify([role || '', perms || null]);
+// العضوية من الخادم: ok (مع الدور والصلاحيات) / gone (انشالت) / denied (رفض أو جلسة منتهية) / offline (ما قدرنا نوصل)
+async function verifyMember(ws) {
+  const uid = S.user && S.user.id;
+  if (!navigator.onLine) return { offline: true };
+  let r; try { r = await sb.from('members').select('role' + (S.v42 ? ',perms' : '')).eq('workspace_id', ws).eq('user_id', uid).maybeSingle(); } catch (e) { return { offline: true }; }
+  if (r.error) {
+    const m = String(r.error.message || '');
+    if (/Failed to fetch|NetworkError|network|timeout/i.test(m) || !r.status) return { offline: true };
+    return { denied: true, error: r.error };
+  }
+  if (!r.data) return { gone: true };
+  return { ok: true, role: r.data.role, perms: r.data.perms || null };
+}
 
 let reloadP = null, reloadAgain = false;
 async function reload() {
@@ -542,7 +595,14 @@ async function reload() {
       const mine = await sb.from('members').select('role' + (S.v42 ? ',perms' : '')).eq('workspace_id', ws).eq('user_id', uid).maybeSingle();
       if (ep !== S.epoch) return;
       if (!mine.error && !mine.data) { gone = true; return; }
-      if (mine.data && S.ws && S.ws.id === ws) { S.role = mine.data.role; S.perms = mine.data.perms || null; S.ws.role = S.role; S.ws.perms = S.perms; }
+      if (mine.data && S.ws && S.ws.id === ws) {
+        const changed = permsKey(S.role, S.perms) !== permsKey(mine.data.role, mine.data.perms || null);
+        S.role = mine.data.role; S.perms = mine.data.perms || null; S.ws.role = S.role; S.ws.perms = S.perms;
+        // الصلاحية تغيرت: ما نخلي البيانات القديمة معروضة ولا محفوظة لين توصل البيانات الجديدة
+        if (changed) { S.docs = []; S.byId = new Map(); S.activity = []; S.alerts = []; await IDB.del('cache', cacheKey(ws)); if (ep !== S.epoch) return; render(true); }
+      }
+      if (mine.error && !/Failed to fetch|NetworkError|network|timeout/i.test(String(mine.error.message || ''))) throw mine.error;
+      if (!mine.error) S.offlineCache = false;
       const month = today().slice(0, 7) + '-01';
       const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id'));
       const extra = S.v42 ? Promise.all([
@@ -566,12 +626,14 @@ async function reload() {
       if (!cats.error) S.cats = cats.data || [];
       if (!act.error) S.activity = act.data || [];
       S.cachedAt = Date.now(); S.loadErr = alerts.error ? T("التنبيهات ما تحملت") + ': ' + errMsg(alerts.error) : null;
-      IDB.put('cache', { at: S.cachedAt, docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
+      IDB.put('cache', { at: S.cachedAt, verifiedAt: Date.now(), permsKey: permsKey(S.role, S.perms), docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
     } catch (e) {
       // ما نعرض أرقام ناقصة كأنها كاملة: نبين إن التحميل فشل
       if (ep !== S.epoch) return;
       // الجلسة انتهت ورفض الخادم: نطلّع المستخدم بدل ما نعرض بيانات قديمة
       if (e && (e.status === 401 || e.code === 'PGRST301' || /jwt|JWT/.test(e.message || ''))) { sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
+      // رفض صلاحية من الخادم (مو انقطاع): ما نخلي نسخة محفوظة معروضة
+      if (e && (e.status === 403 || e.code === '42501')) { S.docs = []; S.byId = new Map(); S.activity = []; await IDB.del('cache', cacheKey(ws)); }
       S.loadErr = errMsg(e);
       if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
     }
@@ -623,7 +685,8 @@ function render(keep) {
   const typed = keep ? $$('#main input[id]:not([type=file]):not([type=checkbox]):not([type=radio])').filter(i => i.value).map(i => [i.id, i.value, document.activeElement === i]) : [];
   const lerr = S.loadErr ? `<div class="panel c3d err-banner" role="alert"><strong>${S.cachedAt ? T("البيانات المعروضة من آخر تحديث، والتحديث الجديد فشل") : T("ما قدرنا نحمّل بياناتك — الأرقام هنا مو كاملة")}</strong>
     <div class="meta">${esc(S.loadErr)}</div><button class="btn small" data-act="reload">${T("حاول مرة ثانية")}</button></div>` : '';
-  $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${lerr}${v()}</section>`;
+  const offb = S.offlineCache ? `<div class="banner warn" data-offcache>${T("بدون اتصال: هذي نسخة محفوظة في الجهاز، وصلاحياتك ما تأكدنا منها من الخادم من")} ${S.cachedAt ? new Date(S.cachedAt).toLocaleDateString() : ''}</div>` : '';
+  $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${lerr}${offb}${v()}</section>`;
   const rl = $('[data-act=reload]'); if (rl) rl.onclick = () => reload();
   for (const [id, val, foc] of typed) { const i = document.getElementById(id); if (i && !i.value) { i.value = val; if (foc) i.focus(); } }
   bindView();
@@ -1135,6 +1198,8 @@ VIEWS.upload = () => {
   for (const q of S.queue) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
   return `
   <h1>${T("رفع المستندات")}</h1>
+  ${S.qzN ? `<div class="banner warn" data-qz="${S.qzN}">${S.qzN} ${T("ملف معلق من نسخة قديمة على هالجهاز وما نعرف صاحبه، فما بيظهر ولا بينرفع لأي حساب. إذا الملف لك، اختره من جديد (نفس الصورة أو الملف) ونكمّل رفعه بنفس هويته بدون تكرار.")}
+    <div class="flex" style="margin-top:6px"><button class="btn small" data-act="qzdel">${T("احذفها من الجهاز")}</button></div></div>` : ''}
   ${S.cats.length ? `<div class="panel c3d list-tight"><strong>${T("تحت أي خدمة؟")}</strong><div class="filters-row wrap">
     <button class="chip" data-upcat="" aria-pressed="${!S.upCat}">${T("تلقائي حسب النوع")}</button>
     ${S.cats.map(c => `<button class="chip cat" data-upcat="${c.id}" aria-pressed="${S.upCat === c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : ''}
@@ -1165,22 +1230,38 @@ function bindQueue() {
   $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
   $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = T("بالانتظار"); q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
   const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { S.queue.forEach(q => {
-    if (q.thumb) URL.revokeObjectURL(q.thumb); IDB.del('queue', q.id);
+    if (q.thumb) URL.revokeObjectURL(q.thumb); QDB.del('items', q.id);
     // ملف ما كمل: لو أصله انرفع بدون سجل، نشيله (بعد التأكد إن ما فيه سجل يستخدمه)
     if (q.st !== 'ok' && q.st !== 'dup' && q.docId && q.ws) for (const ext of ['jpg', 'png', 'webp', 'pdf', 'xml']) cleanupOrphan(q.docId, `${q.ws}/${q.docId}.${ext}`);
   }); S.queue = []; render(true); };
+  const qz = $('[data-act=qzdel]'); if (qz) qz.onclick = async () => {
+    if (!confirm(T("نحذف الملفات المعلقة من النسخة القديمة من هالجهاز؟ ما انرفعت لأي مساحة."))) return;
+    for (const it of (await QDB.all('quarantine')) || []) await QDB.del('quarantine', it.id);
+    S.qzN = 0; render(true);
+  };
 }
 function bindUpInputs() {
   $$('input[data-up]').forEach(inp => inp.onchange = () => {
     const files = Array.from(inp.files || []); inp.value = '';
     if (!files.length) return;
+    const ctx0 = opCtx();
+    (async () => {
+    // ملف من النسخة القديمة في الحجر: إذا المستخدم اختار نفس الأصل (نفس البصمة) ناخذ هويته عشان ما يتكرر السجل
+    const qz = (await QDB.all('quarantine')) || [];
+    if (!opAlive(ctx0)) return;
     for (const f of files) {
-      const q = { id: crypto.randomUUID(), docId: crypto.randomUUID(), ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      let docId = crypto.randomUUID(), adopted = null;
+      if (qz.length) { let h = null; try { h = await sha256(await f.arrayBuffer()); } catch (e) {} adopted = h && qz.find(z => z.hash === h); }
+      if (!opAlive(ctx0)) return;
+      if (adopted) { docId = adopted.docId || docId; await QDB.del('quarantine', adopted.id); qz.splice(qz.indexOf(adopted), 1); S.qzN = qz.length; }
+      const q = { id: crypto.randomUUID(), docId, ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
-      IDB.put('queue', { id: q.id, docId: q.docId, ws: q.ws, uid: S.user.id, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now() });
+      await QDB.put('items', { id: q.id, docId: q.docId, ws: q.ws, uid: S.user.id, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now(), from: adopted ? 'quarantine' : undefined });
     }
+    if (!opAlive(ctx0)) return;
     if (S.view !== 'upload') go('upload'); else render(true);
     runQueue();
+    })();
   });
 }
 function qUpdate(q, patch) {
@@ -1191,19 +1272,33 @@ function qUpdate(q, patch) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // يرجّع الملفات اللي ما انرفعت (انقفل التطبيق أو انقطع الإنترنت) ويكمل رفعها
 async function restoreQueue(ws) {
-  const items = (await IDB.all('queue')) || [];
+  const ctx0 = opCtx();
+  await migrateQueue();
+  const items = (await QDB.all('items')) || [];
+  const qz = (await QDB.all('quarantine')) || [];
   const uid = S.user && S.user.id;
-  if (!uid || !S.ws || S.ws.id !== ws) return;
+  if (!uid || !S.ws || S.ws.id !== ws || !opAlive(ctx0)) return;
+  // الحجر: نعرض العدد بس (بدون أسماء أو صور)، ما يرجع لأي مستخدم تلقائياً
+  S.qzN = qz.length;
   let n = 0;
   for (const it of items) {
-    // كل ملف معلق لصاحبه: ما يرجع لمستخدم ثاني على نفس الجهاز. الملفات من نسخة قديمة (بدون صاحب) ترجع لعضو المساحة وتنحفظ باسمه
-    if (it.ws !== ws || S.queue.some(q => q.id === it.id) || (it.uid && it.uid !== uid)) continue;
-    if (!it.uid) IDB.put('queue', Object.assign({}, it, { uid }));
+    // كل ملف معلق لصاحبه بس، وفي مساحته بس
+    if (it.ws !== ws || it.uid !== uid || S.queue.some(q => q.id === it.id)) continue;
     const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
     S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: T("بالانتظار"), tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
     n++;
   }
+  if (S.view === 'upload') render(true);
   if (n) { toast(`${T("نكمل رفع")} ${n} ${T("ملف ما خلص من قبل")}`); runQueue(); }
+}
+// كل عملية مربوطة بالمستخدم والمساحة ورقم الجلسة: لو تغير أي شي (خروج، مستخدم ثاني، مساحة ثانية) نوقف وما نكتب شي
+const opCtx = () => ({ ep: S.epoch, uid: S.user && S.user.id, ws: S.ws && S.ws.id });
+const opAlive = c => c.ep === S.epoch && !!S.user && S.user.id === c.uid && !!S.ws && S.ws.id === c.ws;
+const staleErr = () => Object.assign(new Error('stale'), { stale: true });
+// قبل كل خطوة رفع: نفس الجلسة، وصلاحية الرفع موجودة (لو انسحبت الصلاحية بدون ما تنشال العضوية نوقف)
+function opCheck(c) {
+  if (!opAlive(c)) throw staleErr();
+  if (!can('upload')) throw Object.assign(new Error(T("ما عندك صلاحية الرفع في هالمساحة الحين")), { denied: true });
 }
 async function runQueue() {
   if (S.qRunning || !S.ws) return;
@@ -1221,11 +1316,17 @@ async function runQueue() {
       const q = waiting.find(x => !x.nextAt || x.nextAt <= now);
       if (!q) { await sleep(Math.max(300, Math.min(...waiting.map(x => x.nextAt)) - now)); continue; }
       q.st = 'work';
+      const c = { ep, uid: S.user && S.user.id, ws };
       try {
-        await processOne(q, ws);
+        await processOne(q, ws, c);
+        if (!opAlive(c)) return;
         S.cb.fails = 0;
-        if (q.st === 'ok' || q.st === 'dup') IDB.del('queue', q.id);
+        if (q.st === 'ok' || q.st === 'dup') QDB.del('items', q.id);
       } catch (e) {
+        // الجلسة تغيرت وسط الرفع: الملف يبقى محفوظ لصاحبه، وما نلمس شي
+        if (e.stale || !opAlive(c)) return;
+        // الصلاحية أو الجلسة مرفوضة من الخادم: مو «بدون إنترنت». نوقف هالملف ونخليه لين ترجع الصلاحية
+        if (e.denied) { qUpdate(q, { st: 'bad', msg: errMsg(e), retry: true }); continue; }
         if (e.transient && q.tries < 4) {
           q.tries++; S.cb.fails++;
           if (S.cb.fails >= 3) { S.cb.until = Date.now() + 60000; S.cb.fails = 0; logEvent('warn', 'upload', 'breaker', errMsg(e)); }
@@ -1234,7 +1335,7 @@ async function runQueue() {
         } else {
           qUpdate(q, { st: 'bad', msg: errMsg(e), retry: !e.permanent });
           logEvent('error', 'upload', e.st || e.code || 'fail', errMsg(e), { tries: q.tries });
-          if (e.permanent) IDB.del('queue', q.id);
+          if (e.permanent) QDB.del('items', q.id);
         }
       }
     }
@@ -1293,25 +1394,37 @@ async function prepFile(file) {
   return { hash, blob, type: 'image/jpeg', ext: 'jpg', qr };
 }
 
-async function processOne(q, ws) {
+async function processOne(q, ws, c = opCtx()) {
+  const ck = () => opCheck(c);
+  ck();
   qUpdate(q, { st: 'work', msg: T("تجهيز الملف…") });
   let p;
   try { p = await prepFile(q.file); } catch (e) { throw Object.assign(e, { permanent: true }); }
-  const transient = (e, st) => Object.assign(e instanceof Error ? e : new Error(errMsg(e)), { st, transient: !st || st === 429 || st >= 500 || /fetch|network|timeout/i.test(String(e && e.message)) });
+  ck();
+  // الخطأ المؤقت (شبكة، 429، 5xx) غير رفض الصلاحية أو انتهاء الجلسة (401/403/42501): الثاني ما نعيده كأنه انقطاع
+  const transient = (e, st) => {
+    const er = e instanceof Error ? e : new Error(errMsg(e)), code = (e && e.code) || '';
+    if (st === 401 || st === 403 || code === '42501' || code === 'PGRST301' || /JWT|not authenticated|row-level security/i.test(String(e && e.message))) return Object.assign(er, { st, denied: true });
+    return Object.assign(er, { st, transient: !st || st === 429 || st >= 500 || /fetch|network|timeout/i.test(String(e && e.message)) });
+  };
   // نفس الملف انرفع قبل؟ نوقف قبل ما نصرف قراءة
   const ex = await sb.from('doc_keys').select('document_id').eq('workspace_id', ws).eq('key', 'img|' + p.hash).maybeSingle();
+  ck();
   if (ex.error) throw transient(ex.error, 0);
   if (ex.data) {
     // المستند محفوظ بس أصله ما وصل (انقطع النت مثلاً): نكمّل رفع الأصل لنفس السجل بدون قراءة جديدة
     const r = await sb.from('documents').select('id,workspace_id,img_hash,image_path').eq('id', ex.data.document_id).maybeSingle();
+    ck();
     if (r.error) throw transient(r.error, 0);
     if (r.data && r.data.workspace_id === ws && r.data.img_hash === p.hash) {
       const has = await originalOk(r.data.image_path); // يرمي خطأ مؤقت لو ما قدرنا نتأكد
+      ck();
       if (!has) {
         await attachOriginal(ws, r.data.id, p, r.data.image_path);
-        return finishSaved(q, ws, r.data.id, p.hash, T("انصلح: انرفع الأصل للمستند المحفوظ"));
+        ck();
+        return finishSaved(q, ws, r.data.id, p.hash, T("انصلح: انرفع الأصل للمستند المحفوظ"), c);
       }
-      if (r.data.id === q.docId) return finishSaved(q, ws, r.data.id, p.hash);
+      if (r.data.id === q.docId) return finishSaved(q, ws, r.data.id, p.hash, null, c);
     }
     return qUpdate(q, { st: 'dup', msg: T("مكرر — ما انحفظ"), dupMsg: T("نفس الصورة انرفعت قبل"), dupId: r.data ? ex.data.document_id : null });
   }
@@ -1325,12 +1438,16 @@ async function processOne(q, ws) {
   else {
     qUpdate(q, { msg: T("جاري القراءة الذكية…") });
     const b64 = await blobToB64(p.blob);
+    ck();
     // المفتاح يمنع الخصم مرتين لو أعدنا نفس الملف (Idempotency)
     const { data, error } = await sb.functions.invoke('extract', { body: { workspace_id: ws, media_type: p.type, data: b64, key: 'img|' + p.hash, currency: DEF_CUR } });
+    // القراءة ممكن انحسبت على صاحب الملف؛ لو الجلسة تغيرت ما نكمل بحساب غيره (المفتاح يمنع الخصم مرة ثانية لما يرجع)
+    ck();
     if (error) {
       let m = T("تعذرت القراءة"), st = 0;
       try { st = error.context.status; const j = await error.context.json(); m = j.error || m; } catch (e) { m = st ? errMsg(error) : T("ما فيه اتصال بالخادم"); }
-      if (st === 402 || st === 403) S.queue.filter(x => x.st === 'wait').forEach(x => { x.st = 'bad'; x.msg = m; x.retry = true; });
+      if (st === 402 || st === 403) S.queue.filter(x => x.st === 'wait' && x.ws === ws).forEach(x => { x.st = 'bad'; x.msg = m; x.retry = true; });
+      if (st === 401 || st === 403) throw Object.assign(new Error(m), { st, denied: true });
       if (st === 422) throw Object.assign(new Error(m), { st, permanent: true });
       throw transient(new Error(m), st);
     }
@@ -1342,28 +1459,33 @@ async function processOne(q, ws) {
   const id = q.docId || (q.docId = crypto.randomUUID());
   const path = `${ws}/${id}.${p.ext}`;
   // 1) الأصل أول: ما نحفظ سجل بدون أصله
+  ck();
   const up = await sb.storage.from('docs').upload(path, p.blob, { contentType: p.type, upsert: true });
+  ck();
   if (up.error) throw transient(up.error, up.error.statusCode ? +up.error.statusCode : 0);
   // 2) السجل
   const row = dropV53(Object.assign({}, doc, { id, workspace_id: ws, img_hash: p.hash, image_path: path, source, extracted }));
   if (q.cat && S.v42) row.category_id = q.cat;
   delete row.needs_review;
   let ins;
+  ck();
   try { ins = await sb.from('documents').insert(row).select(docCols()).single(); }
   catch (e) { ins = { error: e }; }
+  ck();
   if (ins.error) {
     // ما نعرف إذا انحفظ (انقطع الاتصال بعد الإرسال) أو خطأ تعارض: نتحقق من السجل نفسه، ما نفترض النجاح
     const chk = await sb.from('documents').select('id,workspace_id,img_hash,image_path').eq('id', id).maybeSingle();
-    if (!chk.error && chk.data && chk.data.workspace_id === ws && chk.data.img_hash === p.hash && chk.data.image_path === path) return finishSaved(q, ws, id, p.hash);
+    ck();
+    if (!chk.error && chk.data && chk.data.workspace_id === ws && chk.data.img_hash === p.hash && chk.data.image_path === path) return finishSaved(q, ws, id, p.hash, null, c);
     const code = ins.error.code || '';
     const permanent = code === 'PT409' || /^PT4|^42|^23|^22/.test(code);
     // مرفوض أكيد والسجل غير موجود: نشيل الأصل اللي رفعناه (بعد التأكد إن ما فيه سجل يستخدمه)
-    if (permanent && !chk.error) await cleanupOrphan(id, path);
+    if (permanent && !chk.error) { ck(); await cleanupOrphan(id, path); }
     if (code === 'PT409') return qUpdate(q, { st: 'dup', title: doc.description, msg: T("مكرر — ما انحفظ"), dupMsg: ins.error.message, dupId: ins.error.details && ins.error.details !== id ? ins.error.details : null });
     // غير هذا: خطأ مؤقت (نعيد بنفس المعرّف، والقراءة محفوظة فما ننخصم مرتين)
     throw Object.assign(transient(ins.error, permanent ? 400 : 0), permanent ? { permanent: true } : {});
   }
-  return finishSaved(q, ws, ins.data, p.hash);
+  return finishSaved(q, ws, ins.data, p.hash, null, c);
 }
 // الأصل موجود؟ يرجع true/false، ويرمي خطأ مؤقت لو ما قدرنا نتأكد (ما نعدّل شي على تخمين)
 async function originalOk(path) {
@@ -1389,9 +1511,11 @@ async function cleanupOrphan(id, path) {
   } catch (e) { /* يبقى الملف؛ ينشال لاحقاً من «مسح القائمة» */ }
 }
 // النجاح بعد التحقق: السجل موجود في نفس المساحة، بنفس بصمة الملف، وأصله موجود
-async function finishSaved(q, ws, d, hash, note) {
+async function finishSaved(q, ws, d, hash, note, c = opCtx()) {
+  if (!opAlive(c)) throw staleErr();
   if (typeof d === 'string') {
     const r = await sb.from('documents').select(docCols()).eq('id', d).maybeSingle();
+    if (!opAlive(c)) throw staleErr();
     if (r.error) throw Object.assign(new Error(errMsg(r.error)), { transient: true });
     if (!r.data) throw Object.assign(new Error(T("ما تأكدنا إن المستند انحفظ، بنعيد المحاولة")), { transient: true });
     d = r.data;
@@ -1399,6 +1523,7 @@ async function finishSaved(q, ws, d, hash, note) {
   if (d.workspace_id && d.workspace_id !== ws) throw Object.assign(new Error(T("المستند المحفوظ في مساحة ثانية")), { permanent: true });
   if (hash && d.img_hash && d.img_hash !== hash) throw Object.assign(new Error(T("المستند المحفوظ ما يطابق الملف")), { permanent: true });
   if (!(await originalOk(d.image_path))) throw Object.assign(new Error(T("السجل انحفظ بس الأصل ما وصل، بنكمّل رفعه")), { transient: true });
+  if (!opAlive(c)) throw staleErr();
   S.byId.set(d.id, d); if (!S.docs.some(x => x.id === d.id)) S.docs.unshift(d);
   const msg = [note || '', KIND[d.kind], d.unit_id ? (T("انربط بـ") + " ") + unitName(d.unit_id) : '', d.needs_review ? T("يحتاج مراجعة") : T("انحفظ ✓")]
     .filter(Boolean).join(' · ');
@@ -1437,8 +1562,16 @@ function parseUblXml(text) {
   const txt = (el, ...path) => { const e = kid(el, ...path); return e ? e.textContent.trim() : ''; };
   // الأرقام: نقبل الرقم المكتوب بصيغة XML فقط (مثل 105.00 أو -5). أي نص ثاني ما نخمّنه
   const badNum = [];
+  const bigNum = [], precNum = [];
   const num = (s, name) => { const t = String(s == null ? '' : s).trim(); if (t === '') return null;
-    if (!/^[+-]?\d+(\.\d+)?$/.test(t)) { badNum.push(name || t.slice(0, 20)); return null; } return +t; };
+    if (!/^[+-]?\d+(\.\d+)?$/.test(t)) { badNum.push(name || t.slice(0, 20)); return null; }
+    const v = +t; const dec = (t.split('.')[1] || '').length;
+    // حدود قاعدة البيانات numeric(14,3): أقل من 100 مليار، و3 خانات عشرية كحد أقصى
+    if (!isFinite(v) || Math.abs(v) >= 1e11 || dec > 3) { bigNum.push(name || t.slice(0, 20)); return null; }
+    if (cur && dec > DEC(cur) && !/^0*$/.test(t.split('.')[1].slice(DEC(cur)))) precNum.push(name);
+    return v; };
+  // 5.3.4: نتحقق من التاريخ كامل قبل ما نقصه (xsd:date: تاريخ ومعه منطقة زمنية اختيارية). «2026-01-05xyz» مرفوض
+  const fullDate = v => { const m = /^(\d{4}-\d{2}-\d{2})(Z|[+-](0\d|1[0-4]):[0-5]\d)?$/.exec(String(v || '').trim()); return m ? m[1] : (v ? '!' : ''); };
   const validDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const dt = new Date(v + 'T00:00:00Z'); return !isNaN(dt) && dt.toISOString().slice(0, 10) === v; };
   const curRaw = (txt(root, 'DocumentCurrencyCode') || '').toUpperCase().slice(0, 6);
   // العملة: ما نخمّن. غير مكتوبة أو غير مدعومة = عملة مؤقتة + مراجعة، وما يدخل المجاميع لين تتأكد
@@ -1454,10 +1587,15 @@ function parseUblXml(text) {
   const taxOther = !taxEl && taxes.length > 0;
   // المجاميع: الإشعار المدين في UBL 2.1 مجاميعه في RequestedMonetaryTotal، والباقي في LegalMonetaryTotal
   const isDebitDoc = root.localName === 'DebitNote';
-  const mon = kid(root, isDebitDoc ? 'RequestedMonetaryTotal' : 'LegalMonetaryTotal') || kid(root, isDebitDoc ? 'LegalMonetaryTotal' : 'RequestedMonetaryTotal');
+  const expTag = isDebitDoc ? 'RequestedMonetaryTotal' : 'LegalMonetaryTotal', altTag = isDebitDoc ? 'LegalMonetaryTotal' : 'RequestedMonetaryTotal';
+  const monExp = kid(root, expTag), monAlt = kid(root, altTag);
+  const mon = monExp || monAlt;
+  // مبلغ بدون currencyID (UBL يطلبه): ناخذه بعملة الفاتورة بس ننبه
+  const noCid = [];
   // كل مبلغ لازم يكون بعملة الفاتورة. مبلغ بعملة ثانية ما ناخذه (ما نحوّل ولا نخلط)
   const curBad = [];
   const amt = (name) => { const e = kid(mon, name); if (!e) return null; const c = (e.getAttribute('currencyID') || '').toUpperCase();
+    if (!c) noCid.push(name);
     if (c && cur && c !== cur) { curBad.push(name); return null; } return num(e.textContent, name); };
   // الإجمالي = TaxInclusiveAmount فقط. المستحق (PayableAmount) مو الإجمالي: لو فيه مدفوع مقدماً يصير أقل
   const total = amt('TaxInclusiveAmount');
@@ -1467,7 +1605,11 @@ function parseUblXml(text) {
   const roundingV = amt('PayableRoundingAmount');
   const rounding = roundingV || 0;
   // مرجع الدفعة المقدمة (إذا مكتوب): نستخدمه عشان نعرف السند اللي يوثق نفس الدفعة
-  const prepaidRef = kids(root, 'PrepaidPayment').map(p => txt(p, 'ID')).find(Boolean) || '';
+  // كل الدفعات المقدمة تنحفظ (معرّفاتها ومبالغها). أكثر من مرجع = ما نختار واحد بصمت
+  const pps = kids(root, 'PrepaidPayment').map(p => ({ id: txt(p, 'ID'), amt: num(txt(p, 'PaidAmount'), 'PaidAmount') }));
+  const ppIds = [...new Set(pps.map(p => p.id).filter(Boolean))];
+  const prepaidRef = ppIds.length === 1 ? ppIds[0] : '';
+  const ppSum = pps.reduce((m, p) => m + (p.amt || 0), 0);
   // كل مبلغ في الملف (حتى البنود): أي عملة غير عملة الفاتورة تنكتب للمراجعة. الضريبة بعملة ثانية مقبولة لو فيه نسخة بعملة الفاتورة
   const otherCurs = new Set();
   for (const e of root.getElementsByTagName('*')) { const c = (e.getAttribute('currencyID') || '').toUpperCase();
@@ -1476,8 +1618,12 @@ function parseUblXml(text) {
   const refs = [...new Set(kids(root, 'BillingReference').map(b => txt(b, 'InvoiceDocumentReference', 'ID')).filter(Boolean))];
   const billRef = refs.length === 1 ? refs[0] : '';
   const tax = taxEl ? num(taxEl.textContent, 'TaxAmount') : null;
-  const due = txt(root, 'DueDate').slice(0, 10) || txt(root, 'PaymentMeans', 'PaymentDueDate').slice(0, 10);
-  const no = txt(root, 'ID'), date = txt(root, 'IssueDate').slice(0, 10);
+  // أكثر من مجموع ضريبة بنفس العملة، أو تفاصيل الضريبة ما تساوي المجموع
+  const taxSame = taxes.filter(t => !cur || tcur(t) === cur || !tcur(t));
+  const subSum = taxEl ? kids(taxEl.parentNode, 'TaxSubtotal').map(st => kid(st, 'TaxAmount')).filter(Boolean).reduce((m, e) => m + (+e.textContent || 0), 0) : 0;
+  const subN = taxEl ? kids(taxEl.parentNode, 'TaxSubtotal').length : 0;
+  const due = fullDate(txt(root, 'DueDate') || txt(root, 'PaymentMeans', 'PaymentDueDate'));
+  const no = txt(root, 'ID'), date = fullDate(txt(root, 'IssueDate'));
   const line = kids(root, root.localName === 'CreditNote' ? 'CreditNoteLine' : root.localName === 'DebitNote' ? 'DebitNoteLine' : 'InvoiceLine')[0];
   const item = txt(line, 'Item', 'Name');
   const okDate = validDate(date);
@@ -1491,7 +1637,16 @@ function parseUblXml(text) {
   if (curBad.length) why.push(T("مبالغ مكتوبة بعملة غير عملة الفاتورة، ما سجلناها") + ': ' + curBad.join('، '));
   if (otherCurs.size) why.push(T("فيه مبالغ بعملات ثانية في الملف") + ': ' + [...otherCurs].join('، '));
   if (badNum.length) why.push(T("فيه مبالغ مو مكتوبة كرقم صحيح، ما سجلناها") + ': ' + badNum.join('، '));
+  if (bigNum.length) why.push(T("فيه مبالغ أكبر من الحد المسموح أو بخانات عشرية كثيرة، ما سجلناها") + ': ' + bigNum.join('، '));
+  if (precNum.length) why.push(T("فيه مبالغ بخانات عشرية أكثر من عملة الفاتورة") + ': ' + precNum.join('، '));
   if (!mon) why.push(T("مجاميع الفاتورة غير موجودة في الملف"));
+  else if (!monExp) why.push(T("مجاميع الفاتورة مو في المكان المتوقع") + ' (' + expTag + ')، ' + T("أخذناها من") + ' ' + altTag);
+  if (monExp && monAlt) { const a = txt(monExp, 'TaxInclusiveAmount'), b = txt(monAlt, 'TaxInclusiveAmount'); if (a && b && Math.abs(+a - +b) > 0.0005) why.push(T("فيه مجموعين للفاتورة متعارضين") + `: ${expTag} ${a} / ${altTag} ${b}`); }
+  if (noCid.length) why.push(T("مبالغ بدون عملة مكتوبة (currencyID)، اعتبرناها بعملة الفاتورة") + ': ' + noCid.join('، '));
+  if (taxSame.length > 1) why.push(T("أكثر من مجموع ضريبة بنفس العملة، أخذنا الأول") + ': ' + taxSame.map(t => t.textContent.trim()).join('، '));
+  if (subN && tax != null && Math.abs(subSum - tax) > 0.011) why.push(T("تفاصيل الضريبة ما تساوي مجموعها") + `: ${subSum.toFixed(3)} / ${tax}`);
+  if (ppIds.length > 1) why.push(T("أكثر من دفعة مقدمة، ما اخترنا مرجع واحد") + ': ' + ppIds.join('، ').slice(0, 120));
+  if (pps.length && prepaid != null && pps.every(p => p.amt != null) && Math.abs(ppSum - prepaid) > 0.011) why.push(T("مجموع الدفعات المقدمة ما يساوي المدفوع مقدماً") + `: ${ppSum.toFixed(3)} / ${prepaid}`);
   const credit = root.localName === 'CreditNote' || txt(root, 'InvoiceTypeCode') === '381';
   const debit = root.localName === 'DebitNote' || txt(root, 'InvoiceTypeCode') === '383';
   if (!curRaw) why.push(T("العملة غير مكتوبة، تأكد منها"));
@@ -1519,7 +1674,8 @@ function parseUblXml(text) {
       paid_amount: prepaid, balance_due: payable, ref_no: (credit || debit) && billRef ? billRef.slice(0, 60) : null, currency: cur || DEF_CUR, currency_confirmed: !!cur, party: party.slice(0, 120) || null, doc_no: no.slice(0, 60) || null,
       doc_date: okDate ? date : null, amount: total, vat_amount: tax, vat_no: vatNo.slice(0, 30) || null,
       description: (desc || T("فاتورة إلكترونية")).slice(0, 160), review_reasons: why },
-    meta: { via: 'xml', ubl: root.localName, uuid: txt(root, 'UUID').slice(0, 60) || undefined, type: txt(root, 'InvoiceTypeCode').slice(0, 10) || undefined, qr: qr ? qr.slice(0, 4000) : undefined }
+    meta: { via: 'xml', ubl: root.localName, billing_refs: refs.length ? refs.map(r => r.slice(0, 60)).slice(0, 20) : undefined,
+      prepaid_refs: ppIds.length ? ppIds.map(r => r.slice(0, 60)).slice(0, 20) : undefined, prepaid_payments: pps.length ? pps.slice(0, 20).map(p => ({ id: p.id.slice(0, 60), amount: p.amt })) : undefined, uuid: txt(root, 'UUID').slice(0, 60) || undefined, type: txt(root, 'InvoiceTypeCode').slice(0, 10) || undefined, qr: qr ? qr.slice(0, 4000) : undefined }
   };
 }
 
@@ -2071,22 +2227,25 @@ async function exportXlsx(year, btn) {
 /* ---------- المزيد: الحساب والأعضاء ---------- */
 async function loadMembers() {
   if (!S.ws) return;
-  const ws = S.ws.id;
+  const ws = S.ws.id, c0 = opCtx();
   const x = S.v42 ? ',perms' : '';
   const [m, i, w] = await Promise.all([
     sb.from('members').select('user_id,role,email,display_name,created_at' + x).eq('workspace_id', ws).order('created_at'),
     isOwner() ? sb.from('invites').select('id,email,role,token,created_at,accepted_at' + (S.v42 ? ',perms,display_name' : '')).eq('workspace_id', ws).is('accepted_at', null).order('created_at') : Promise.resolve({ data: [] }),
     sb.from('workspaces').select('*').eq('id', ws).maybeSingle()
   ]);
+  // نتيجة متأخرة بعد خروج أو تبديل مستخدم أو مساحة: نتجاهلها
+  if (!opAlive(c0)) return;
   const me = (m.data || []).find(r => r.user_id === S.user.id);
   if (me) { S.role = me.role; S.perms = me.perms || null; }
-  if (!S.ws || S.ws.id !== ws) return;
   if (w.data) Object.assign(S.ws, w.data);
   S.members = m.data || []; S.invites = i.data || []; S.membersFor = ws;
   if (S.view === 'more' || S.view === 'home') render(true);
 }
 async function loadMoreExtras() {
+  const c0 = opCtx();
   const [s, w, ad] = await Promise.all([sb.rpc('my_workspaces_summary'), sb.from('wa_links').select('phone,workspace_id,user_id,created_at'), sb.rpc('is_platform_admin')]);
+  if (!opAlive(c0)) return;
   S.isAdmin = !ad.error && ad.data === true;
   if (!s.error) S.wsSum = s.data;
   if (!w.error) S.waLinks = w.data;
