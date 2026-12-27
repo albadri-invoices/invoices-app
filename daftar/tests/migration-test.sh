@@ -2,12 +2,15 @@
 # اختبار التحديث والتراجع على قاعدة 5.2 اصطناعية:
 # 5.2 + بيانات وهمية ← نسخة احتياطية ← تطبيق 5.3 ← تحقق ← تراجع كامل ← تحقق ← تطبيق 5.3 مرة ثانية ← استرجاع النسخة ← تحقق
 set -e
+# SOFT=1: وضع جمع الأدلة على نسخة قديمة (يكمل بعد أي فشل عشان نشوف كل النتائج)
+[ -n "$SOFT" ] && set +e
 cd "$(dirname "$0")/.."
 export PGPASSWORD=postgres
 H="-h localhost -p 54329"
 Q() { psql $H -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
-fail() { echo "FAIL: $*"; exit 1; }
-ok() { echo "ok - $*"; }
+fail() { echo "FAIL: $*"; [ -n "$SOFT" ] && { AFTERFAIL=1; return 0; }; exit 1; }
+# في وضع SOFT: سطر النجاح اللي بعد فشل نفس الفحص ما ينحسب
+ok() { if [ -n "$AFTERFAIL" ]; then AFTERFAIL=; echo "   (skipped ok after FAIL) $*"; else echo "ok - $*"; fi; }
 
 # 1) قاعدة نظيفة بنسخة 5.2 (كل الملفات قبل 5.3)
 docker rm -f dbtest >/dev/null 2>&1 || true
@@ -77,6 +80,10 @@ PERM() {
   ok "الصلاحيات بعد $stage: صاحب المساحة يشوف $vis/$tot ويقدر يضيف، والمساحة الثانية تشوف 0"
 }
 PERM "5.2"
+# 5.3.4: موظف محدود (كهرباء وماء بس) في مساحة أ، عشان نفحص تقارير 5.2 بصلاحيته بعد التراجع
+C=33333333-3333-3333-3333-333333333333
+psql $H -U supabase_admin -d postgres -qc "insert into auth.users (id, email, aud, role) values ('$C','c@t.om','authenticated','authenticated')" \
+  -c "insert into public.members (workspace_id, user_id, role, perms) values ('$W1', '$C', 'editor', '{\"services\":[\"utilities\"],\"upload\":false,\"edit\":false}')" >/dev/null
 
 # 3) نسخة احتياطية حقيقية لبيانات القاعدة قبل التحديث، مع وقتها
 DUMP_AT=$(Q -c "select to_char(now() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")
@@ -113,8 +120,14 @@ ok "انكتبت بيانات 5.3: فاتورتين NEW-500 من موردين م
 N1=$(Q -c "select count(*) from public.documents"); D1=$(DH); D1X=$(DHX)
 KOLD() { Q -c "select md5(string_agg(k.workspace_id || k.key || k.document_id, '|' order by k.workspace_id, k.key)) from public.doc_keys k join public.documents d on d.id = k.document_id where d.created_at < '$DUMP_AT'"; }
 
-# 5) تراجع كامل بعد كتابة بيانات 5.3
+# 5.3.4: مشغل موقف عمداً قبل التراجع (مثلاً المدير أوقفه): لازم يبقى موقف بعد التراجع وبعد إعادة الترقية
+psql $H -U postgres -d postgres -qc "alter table public.documents disable trigger documents_activity"
+TRG() { Q -c "select string_agg(tgname || '=' || tgenabled::text, ',' order by tgname) from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal"; }
+# 5) تراجع كامل بعد كتابة بيانات 5.3 (ينفّذه postgres: مالك الجداول بدون صلاحية superuser)
+[ "$(Q -c "select rolsuper from pg_roles where rolname = current_user")" = "f" ] || fail "التراجع لازم يتجرب بدور مو superuser"
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -f supabase/rollback/20261226000001_v53_down.sql
+ok "التراجع اشتغل بدور مالك الجداول بدون superuser (postgres)، و DISABLE TRIGGER USER مسموح للمالك"
+
 [ "$(Q -c "select count(*) from public.documents")" = "$N1" ] || fail "التراجع حذف مستندات"
 [ "$(DHX)" = "$D1X" ] || fail "التراجع غيّر بيانات المستندات"
 ok "التراجع ما حذف ولا غيّر أي مبلغ أو حقل ($N1، منها 4 انكتبت في 5.3)"
@@ -139,6 +152,33 @@ R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "select set_con
 [[ "$R" == *PT409* ]] || fail "سلوك التكرار القديم ما رجع ($R)"
 ok "سلوك 5.2 رجع (نفس الرقم والمبلغ من مورد ثاني ينرفض مثل قبل)"
 PERM "التراجع"
+# 5.3.4: تقارير 5.2 نفسها بصلاحية المستخدم بعد التراجع (المالك، الموظف المحدود، ومساحة ثانية)
+LEDGER_CHECK() {
+  local cyc="$1" lim exp got gotc expc gotb err
+  lim=$(Q -c "select string_agg(d.doc_no, ',' order by d.doc_no) from public.v53_limited_52 l join public.documents d on d.id = l.document_id" 2>&1)
+  exp=$(Q -c "select count(*) from public.documents d where d.workspace_id = '$W1' and d.direction in ('in', 'out') and coalesce(d.bill_month, d.doc_date) is not null and (case when d.kind = 'receipt' then d.paid_amount else d.amount end) is not null and d.id not in (select document_id from public.v53_limited_52)" 2>&1)
+  got=$(AS $A "select count(*) from public.ledger where workspace_id = '$W1'" 2>&1)
+  expc=$(Q -c "select count(*) from public.documents d where d.workspace_id = '$W1' and d.kind in ('electricity', 'water') and d.direction in ('in', 'out') and coalesce(d.bill_month, d.doc_date) is not null and d.amount is not null and d.id not in (select document_id from public.v53_limited_52)" 2>&1)
+  gotc=$(AS $C "select count(*) from public.ledger where workspace_id = '$W1'" 2>&1)
+  gotb=$(AS $B "select count(*) from public.ledger where workspace_id = '$W1'" 2>&1)
+  [ "$got" = "$exp" ] && [ "$gotc" = "$expc" ] && [ "$gotb" = "0" ] || fail "دفتر 5.2 بعد التراجع $cyc: المالك $got/$exp، الموظف $gotc/$expc، مساحة ثانية $gotb"
+  ok "دفتر 5.2 بعد التراجع $cyc يشتغل بصلاحية المستخدم: المالك $got (من غير المحدود: $lim)، الموظف المحدود $gotc (كهرباء وماء بس)، المساحة الثانية 0"
+  for v in "select count(*) from public.alerts" "select count(*) from public.rent_schedule" "select count(*) from public.my_workspaces_summary()" "select count(*) from public.documents"; do
+    err=$(AS $A "$v" 2>&1); [[ "$err" =~ ^[0-9]+$ ]] || fail "تقرير 5.2 ($v) بعد التراجع $cyc: $err"
+    err=$(AS $C "$v" 2>&1); [[ "$err" =~ ^[0-9]+$ ]] || fail "تقرير 5.2 للموظف ($v) بعد التراجع $cyc: $err"
+  done
+  ok "تقارير 5.2 اللي يقراها تطبيقه (التنبيهات، جدول الإيجار، ملخص المساحات، المستندات) تشتغل للمالك والموظف بعد التراجع $cyc"
+  for t in v53_rollback_report v53_key_report; do
+    for u in $A $C $B; do err=$(AS $u "select count(*) from public.$t" 2>&1 || true); [[ "$err" == *"permission denied"* ]] || fail "التقرير الإداري $t مكشوف للمستخدم $u ($err)"; done
+  done
+  [ "$(AS $B "select count(*) from public.v53_limited_52" 2>&1)" = "0" ] || fail "قائمة المحدود مكشوفة لمساحة ثانية"
+  ok "التقارير الإدارية (v53_rollback_report و v53_key_report) مقفولة عن المالك والموظف والمساحة الثانية، وقائمة المحدود يشوفها عضو المساحة بس"
+}
+LEDGER_CHECK 1
+T1=$(TRG)
+[[ "$T1" == *"documents_activity=D"* ]] && [ "$(echo "$T1" | tr ',' '\n' | grep -c '=D')" = "1" ] || fail "حالة المشغلات بعد التراجع: $T1"
+ok "حالة المشغلات رجعت مثل ما كانت: documents_activity موقف مثل قبل، والباقي شغال ($T1)"
+[ "$(Q -c "select count(distinct cycle) || ':' || min(cycle) from public.v53_rollback_report" 2>&1)" = "1:1" ] || fail "رقم الدورة في تقرير التراجع"
 # تعديل المستند المتعارض وهو على 5.2: ينرفض كـ«مكرر» بدون ما يتغير شي (موثق)، ومراجعة المستند المعلّم تنقبل
 SOUTH=$(Q -c "select id from public.documents where doc_no = 'NEW-500' and party = 'مورد الجنوب'")
 R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "update public.documents set description = 'تعديل على 5.2' where id = '$SOUTH'" 2>&1 || true)
@@ -163,6 +203,32 @@ NK=$(Q -c "select count(distinct document_id) from public.doc_keys where key lik
 [ "$(Q -c "select count(*) from public.documents where doc_no = 'NEW-UNC' and not currency_confirmed")" = "1" ] || fail "العملة غير المؤكدة ضاعت"
 ok "إعادة الترقية: البيانات نفسها، والفاتورتين لهم مفاتيح 5.3 بدون تعارض، والعملة غير المؤكدة باقية"
 PERM "إعادة الترقية"
+[[ "$(TRG)" == *"documents_activity=D"* ]] || fail "المشغل الموقف انشغل بعد إعادة الترقية ($(TRG))"
+ok "بعد إعادة الترقية المشغل الموقف باقي موقف"
+
+# 6ب) 5.3.4: دورة ثانية كاملة (تراجع ← ترقية) مع تغيير عملة ومراجعة بينهم، وتقرير منفصل لكل دورة
+AU() { psql $H -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "$1" >/dev/null; }
+AU "update public.documents set currency_confirmed = true where doc_no = 'NEW-UNC'"
+AU "update public.documents set reviewed = true where doc_no = 'NEW-CN'"
+FULL() { Q -c "select md5(string_agg(t::text, '|' order by t.id)) from public.documents t"; }
+F2=$(FULL); K2=$(KH); N2=$(Q -c "select count(*) from public.documents")
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -f supabase/rollback/20261226000001_v53_down.sql
+LEDGER_CHECK 2
+L2=$(Q -c "select string_agg(d.doc_no, ',' order by d.doc_no) from public.v53_limited_52 l join public.documents d on d.id = l.document_id")
+[ "$L2" = "NEW-CN" ] || fail "المحدود في الدورة 2 ($L2)"
+[ "$(Q -c "select count(*) from public.ledger where id = (select id from public.documents where doc_no = 'NEW-UNC')")" = "1" ] || fail "NEW-UNC (عملته تأكدت بين الدورتين) باقي خارج دفتر 5.2"
+[ "$(Q -c "select count(*) from public.documents where doc_no = 'NEW-UNC' and '$LIM' = any (review_reasons)")" = "0" ] || fail "NEW-UNC معلّم في الدورة 2"
+ok "الدورة 2: المرتجع بس محدود، والفاتورة اللي تأكدت عملتها بين الدورتين رجعت لدفتر 5.2 بدون علامة"
+C2=$(Q -c "select string_agg(note || '=' || coalesce(key, ''), ' ; ' order by note) from public.v53_rollback_report where cycle = 2 and document_id is null")
+C1=$(Q -c "select string_agg(note || '=' || coalesce(key, ''), ' ; ' order by note) from public.v53_rollback_report where cycle = 1 and document_id is null")
+[ -n "$C2" ] && [ -n "$C1" ] && [ "$(Q -c "select key from public.v53_rollback_report where cycle = 2 and note like 'limited_52:%' and document_id = (select id from public.documents where doc_no = 'NEW-CN')")" = "reviewed=true" ] \
+  && [ "$(Q -c "select count(*) from public.v53_rollback_report where cycle = 2 and note like 'conflict:%'")" = "1" ] || fail "تقرير الدورة 2 ($C2)"
+ok "تقرير منفصل لكل دورة — الدورة 1: $C1 — الدورة 2: $C2"
+[[ "$(TRG)" == *"documents_activity=D"* ]] || fail "حالة المشغلات في الدورة 2"
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
+[ "$(FULL)" = "$F2" ] && [ "$(KH)" = "$K2" ] && [ "$(Q -c "select count(*) from public.documents")" = "$N2" ] || fail "إعادة الترقية الثانية ما رجعت كل حقول 5.3 ($(Q -c "select string_agg(doc_no || ':' || reviewed || ':' || array_to_string(review_reasons, '/'), ',') from public.documents where doc_no like 'NEW-%'"))"
+ok "إعادة الترقية الثانية: كل حقل في كل مستند (الروابط، الأصول، العملة، المراجعة وأسبابها) ومفاتيح التكرار بنفس البصمة قبل الدورة 2 بالضبط"
+psql $H -U postgres -d postgres -qc "alter table public.documents enable trigger documents_activity"
 
 # 7) ممنوع استرجاع نسخة قديمة فوق أي بيانات: حذف سجل، تغيير عضو وعقار، وأصل تغيّر بعد النسخة
 DUMPF=/tmp/claude-0/pre53-$$.sql; mkdir -p /tmp/claude-0; docker cp dbtest:/tmp/pre53.sql "$DUMPF" >/dev/null
@@ -187,6 +253,47 @@ until psql $H2 -U supabase_admin -d postgres -qtc 'select 1' >/dev/null 2>&1; do
 psql $H2 -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -f tests/bootstrap.sql
 for f in supabase/migrations/*.sql; do [[ "$f" == *v53* ]] && continue; psql $H2 -U postgres -v ON_ERROR_STOP=1 -q -1 -f "$f" 2>/dev/null; done
 psql $H2 -U supabase_admin -d postgres -qc "insert into auth.users (id, email, aud, role) values ('$A','a@t.om','authenticated','authenticated'),('$B','b@t.om','authenticated','authenticated')"
+# 5.3.4: قبل الاسترجاع الصحيح، نتأكد من الحالات اللي لازم تنرفض بدون ولا سطر في القاعدة النظيفة
+CNT2() { psql $H2 -U supabase_admin -d postgres -qAt -c "select (select count(*) from public.workspaces) + (select count(*) from public.documents) + (select count(*) from public.units) + (select count(*) from public.doc_keys) + (select count(*) from public.members)"; }
+DIRT=$(psql $H2 -U supabase_admin -d postgres -qAt -c "select string_agg(c.relname, ',') from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'platform_settings' and (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text::int > 0")
+[ -z "$DIRT" ] || fail "القاعدة النظيفة فيها بيانات من الترحيلات ($DIRT)"
+# (أ) نسخة بأمر نظام وحذف جدول مدسوسين بعد الترويسة الصحيحة
+EVIL=/tmp/claude-0/evil-$$.sql; rm -f /tmp/claude-0/pwned-$$
+{ sed -n '1,25p' "$DUMPF"; echo "\\! touch /tmp/claude-0/pwned-$$"; echo "DROP TABLE public.units;"; sed -n '26,$p' "$DUMPF"; } > "$EVIL"
+G=$(tools/db-restore.sh "$EVIL" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [ ! -e /tmp/claude-0/pwned-$$ ] && [ "$(CNT2)" = "0" ] && [ -n "$(psql $H2 -U supabase_admin -d postgres -qAt -c "select to_regclass('public.units')")" ] || fail "نسخة فيها أوامر مدسوسة انقبلت ($G)"
+ok "نسخة بترويسة pg_dump صحيحة بس فيها أمر نظام وحذف جدول: انرفضت قبل أي تنفيذ (${G##*REFUSED: })"
+# (ب) نسخة مقصوصة، و(ج) بصمة محفوظة ما تطابق
+head -c $(( $(stat -c %s "$DUMPF") / 2 )) "$DUMPF" > "$EVIL"
+G=$(tools/db-restore.sh "$EVIL" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [ "$(CNT2)" = "0" ] || fail "نسخة مقصوصة انقبلت ($G)"
+cp "$DUMPF" "$EVIL"; echo "0000000000000000000000000000000000000000000000000000000000000000  x" > "$EVIL.sha256"
+G=$(tools/db-restore.sh "$EVIL" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [ "$(CNT2)" = "0" ] || fail "نسخة ببصمة غلط انقبلت ($G)"; rm -f "$EVIL.sha256"
+ok "النسخة المقصوصة والنسخة اللي بصمتها ما تطابق ملف البصمة: انرفضت بدون كتابة"
+# (د) جدول ما كان الحارس يفحصه (الخدمات المخصصة) فيه سطر: لازم يرفض
+psql $H2 -U supabase_admin -d postgres -qc "set session_replication_role = replica" -c "insert into public.categories (workspace_id, name) values (gen_random_uuid(), 'بقايا')" >/dev/null
+G=$(tools/db-restore.sh "$DUMPF" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [[ "$G" == *categories* ]] && [ "$(CNT2)" = "0" ] || fail "الحارس ما شاف جدول الخدمات ($G)"
+psql $H2 -U supabase_admin -d postgres -qc "delete from public.categories" >/dev/null
+ok "الحارس يفحص كل جداول التطبيق: سطر واحد في جدول الخدمات يرفض الاسترجاع (${G##*REFUSED: })"
+# (هـ) دور مو superuser (مثل Supabase المستضاف): رفض واضح من البداية، ولا سطر
+G=$(tools/db-restore.sh "$DUMPF" "$DUMP_AT" $H2 -U postgres -d postgres 2>&1 || true)
+[[ "$G" == *REFUSED* ]] && [[ "$G" == *superuser* ]] && [ "$(CNT2)" = "0" ] || fail "الاسترجاع بدور مو superuser ($G)"
+ok "الاسترجاع بدور مالك الجداول بدون superuser: ينرفض بسبب واضح وبدون كتابة (ما ندّعي إنه يشتغل على Supabase المستضاف)"
+# (و) فشل في نص المعاملة: سطر مكرر في بيانات المستندات بعد ما انكتبت جداول قبلها → ولا سطر يبقى
+awk 'BEGIN{d=0} /^COPY public.documents /{print; d=1; next} d==1{print; print; d=2; next} {print}' "$DUMPF" > "$EVIL"
+G=$(tools/db-restore.sh "$EVIL" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1 || true)
+[[ "$G" != *RESTORED* ]] && [ "$(CNT2)" = "0" ] || fail "فشل نص الاسترجاع ترك بيانات ($G)"
+ok "فشل في نص الاسترجاع (مستند مكرر بعد ما انكتبت المساحات والعقارات والوحدات): المعاملة كلها انلغت، صفر سطور ($(echo "$G" | grep -o 'duplicate key[^"]*' | head -1))"
+# (ز) الكتابة المتزامنة: الحارس يقفل الجداول، فأي كتابة من جلسة ثانية تنتظر (وتنقطع بمهلة القفل)
+( psql $H2 -U supabase_admin -d postgres -qAt -1 -v ON_ERROR_STOP=1 -v dump_at="$DUMP_AT" -f tools/db-restore-guard.sql -c "select pg_sleep(4)" >/dev/null 2>&1 ) &
+GP=$!; sleep 1.5
+W=$(psql $H2 -U supabase_admin -d postgres -qAt -c "set lock_timeout = '1s'" -c "update public.workspaces set name = name" 2>&1 || true)
+wait $GP || true
+[[ "$W" == *"lock timeout"* ]] || fail "الكتابة المتزامنة ما انمنعت وقت الحارس ($W)"
+ok "وقت الاسترجاع الجداول مقفولة: كتابة من جلسة ثانية انمنعت ($W)"
+rm -f "$EVIL"
 G=$(tools/db-restore.sh "$DUMPF" "$DUMP_AT" $H2 -U supabase_admin -d postgres 2>&1) || fail "الاسترجاع في قاعدة نظيفة انرفض ($G)"
 [[ "$G" == *RESTORED* ]] || fail "الاسترجاع ($G)"
 rm -f "$DUMPF"

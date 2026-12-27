@@ -100,7 +100,7 @@ $$;
 create table if not exists public.v53_key_report (
   at timestamptz not null default now(), document_id uuid, workspace_id uuid, key text, conflict_with uuid, note text);
 alter table public.v53_key_report enable row level security;
-revoke all on public.v53_key_report from anon, authenticated;
+revoke all on public.v53_key_report from public, anon, authenticated;
 do $$
 declare r record; o uuid;
 begin
@@ -508,15 +508,25 @@ grant execute on function public.legacy_currency_candidates(uuid) to authenticat
 -- 5.3.3: إعادة الترقية بعد تراجع: نشيل علامة «تقارير 5.2 ما تحسبه صح» ونرجّع حالة المراجعة الأصلية
 -- (إلا إذا المستخدم راجعه بنفسه وهو على 5.2: نخلي مراجعته)
 do $$
+declare r record;
 begin
   if to_regclass('public.v53_rollback_report') is not null then
+    alter table public.v53_rollback_report add column if not exists cycle int;
+    -- 5.3.4: نحفظ حالة كل مشغل ونرجّعها مثل ما كانت (مو «تشغيل الكل»)، ونقرا مراجعة آخر دورة تراجع
+    create temp table _v53_trg on commit drop as
+      select tgname, tgenabled from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal;
     alter table public.documents disable trigger user;
+    execute $q$
     update public.documents d
       set review_reasons = array_remove(d.review_reasons, 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه'),
           reviewed = d.reviewed or coalesce((select r.key = 'reviewed=true' from public.v53_rollback_report r
-                     where r.document_id = d.id and r.note like 'limited_52:%' order by r.at desc limit 1), false)
-      where 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه' = any (d.review_reasons);
-    alter table public.documents enable trigger user;
+                     where r.document_id = d.id and r.note like 'limited_52:%' order by r.cycle desc nulls last, r.at desc limit 1), false)
+      where 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه' = any (d.review_reasons) $q$;
+    for r in select * from _v53_trg loop
+      execute format('alter table public.documents %s trigger %I',
+        case r.tgenabled when 'D' then 'disable' when 'A' then 'enable always' when 'R' then 'enable replica' else 'enable' end, r.tgname);
+    end loop;
+    drop table _v53_trg;
   end if;
 end $$;
 

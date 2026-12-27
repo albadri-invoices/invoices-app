@@ -153,8 +153,13 @@ where not exists (select 1 from public.alert_dismissals x where x.workspace_id =
 -- تنبيه موثق: تعديل هذا المستند تحت 5.2 بيطلع «مكرر»، لين يرجع 5.3 أو يصلحه المالك.
 create table if not exists public.v53_rollback_report (
   at timestamptz not null default now(), document_id uuid, workspace_id uuid, key text, conflict_with uuid, note text);
+-- 5.3.4: كل تراجع له رقم دورة، عشان تقرير كل دورة ينفصل (تراجع ← ترقية ← تراجع ثاني)
+alter table public.v53_rollback_report add column if not exists cycle int;
 alter table public.v53_rollback_report enable row level security;
-revoke all on public.v53_rollback_report from anon, authenticated;
+-- تقرير إداري: مو للمستخدمين أبداً (ولا عن طريق public)
+revoke all on public.v53_rollback_report from public, anon, authenticated;
+do $$ begin perform set_config('v53.cycle', (select (coalesce(max(cycle), 0) + 1)::text from public.v53_rollback_report), true); end $$;
+alter table public.v53_rollback_report alter column cycle set default nullif(current_setting('v53.cycle', true), '')::int;
 delete from public.doc_keys where key like 'inv2|%';
 do $$
 declare r record; o uuid; n int := 0; c int := 0;
@@ -201,6 +206,8 @@ drop function if exists public.v53_actor_sees(uuid, text, uuid);
 -- 5.3.3: مستندات 5.2 ما تفهمها (مرتجع/إشعار مدين، عملة غير مؤكدة، سند هو نفس الدفعة المقدمة، سند قد يكون مكرر):
 -- ما نحذف شي ولا نغيّر المبالغ. نعلّمها «تحتاج مراجعة» بسبب واضح عشان 5.2 يبينها، ونوثقها مع حالة المراجعة الأصلية،
 -- ونطلعها من دفتر 5.2 (ledger) عشان تقاريره ما تعرض رقم غلط كأنه معتمد. إعادة الترقية لـ 5.3 ترجعها مثل ما كانت.
+-- 5.3.4: الدفتر كان يقرا التقرير الإداري مباشرة (security_invoker) فينرفض للمستخدمين. صار له جدول خاص بالدورة الحالية
+-- (v53_limited_52) يقراه العضو لمستندات مساحته بس، ويتبنى من جديد مع كل تراجع (فاللي انصلح بين دورتين ما يبقى خارج الدفتر)
 insert into public.v53_rollback_report (document_id, workspace_id, key, note)
 select d.id, d.workspace_id, 'reviewed=' || d.reviewed::text,
   'limited_52: ' || concat_ws(' + ',
@@ -211,13 +218,34 @@ select d.id, d.workspace_id, 'reviewed=' || d.reviewed::text,
 from public.documents d
 where d.doc_subtype in ('credit_note', 'debit_note') or d.currency_confirmed is false or d.pay_role = 'prepaid'
   or (d.kind = 'receipt' and not d.reviewed and exists (select 1 from unnest(d.review_reasons) r where r like 'قد يكون مكرر%'));
+create table if not exists public.v53_limited_52 (document_id uuid primary key, workspace_id uuid not null, why text);
+alter table public.v53_limited_52 enable row level security;
+revoke all on public.v53_limited_52 from public, anon, authenticated;
+grant select on public.v53_limited_52 to authenticated;
+drop policy if exists v53_limited_52_read on public.v53_limited_52;
+create policy v53_limited_52_read on public.v53_limited_52 for select to authenticated using (public.is_member(workspace_id));
+delete from public.v53_limited_52;
+insert into public.v53_limited_52 (document_id, workspace_id, why)
+select document_id, workspace_id, substr(note, 13) from public.v53_rollback_report
+where note like 'limited_52:%' and cycle = current_setting('v53.cycle')::int and document_id is not null
+on conflict (document_id) do nothing;
+-- حالة كل مشغل قبل الإيقاف المؤقت، وترجع مثل ما كانت بالضبط (المشغل اللي كان موقف يبقى موقف)
+create temp table _v53_trg on commit drop as
+  select tgname, tgenabled from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal;
 alter table public.documents disable trigger user;
 update public.documents d set reviewed = false,
   review_reasons = array_append(coalesce(d.review_reasons, '{}'), 'من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه')
-where d.id in (select document_id from public.v53_rollback_report where note like 'limited_52:%')
+where d.id in (select document_id from public.v53_limited_52)
   and not ('من نسخة 5.3: تقارير 5.2 ما تحسب هذا المستند صح، لا تعتمدها فيه' = any (coalesce(d.review_reasons, '{}')));
-alter table public.documents enable trigger user;
-insert into public.v53_rollback_report (note, key) values ('limited_52_total', (select count(*) from public.v53_rollback_report where note like 'limited_52:%')::text);
+do $$
+declare r record;
+begin
+  for r in select * from _v53_trg loop
+    execute format('alter table public.documents %s trigger %I',
+      case r.tgenabled when 'D' then 'disable' when 'A' then 'enable always' when 'R' then 'enable replica' else 'enable' end, r.tgname);
+  end loop;
+end $$;
+insert into public.v53_rollback_report (note, key) values ('limited_52_total', (select count(*) from public.v53_limited_52)::text);
 create or replace view public.ledger with (security_invoker = true) as
 select d.id, d.workspace_id, d.kind, d.direction, d.property_id, d.unit_id,
   coalesce(d.bill_month, d.doc_date) as on_date,
@@ -225,6 +253,6 @@ select d.id, d.workspace_id, d.kind, d.direction, d.property_id, d.unit_id,
 from public.documents d
 where d.direction in ('in', 'out') and coalesce(d.bill_month, d.doc_date) is not null
   and (case when d.kind = 'receipt' then d.paid_amount else d.amount end) is not null
-  and not exists (select 1 from public.v53_rollback_report r where r.document_id = d.id and r.note like 'limited_52:%');
+  and not exists (select 1 from public.v53_limited_52 l where l.document_id = d.id);
 
 commit;
