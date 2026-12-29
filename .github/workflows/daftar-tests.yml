@@ -1,0 +1,119 @@
+# Runs the existing tests on throw-away local services with fictional data.
+# No secrets, no deployment, no database outside the runner.
+name: daftar tests
+on:
+  pull_request:
+    paths: ['daftar/**', '.github/workflows/daftar-tests.yml']
+  push:
+    branches: ['claude/**']
+    paths: ['daftar/**', '.github/workflows/daftar-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  EVIDENCE_DIR: /tmp/evidence
+jobs:
+  functions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+      - name: Block production hosts
+        run: |
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do
+            if curl -s -o /dev/null -m 5 "https://$h/"; then echo "::error::$h is reachable"; exit 1; fi
+          done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with: { deno-version: 2.9.9 }
+      - name: Version check
+        run: bash daftar/collab/record.sh version node daftar/tools/version.mjs check
+      - name: Edge function tests
+        run: bash daftar/collab/record.sh deno deno test --no-check --allow-net=127.0.0.1,localhost --allow-env --allow-read daftar/tests/
+      # Known type error in whatsapp/handler.ts (TS2345). Reported, not blocking, until it is fixed.
+      - name: Type check (report only)
+        continue-on-error: true
+        run: bash daftar/collab/record.sh deno-typecheck deno check daftar/supabase/functions/*/index.ts
+      - name: Keep the results with the tested commit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: functions-${{ env.TESTED_SHA }}
+          path: /tmp/evidence
+          retention-days: 30
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+      - name: Block production hosts
+        run: |
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do
+            if curl -s -o /dev/null -m 5 "https://$h/"; then echo "::error::$h is reachable"; exit 1; fi
+          done
+      - name: Database tests
+        run: bash daftar/collab/record.sh database bash daftar/tests/run-db-tests.sh
+      - name: Migration, rollback and restore
+        run: bash daftar/collab/record.sh migration bash daftar/tests/migration-test.sh
+      - name: Keep the results with the tested commit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-${{ env.TESTED_SHA }}
+          path: /tmp/evidence
+          retention-days: 30
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [e2e, e2e_p04, e2e_p04_session, e2e_p05_accounting, e2e_p05_queue]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+      - name: Block production hosts
+        run: |
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do echo "0.0.0.0 $h" | sudo tee -a /etc/hosts >/dev/null; done
+          for h in ergijfoerptdufbkggjf.supabase.co api.supabase.com api.vercel.com api.anthropic.com; do
+            if curl -s -o /dev/null -m 5 "https://$h/"; then echo "::error::$h is reachable"; exit 1; fi
+          done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with: { deno-version: 2.9.9 }
+      - name: Install test tools
+        working-directory: daftar/tests/e2e
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Start the local stack
+        run: bash daftar/tests/e2e/start.sh
+      - name: Browser suite
+        working-directory: daftar/tests/e2e
+        run: bash ../../collab/record.sh ${{ matrix.suite }} node ${{ matrix.suite }}.mjs
+      - name: Keep the results with the tested commit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-${{ matrix.suite }}-${{ env.TESTED_SHA }}
+          path: /tmp/evidence
+          retention-days: 30
