@@ -181,15 +181,25 @@ begin
 end $$;
 drop function if exists public.legacy_currency_candidates(uuid);
 -- رسالة رفض التكرار بصيغة 5.2
+-- 5.3.5: إذا المستند الموجود في خدمة ما يشوفها اللي يرفع: رسالة عامة بدون رقمه ولا مبلغه ولا معرّفه (DETAIL)
+-- (نفس حماية 5.3.4، مكتوبة هنا مباشرة لأن دالة v53_actor_sees تنحذف تحت)
 create or replace function public.documents_keys() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare k text; e public.documents; owner uuid;
+declare k text; e public.documents; owner uuid; sees boolean;
 begin
   delete from public.doc_keys where document_id = new.id;
   foreach k in array public.doc_keys_for(new) loop
     select document_id into owner from public.doc_keys where workspace_id = new.workspace_id and key = k;
     if found then
       select * into e from public.documents where id = owner;
+      sees := case
+        when coalesce(auth.role(), '') = 'service_role' then true
+        when auth.uid() is not null then public.is_member(e.workspace_id) and public.can_see(e.workspace_id, e.kind, e.category_id)
+        when coalesce(nullif(current_setting('request.jwt.claims', true), ''), nullif(current_setting('request.jwt.claim.sub', true), '')) is null then true
+        else false end;
+      if not sees then
+        raise exception 'المستند موجود من قبل في المساحة (في خدمة ما عندك صلاحية عليها)' using errcode = 'PT409', hint = 'duplicate';
+      end if;
       raise exception '%', public.dup_reason(new, k, e)
         using errcode = 'PT409', detail = owner::text, hint = 'duplicate';
     end if;
@@ -223,7 +233,9 @@ alter table public.v53_limited_52 enable row level security;
 revoke all on public.v53_limited_52 from public, anon, authenticated;
 grant select on public.v53_limited_52 to authenticated;
 drop policy if exists v53_limited_52_read on public.v53_limited_52;
-create policy v53_limited_52_read on public.v53_limited_52 for select to authenticated using (public.is_member(workspace_id));
+-- 5.3.5: العضو يشوف بس سطور المستندات اللي يشوفها (سياسة المستندات نفسها تنطبق داخل الشرط)
+create policy v53_limited_52_read on public.v53_limited_52 for select to authenticated
+  using (public.is_member(workspace_id) and exists (select 1 from public.documents d where d.id = v53_limited_52.document_id));
 delete from public.v53_limited_52;
 insert into public.v53_limited_52 (document_id, workspace_id, why)
 select document_id, workspace_id, substr(note, 13) from public.v53_rollback_report

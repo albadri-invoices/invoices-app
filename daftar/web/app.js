@@ -1831,7 +1831,8 @@ VIEWS.prop = () => {
       const un = netOf(d => d.unit_id === u.id, S.year);
       const lease = currentLease(u.id);
       const late = S.alerts.find(a => a.alert === 'rent_late' && a.unit_id === u.id);
-      const bills = S.docs.filter(d => d.unit_id === u.id && (d.kind === 'electricity' || d.kind === 'water') && (d.bill_month || '').startsWith(y));
+      // 5.3.5: السنة حسب تاريخ التقرير الموحد (نفس التقارير وExcel والمساعد)، مو شهر الخدمة لحاله
+      const bills = S.docs.filter(d => d.unit_id === u.id && (d.kind === 'electricity' || d.kind === 'water') && docDay(d).startsWith(y));
       const sum = bills.reduce((m, d) => { const a = money(d) ?? (curOk(d) && d.amount != null ? +d.amount : null); return a == null ? m : addTo(m, d.currency || DEF_CUR, a); }, {});
       return `<button class="pcard c3d" data-unit="${u.id}"><span class="n">${esc(u.name)}</span>
         <span class="s">${lease ? (T("المستأجر:") + " ") + esc(lease.tenant || '—') : T("بدون عقد حالي")}${late ? ` <span class="tag warn">${T("متأخر")} ${late.n}</span>` : ''}</span>
@@ -1871,7 +1872,7 @@ VIEWS.unit = () => {
     .sort((a, b) => String(b.bill_month || '').localeCompare(String(a.bill_month || '')));
   const other = S.docs.filter(d => (d.unit_id === u.id || ids.has(d.linked_id)) && !['electricity', 'water', 'lease'].includes(d.kind));
   const y = today().slice(0, 4);
-  const sumY = k => fmtCurs(bills.filter(d => d.kind === k && curOk(d) && d.amount != null && (d.bill_month || '').startsWith(y)).reduce((m, d) => addTo(m, d.currency || DEF_CUR, +d.amount), {}), `<bdi class="num">${fmtN(0, cur)}</bdi>`);
+  const sumY = k => fmtCurs(bills.filter(d => d.kind === k && curOk(d) && d.amount != null && docDay(d).startsWith(y)).reduce((m, d) => addTo(m, d.currency || DEF_CUR, +d.amount), {}), `<bdi class="num">${fmtN(0, cur)}</bdi>`);
   return `
   <div class="crumbs"><button data-nav="props">${T("عقاراتي")}</button><span>›</span>${p ? `<button data-pp="${p.id}">${esc(p.name)}</button><span>›</span>` : ''}<span>${esc(u.name)}</span></div>
   <div class="h-sec"><h1>${esc(u.name)}</h1>${can('props') ? `<button class="btn small" data-act="editu">${T("تعديل الوحدة")}</button>` : ''}</div>

@@ -92,6 +92,28 @@ ok "نسخة احتياطية قبل التحديث ($(docker exec dbtest du -h 
 
 # 4) تطبيق 5.3
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
+# 5.3.5: لقطة كاملة على 5.3.4 (كل الأعمدة المالية والربط والملف) ثم ترقية 5.3.4 ← 5.3.5 ومقارنة سطر سطر
+FCOLS="id,amount,paid_amount,balance_due,rounding_amount,net_amount,vat_amount,currency,currency_confirmed,reviewed,review_reasons,pay_role,prepaid_ref,orig_created_at,linked_id,link_note,link_issue,category_id,image_path,img_hash"
+FSNAP() { Q -c "create schema if not exists mt" -c "drop table if exists mt.snap_$1" -c "create table mt.snap_$1 as select $FCOLS from public.documents" -c "drop table if exists mt.keys_$1" -c "create table mt.keys_$1 as select workspace_id, key, document_id from public.doc_keys"; }
+FDIFF() { Q -c "select coalesce(string_agg(x, ' ; '), '') from (select coalesce(a.id, b.id)::text || ':' || (select string_agg(k, ',') from jsonb_each(to_jsonb(a)) e(k, v) where v is distinct from to_jsonb(b) -> k) as x
+  from mt.snap_$1 a full join (select $FCOLS from public.documents) b on a.id = b.id where a is distinct from b) z"; }
+KDIFF() { Q -c "select count(*) from ((select workspace_id, key, document_id from mt.keys_$1 except select workspace_id, key, document_id from public.doc_keys) union all (select workspace_id, key, document_id from public.doc_keys except select workspace_id, key, document_id from mt.keys_$1)) z"; }
+FSNAP 534
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261229000001_v535.sql
+# التغيير الوحيد المسموح: نص الربط القديم (5.2) اللي يكشف مستند خدمة ثانية يصير عام، والأصل محفوظ حرفياً في v535_link_backup
+NRED=$(Q -c "select count(*) from public.v535_link_backup")
+D534=$(Q -c "select coalesce(string_agg(d.id::text || ':' || (select string_agg(k, ',') from jsonb_each(to_jsonb(a)) e(k, v) where v is distinct from to_jsonb(b) -> k), ' ; '), '')
+  from mt.snap_534 a join (select $FCOLS from public.documents) b on a.id = b.id join public.documents d on d.id = a.id left join public.documents l on l.id = d.linked_id left join public.v535_link_backup k on k.document_id = a.id
+  where a is distinct from b and not (
+    (to_jsonb(a) - 'link_note' - 'link_issue') = (to_jsonb(b) - 'link_note' - 'link_issue') and k.document_id is not null
+    and k.link_note is not distinct from a.link_note and k.link_issue is not distinct from a.link_issue
+    and (b.link_note is not distinct from a.link_note or b.link_note = 'مربوط بـ' || public.kind_ar(l.kind))
+    and (b.link_issue is not distinct from a.link_issue or b.link_issue = 'ربطته بعقد حسب اسم المستأجر، تأكد منه'))")
+NCH=$(Q -c "select count(*) from mt.snap_534 a join (select $FCOLS from public.documents) b on a.id = b.id where a is distinct from b")
+[ -z "$D534" ] && [ "$(KDIFF 534)" = "0" ] && [ "$(Q -c "select count(*) from mt.snap_534")" = "$(Q -c "select count(*) from public.documents")" ] || fail "ترقية 5.3.4 ← 5.3.5 غيّرت بيانات غير نص الربط: $D534"
+ok "ترقية 5.3.4 ← 5.3.5: $NCH مستند تغيّر فيه نص الربط القديم بس (يكشف مستأجر/عقد لموظف خدمة ثانية) إلى نص عام، والأصل محفوظ ($NRED سطر في v535_link_backup)؛ ولا مستند انحذف أو انضاف"
+ok "ترقية 5.3.4 ← 5.3.5: كل الأعمدة (المبلغ، المدفوع، المتبقي، التقريب، الصافي، الضريبة، العملة وتأكيدها، المراجعة وأسبابها، دور الدفع، المرجع المسبق، تاريخ الإنشاء الأصلي، الربط ونصوصه، التصنيف، الملف وبصمته) ومفاتيح التكرار بدون أي تغيير"
+
 [ "$(DH)" = "$D0" ] || fail "التحديث غيّر بيانات المستندات"
 ok "التحديث ما غيّر ولا مستند (نفس البصمة)"
 [ "$(Q -c "select count(*) from public.documents")" = "$N0" ] || fail "العدد تغيّر"
@@ -125,6 +147,8 @@ psql $H -U postgres -d postgres -qc "alter table public.documents disable trigge
 TRG() { Q -c "select string_agg(tgname || '=' || tgenabled::text, ',' order by tgname) from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal"; }
 # 5) تراجع كامل بعد كتابة بيانات 5.3 (ينفّذه postgres: مالك الجداول بدون صلاحية superuser)
 [ "$(Q -c "select rolsuper from pg_roles where rolname = current_user")" = "f" ] || fail "التراجع لازم يتجرب بدور مو superuser"
+FSNAP c1
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/rollback/20261229000001_v535_down.sql
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -f supabase/rollback/20261226000001_v53_down.sql
 ok "التراجع اشتغل بدور مالك الجداول بدون superuser (postgres)، و DISABLE TRIGGER USER مسموح للمالك"
 
@@ -151,6 +175,25 @@ RR=$(AS $B "select count(*) from public.v53_rollback_report" 2>&1 || true)
 R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "insert into public.documents (workspace_id, kind, doc_no, party, amount) select '$W1', 'invoice', 'INV-1', 'مورد ثاني', amount from public.documents where doc_no = 'INV-1' and workspace_id = '$W1'" 2>&1 || true)
 [[ "$R" == *PT409* ]] || fail "سلوك التكرار القديم ما رجع ($R)"
 ok "سلوك 5.2 رجع (نفس الرقم والمبلغ من مورد ثاني ينرفض مثل قبل)"
+# 5.3.5: رسالة التكرار بعد التراجع ما تكشف مستند في خدمة ما يشوفها الموظف (لا رقمه ولا مبلغه ولا معرّفه في DETAIL)
+DSTAFF=44444444-4444-4444-4444-444444444444
+psql $H -U supabase_admin -d postgres -qc "insert into auth.users (id, email, aud, role) values ('$DSTAFF','d@t.om','authenticated','authenticated') on conflict do nothing" \
+  -c "insert into public.members (workspace_id, user_id, role, perms) values ('$W1', '$DSTAFF', 'editor', '{\"services\":[\"utilities\"],\"upload\":true,\"edit\":true}') on conflict do nothing" \
+  >/dev/null
+# فاتورة (خدمة الفواتير، محجوبة عن موظف الكهرباء) يرفعها المالك على 5.2 بصورة لها بصمة
+psql $H -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "insert into public.documents (workspace_id, kind, doc_no, party, amount, img_hash) values ('$W1', 'invoice', 'MT-SECRET-77', 'مورد محجوب', 777.125, 'mt-hidden-hash')" >/dev/null
+HID=$(Q -c "select id || ' ' || doc_no || ' ' || amount from public.documents where img_hash = 'mt-hidden-hash'")
+R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "set role authenticated" -c "select set_config('request.jwt.claims', '{\"sub\":\"$DSTAFF\",\"role\":\"authenticated\"}', false)" -c "insert into public.documents (workspace_id, kind, account_no, bill_month, amount, img_hash) values ('$W1', 'electricity', 'MT-E', '2026-01-01', 1, 'mt-hidden-hash')" 2>&1 || true)
+set -- $HID
+[[ "$R" == *PT409* ]] && [[ "$R" != *"$1"* ]] && [[ "$R" != *"$2"* ]] && [[ "$R" != *DETAIL* ]] || fail "رسالة التكرار بعد التراجع تكشف مستند محجوب ($R)"
+ok "بعد التراجع: موظف الكهرباء يرفع صورة مكررة لفاتورة محجوبة عنه → رفض «مكرر» برسالة عامة، بدون رقمها ($2) ولا مبلغها ولا معرّفها (DETAIL)"
+R=$(psql $H -U postgres -d postgres -qAt -v VERBOSITY=verbose -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"authenticated\"}', false)" -c "insert into public.documents (workspace_id, kind, doc_no, party, amount, img_hash) values ('$W1', 'invoice', 'MT-OWN', 'x', 1, 'mt-hidden-hash')" 2>&1 || true)
+[[ "$R" == *PT409* ]] && [[ "$R" == *DETAIL* ]] || fail "المالك ما وصلته رسالة 5.2 الكاملة ($R)"
+ok "المالك (يشوف المستند) يوصله رد 5.2 الكامل مثل قبل (التطبيق يفتح المستند الموجود من DETAIL)"
+psql $H -U supabase_admin -d postgres -qc "delete from public.members where user_id = '$DSTAFF'" -c "delete from public.documents where img_hash = 'mt-hidden-hash'" >/dev/null
+LC=$(AS $C "select count(*) from public.v53_limited_52" 2>&1); LA=$(AS $A "select count(*) from public.v53_limited_52" 2>&1)
+[ "$LC" = "0" ] && [ "$LA" -ge 1 ] || fail "قائمة المحدود: الموظف $LC والمالك $LA"
+ok "قائمة «تقارير 5.2 محدودة»: الموظف المحدود ما يشوف سطور مستندات محجوبة عنه ($LC)، والمالك يشوفها ($LA)"
 PERM "التراجع"
 # 5.3.4: تقارير 5.2 نفسها بصلاحية المستخدم بعد التراجع (المالك، الموظف المحدود، ومساحة ثانية)
 LEDGER_CHECK() {
@@ -189,6 +232,12 @@ ok "المستخدم راجع مستند معلّم وهو على 5.2 (NEW-UNC)"
 
 # 6) تطبيق 5.3 مرة ثانية بعد التراجع
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261229000001_v535.sql
+# 5.3.5: بعد الدورة 5.2 ← 5.3.5: كل الأعمدة رجعت مثل ما كانت قبل التراجع، ما عدا المستندات اللي عدّلناها عمداً وهي على 5.2
+DC1=$(FDIFF c1 | tr ';' '\n' | grep -v "^ *$(Q -c "select id from public.documents where doc_no = 'NEW-UNC'"):reviewed\(,review_reasons\)\?$" | tr -d ' ' | tr '\n' ' ' || true)
+[ -z "${DC1// /}" ] && [ "$(KDIFF c1)" = "0" ] || fail "الدورة الأولى 5.3.5 ← 5.2 ← 5.3.5 غيّرت: $DC1"
+ok "دورة 5.3.5 ← 5.2 ← 5.3.5 (1): كل الأعمدة المالية والربط والملف ومفاتيح التكرار مطابقة، والفرق الوحيد مراجعة NEW-UNC اللي سويناها على 5.2"
+
 [ "$(DH)" = "$D1" ] && [ "$(Q -c "select count(*) from public.documents")" = "$N1" ] || fail "التطبيق الثاني غيّر البيانات"
 [ "$(Q -c "select count(*) from public.documents where '$LIM' = any (review_reasons)")" = "0" ] || fail "علامة 5.2 باقية بعد إعادة الترقية"
 [ "$(Q -c "select string_agg(doc_no || ':' || reviewed, ',' order by doc_no) from public.documents where doc_no in ('NEW-CN', 'NEW-UNC')")" = "NEW-CN:false,NEW-UNC:true" ] || fail "حالة المراجعة بعد إعادة الترقية"
@@ -212,6 +261,8 @@ AU "update public.documents set currency_confirmed = true where doc_no = 'NEW-UN
 AU "update public.documents set reviewed = true where doc_no = 'NEW-CN'"
 FULL() { Q -c "select md5(string_agg(t::text, '|' order by t.id)) from public.documents t"; }
 F2=$(FULL); K2=$(KH); N2=$(Q -c "select count(*) from public.documents")
+FSNAP c2
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/rollback/20261229000001_v535_down.sql
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -f supabase/rollback/20261226000001_v53_down.sql
 LEDGER_CHECK 2
 L2=$(Q -c "select string_agg(d.doc_no, ',' order by d.doc_no) from public.v53_limited_52 l join public.documents d on d.id = l.document_id")
@@ -226,6 +277,10 @@ C1=$(Q -c "select string_agg(note || '=' || coalesce(key, ''), ' ; ' order by no
 ok "تقرير منفصل لكل دورة — الدورة 1: $C1 — الدورة 2: $C2"
 [[ "$(TRG)" == *"documents_activity=D"* ]] || fail "حالة المشغلات في الدورة 2"
 psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
+psql $H -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261229000001_v535.sql
+DC2=$(FDIFF c2)
+echo "  فروق الدورة 2 (متوقعة من تعديلات بين الدورتين): ${DC2:-لا شي}"
+
 [ "$(FULL)" = "$F2" ] && [ "$(KH)" = "$K2" ] && [ "$(Q -c "select count(*) from public.documents")" = "$N2" ] || fail "إعادة الترقية الثانية ما رجعت كل حقول 5.3 ($(Q -c "select string_agg(doc_no || ':' || reviewed || ':' || array_to_string(review_reasons, '/'), ',') from public.documents where doc_no like 'NEW-%'"))"
 ok "إعادة الترقية الثانية: كل حقل في كل مستند (الروابط، الأصول، العملة، المراجعة وأسبابها) ومفاتيح التكرار بنفس البصمة قبل الدورة 2 بالضبط"
 psql $H -U postgres -d postgres -qc "alter table public.documents enable trigger documents_activity"
@@ -303,6 +358,7 @@ Q2() { psql $H2 -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
 [ "$(Q2 -c "select md5(string_agg(workspace_id || key || document_id, '|' order by workspace_id, key)) from public.doc_keys")" = "$K0" ] || fail "مفاتيح 5.2 بعد الاسترجاع ما تطابق"
 ok "استرجاع نسخة 5.2 في قاعدة نظيفة: $N0 مستند ومفاتيحها بنفس البصمة"
 psql $H2 -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261226000001_v53.sql
+psql $H2 -U postgres -v ON_ERROR_STOP=1 -q -1 -f supabase/migrations/20261229000001_v535.sql
 INV2_R=$(Q2 -c "select count(*) from public.doc_keys where key like 'inv2|%'")
 CONF_R=$(Q2 -c "select count(*) from public.v53_key_report where note = 'conflict'")
 [ "$INV2_R" = "$INV2_FIRST" ] && [ "$CONF_R" = "2" ] || fail "مفاتيح inv2 بعد ترقية النسخة المسترجعة: $INV2_R/$INV2_FIRST، تعارضات $CONF_R"
@@ -312,4 +368,5 @@ VIS=$(psql $H2 -U postgres -d postgres -qAt -c "begin" -c "set local role authen
 [ "$VIS" = "0" ] || fail "عزل المساحات بعد الاسترجاع"
 ok "عزل المساحات سليم في القاعدة المسترجعة"
 docker rm -f dbrestore >/dev/null 2>&1 || true
+Q -c "drop schema if exists mt cascade"
 echo MIGRATION_TEST_PASSED
