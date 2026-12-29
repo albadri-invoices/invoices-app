@@ -1,0 +1,17 @@
+  insert 10k (db): 24833 ms
+ok   10,000 documents in the workspace (10000)
+  home (reload → hero): 3269 ms
+ok   home totals per currency equal the database ledger at 10k docs: {"OMR":"84,967.000","AED":"40,916.00","USD":"42,569.00"}
+ok   home loads in under 8 s with 10k docs
+  documents list: 151 ms
+  search: 288 ms
+ok   search finds one document among 10k
+  VAT center (year): 978 ms
+ok   VAT center net OMR VAT for the year matches the database (54758.25 = 54758.250)
+  Excel export (year): 2819 ms
+ok   Excel documents sheet has every document of the year (9908 = 9908)
+  full backup (10k): 12898 ms
+ok   backup has exactly 10,000 unique documents (10000)
+ok   no page errors: 
+
+8 passed, 0 failed

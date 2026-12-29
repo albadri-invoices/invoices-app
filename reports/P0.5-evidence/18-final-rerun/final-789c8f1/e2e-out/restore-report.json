@@ -1,0 +1,38 @@
+{
+ "ok": true,
+ "writes": 111,
+ "errors": [],
+ "reconciled": [],
+ "retried_network": 0,
+ "source_workspace": {
+  "id": "9e843605-c82a-4196-a966-fcc3c51f9ffb",
+  "name": "عقارات العائلة"
+ },
+ "complete_backup": true,
+ "scope": "workspace",
+ "counts_backup": {
+  "documents": 69,
+  "properties": 2,
+  "units": 3,
+  "services": 2,
+  "files": 33,
+  "files_missing": 0
+ },
+ "prechecks": "passed",
+ "journal": "/tmp/claude-0/s/873934335712/scratchpad/rerun/e2e-out/daftar-2026-12-29.zip.restore-journal.jsonl",
+ "workspace_id": "19aadb31-6ea6-4925-807e-377055d930ed",
+ "counts_restored": {
+  "documents": 69,
+  "properties": 2,
+  "units": 3,
+  "services": 2,
+  "files_uploaded": 33,
+  "files_verified": 33
+ },
+ "fields_checked": 3036,
+ "field_differences": 0,
+ "link_differences": 0,
+ "partial": false,
+ "restore_id": "9a9465a5-ece4-4e99-bc36-d7afbca6eab0",
+ "workspace_name": "مسترجعة"
+}

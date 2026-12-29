@@ -1,0 +1,41 @@
+psql:tests/rent_reference.sql:18: NOTICE:  ok - آلياً: سند بعد الإلغاء ما ينخصم بدون تأكيد، يطلب مراجعة (السلوك القديم محفوظ)
+psql:tests/rent_reference.sql:19: NOTICE:  ok - قبل التأكيد: ولا شي موزع
+psql:tests/rent_reference.sql:22: NOTICE:  ok - بعد اختيار الوحدة: السند انربط بالعقد
+Output format is unaligned.
+Output format is aligned.
+psql:tests/rent_reference.sql:33: NOTICE:  ok - يناير = 100
+ ok 
+----
+ 
+(1 row)
+
+psql:tests/rent_reference.sql:34: NOTICE:  ok - فبراير = 0 (متأخر)
+ ok 
+----
+ 
+(1 row)
+
+psql:tests/rent_reference.sql:35: NOTICE:  ok - مارس وأبريل ملغاة = 0
+ ok 
+----
+ 
+(1 row)
+
+psql:tests/rent_reference.sql:36: NOTICE:  ok - الموزع = المدفوع = 100 (ولا يتكرر)
+ ok 
+----
+ 
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+psql:tests/rent_reference.sql:43: NOTICE:  ok - عقدين محتملين وبدون رقم عقد: ما ينربط، يطلب اختيار
+ ok 
+----
+ 
+(1 row)
+
+DO
+ROLLBACK
+RENT_REFERENCE_DONE

@@ -1,0 +1,60 @@
+running 3 tests from ./whatsapp_p05_test.ts
+واتساب: فشل رفع الأصل = ولا مستند، والرد خطأ (مو «انحفظ») ... FAILED (4ms)
+واتساب: فشل تسجيل المستند (مثلاً مكرر) = الملف المرفوع ينحذف ... FAILED (29ms)
+واتساب: النجاح = الأصل مرفوع قبل المستند، ومسار المستند هو نفس الملف ... FAILED (788µs)
+
+ ERRORS 
+
+واتساب: فشل رفع الأصل = ولا مستند، والرد خطأ (مو «انحفظ») => ./whatsapp_p05_test.ts:19:6
+error: TypeError: admin.from(...).update is not a function
+  if (up.error) await admin.from("documents").update({ image_path: null }).eq("id", id);
+                                              ^
+    at saveDoc (file:///home/user/invoices-app/daftar/supabase/functions/whatsapp/save.ts:9:47)
+    at async file:///home/user/invoices-app/daftar/tests/whatsapp_p05_test.ts:21:13
+
+واتساب: فشل تسجيل المستند (مثلاً مكرر) = الملف المرفوع ينحذف => ./whatsapp_p05_test.ts:26:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+    [
++     "upload",
+      "insert",
++     "remove",
+    ]
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/whatsapp_p05_test.ts:31:3
+
+واتساب: النجاح = الأصل مرفوع قبل المستند، ومسار المستند هو نفس الملف => ./whatsapp_p05_test.ts:33:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+    [
+-     "insert",
+      "upload",
++     "insert",
+    ]
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/whatsapp_p05_test.ts:37:3
+
+ FAILURES 
+
+واتساب: فشل رفع الأصل = ولا مستند، والرد خطأ (مو «انحفظ») => ./whatsapp_p05_test.ts:19:6
+واتساب: فشل تسجيل المستند (مثلاً مكرر) = الملف المرفوع ينحذف => ./whatsapp_p05_test.ts:26:6
+واتساب: النجاح = الأصل مرفوع قبل المستند، ومسار المستند هو نفس الملف => ./whatsapp_p05_test.ts:33:6
+
+FAILED | 0 passed | 3 failed (42ms)
+
+error: Test failed
+exit=1

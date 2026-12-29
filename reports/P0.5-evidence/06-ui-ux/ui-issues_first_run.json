@@ -1,0 +1,518 @@
+[
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 102x30",
+  "sel": "button[data-act=\"rev\"]",
+  "dev": "mobile",
+  "label": "1 تحتاج مراجعة"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 226x30",
+  "sel": "button[data-act=\"rev\"][data-unconf=\"\"]",
+  "dev": "mobile",
+  "label": "1 عملتها غير مؤكدة (ما دخلت المجاميع)"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 46x30",
+  "sel": "button[data-kind=\"all\"]",
+  "dev": "mobile",
+  "label": "الكل"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 53x30",
+  "sel": "button[data-kind=\"invoice\"]",
+  "dev": "mobile",
+  "label": "فاتورة"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 53x30",
+  "sel": "button[data-kind=\"electricity\"]",
+  "dev": "mobile",
+  "label": "كهرباء"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 40x30",
+  "sel": "button[data-kind=\"water\"]",
+  "dev": "mobile",
+  "label": "ماء"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 88x30",
+  "sel": "button[data-kind=\"receipt\"]",
+  "dev": "mobile",
+  "label": "سند / إيصال"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 71x30",
+  "sel": "button[data-kind=\"lease\"]",
+  "dev": "mobile",
+  "label": "عقد إيجار"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 70x30",
+  "sel": "button[data-kind=\"lease_cancel\"]",
+  "dev": "mobile",
+  "label": "إلغاء عقد"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 72x30",
+  "sel": "button[data-kind=\"warr\"]",
+  "dev": "mobile",
+  "label": "الضمانات"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 91x30",
+  "sel": "button[data-act=\"review\"]",
+  "dev": "mobile",
+  "label": "تحتاج مراجعة"
+ },
+ {
+  "sev": "LOW",
+  "v": "props",
+  "msg": "منطقة لمس صغيرة 55x30",
+  "sel": "button[data-year=\"2026\"]",
+  "dev": "mobile",
+  "label": "2026"
+ },
+ {
+  "sev": "LOW",
+  "v": "props",
+  "msg": "منطقة لمس صغيرة 84x30",
+  "sel": "button[data-year=\"all\"]",
+  "dev": "mobile",
+  "label": "كل السنوات"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 46x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "عقاراتي"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 55x30",
+  "sel": "button[data-year=\"2026\"]",
+  "dev": "mobile",
+  "label": "2026"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 84x30",
+  "sel": "button[data-year=\"all\"]",
+  "dev": "mobile",
+  "label": "كل السنوات"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 46x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "عقاراتي"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 81x22",
+  "sel": "button[data-pp=\"b59799f1-ca21-405c-9571-17bccd34be5f\"]",
+  "dev": "mobile",
+  "label": "عمارة الواجهة"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 206x30",
+  "sel": "button[data-ex=\"كم صرفت على الكهرباء هذي السنة؟\"]",
+  "dev": "mobile",
+  "label": "كم صرفت على الكهرباء هذي السنة؟"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 117x30",
+  "sel": "button[data-ex=\"مين متأخر بالإيجار؟\"]",
+  "dev": "mobile",
+  "label": "مين متأخر بالإيجار؟"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 198x30",
+  "sel": "button[data-ex=\"كم دخل الإيجار في 2025 لكل عقار؟\"]",
+  "dev": "mobile",
+  "label": "كم دخل الإيجار في 2025 لكل عقار؟"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 139x30",
+  "sel": "button[data-ex=\"أكثر مورد صرفت عنده؟\"]",
+  "dev": "mobile",
+  "label": "أكثر مورد صرفت عنده؟"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 154x30",
+  "sel": "button[data-ex=\"أي ضمانات بتنتهي قريب؟\"]",
+  "dev": "mobile",
+  "label": "أي ضمانات بتنتهي قريب؟"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 117x30",
+  "sel": "button[data-act=\"rev\"]",
+  "dev": "mobile",
+  "label": "1 Needs review"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 299x30",
+  "sel": "button[data-act=\"rev\"][data-unconf=\"\"]",
+  "dev": "mobile",
+  "label": "1 with an unconfirmed currency (not in totals)"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 40x30",
+  "sel": "button[data-kind=\"all\"]",
+  "dev": "mobile",
+  "label": "All"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 69x30",
+  "sel": "button[data-kind=\"invoice\"]",
+  "dev": "mobile",
+  "label": "Invoice"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 85x30",
+  "sel": "button[data-kind=\"electricity\"]",
+  "dev": "mobile",
+  "label": "Electricity"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 60x30",
+  "sel": "button[data-kind=\"water\"]",
+  "dev": "mobile",
+  "label": "Water"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 128x30",
+  "sel": "button[data-kind=\"receipt\"]",
+  "dev": "mobile",
+  "label": "Voucher / receipt"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 117x30",
+  "sel": "button[data-kind=\"lease\"]",
+  "dev": "mobile",
+  "label": "Rental contract"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 118x30",
+  "sel": "button[data-kind=\"lease_cancel\"]",
+  "dev": "mobile",
+  "label": "Cancel contract"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 90x30",
+  "sel": "button[data-kind=\"warr\"]",
+  "dev": "mobile",
+  "label": "Warranties"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 106x30",
+  "sel": "button[data-act=\"review\"]",
+  "dev": "mobile",
+  "label": "Needs review"
+ },
+ {
+  "sev": "LOW",
+  "v": "props",
+  "msg": "منطقة لمس صغيرة 55x30",
+  "sel": "button[data-year=\"2026\"]",
+  "dev": "mobile",
+  "label": "2026"
+ },
+ {
+  "sev": "LOW",
+  "v": "props",
+  "msg": "منطقة لمس صغيرة 76x30",
+  "sel": "button[data-year=\"all\"]",
+  "dev": "mobile",
+  "label": "All years"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 95x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "My properties"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 55x30",
+  "sel": "button[data-year=\"2026\"]",
+  "dev": "mobile",
+  "label": "2026"
+ },
+ {
+  "sev": "LOW",
+  "v": "prop",
+  "msg": "منطقة لمس صغيرة 76x30",
+  "sel": "button[data-year=\"all\"]",
+  "dev": "mobile",
+  "label": "All years"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 95x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "My properties"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 81x22",
+  "sel": "button[data-pp=\"b59799f1-ca21-405c-9571-17bccd34be5f\"]",
+  "dev": "mobile",
+  "label": "عمارة الواجهة"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 302x30",
+  "sel": "button[data-ex=\"How much did I spend on electricity this year?\"]",
+  "dev": "mobile",
+  "label": "How much did I spend on electricity this year?"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 139x30",
+  "sel": "button[data-ex=\"Who's late on rent?\"]",
+  "dev": "mobile",
+  "label": "Who's late on rent?"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 270x30",
+  "sel": "button[data-ex=\"Which vendor did I spend the most with?\"]",
+  "dev": "mobile",
+  "label": "Which vendor did I spend the most with?"
+ },
+ {
+  "sev": "LOW",
+  "v": "ask",
+  "msg": "منطقة لمس صغيرة 205x30",
+  "sel": "button[data-ex=\"Any warranties expiring soon?\"]",
+  "dev": "mobile",
+  "label": "Any warranties expiring soon?"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 320x568 ar:  ",
+  "dev": "320x568"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 360x800 ar:  ",
+  "dev": "360x800"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 375x667 ar:  ",
+  "dev": "375x667"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 390x844 ar:  ",
+  "dev": "390x844"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 393x852 ar:  ",
+  "dev": "393x852"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 412x915 ar:  ",
+  "dev": "412x915"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 430x932 ar:  ",
+  "dev": "430x932"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 768x1024 ar:  ",
+  "dev": "768x1024"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1024x768 ar:  ",
+  "dev": "1024x768"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1280x720 ar:  ",
+  "dev": "1280x720"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1366x768 ar:  ",
+  "dev": "1366x768"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1440x900 ar:  ",
+  "dev": "1440x900"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1920x1080 ar:  ",
+  "dev": "1920x1080"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 320x568 en:  ",
+  "dev": "320x568"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 360x800 en:  ",
+  "dev": "360x800"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 375x667 en:  ",
+  "dev": "375x667"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 390x844 en:  ",
+  "dev": "390x844"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 393x852 en:  ",
+  "dev": "393x852"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 412x915 en:  ",
+  "dev": "412x915"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 430x932 en:  ",
+  "dev": "430x932"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 768x1024 en:  ",
+  "dev": "768x1024"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1024x768 en:  ",
+  "dev": "1024x768"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1280x720 en:  ",
+  "dev": "1280x720"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1366x768 en:  ",
+  "dev": "1366x768"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1440x900 en:  ",
+  "dev": "1440x900"
+ },
+ {
+  "sev": "MEDIUM",
+  "v": "vat",
+  "msg": "مقاس 1920x1080 en:  ",
+  "dev": "1920x1080"
+ }
+]

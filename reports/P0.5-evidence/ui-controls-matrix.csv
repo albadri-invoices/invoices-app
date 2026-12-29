@@ -1,0 +1,572 @@
+﻿Page,Element,Selector,Action,Expected Result,Actual Result,Role,Device,Status,Evidence,Fix Reference,Note
+home,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,105.500ر.ع,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 تحتاج مراجعة,"button[data-act=""rev""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 عملتها غير مؤكدة (ما دخلت المجاميع),"button[data-act=""rev""][data-unconf=""""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,✦ اسأل Bills Center «كم دفعت كهرباء على العمارة في 2025؟»,"button[data-nav=""ask""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,تعديل,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الفواتير والمشتريات 105.500 ر.ع 2 هذا الشهر,"button[data-tile=""svc:invoices""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الكهرباء والماء 1 مستند,"button[data-tile=""svc:utilities""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,العقارات والإيجارات 1 مستند,"button[data-tile=""svc:rentals""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,السندات والإيصالات 1 مستند,"button[data-tile=""svc:receipts""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,الضمانات 1 مستند,"button[data-tile=""svc:warranties""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,أضف خدمة,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,"! إيجار متأخر: مستأجر 11 شهور · المتبقي 1,650.000 ر.ع · من 0","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""][data-al=""rent_late""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,⏳ عقد ينتهي بعد 2 يوم مستأجر · ينتهي 31/12/2026 · عمارة الوا,"button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""][data-al=""lease_ending""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,إخفاء التنبيه,"button[data-dis=""lease_ending|c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,كل الحركات,"button[data-nav=""live""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,عضو أضاف ضمان ثلاجة · الحين,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,عضو أضاف سند / إيصال سند قبض · الحين 150.000ر.ع,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,"عضو أضاف عقد إيجار عقد إيجار · الحين 1,800.000ر.ع","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,عضو أضاف كهرباء الكهرباء · الحين 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,عضو أضاف فاتورة Supplier EN · الحين 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,عضو أضاف فاتورة مورد طويل الاسم جداً للتجربة شركة المنتجات و,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+home,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-home.png,,
+live,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,عضو أضاف ضمان ثلاجة · قبل 1 د,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,عضو أضاف سند / إيصال سند قبض · قبل 1 د 150.000ر.ع,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,"عضو أضاف عقد إيجار عقد إيجار · قبل 1 د 1,800.000ر.ع","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,عضو أضاف كهرباء الكهرباء · قبل 1 د 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,عضو أضاف فاتورة Supplier EN · قبل 1 د 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,عضو أضاف فاتورة مورد طويل الاسم جداً للتجربة شركة المنتجات و,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,
+live,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,إدخال يدوي,"button[data-act=""manual""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,ابحث: رقم، اسم، حساب، مستأجر…,#q,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,الكل,"button[data-kind=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,فاتورة,"button[data-kind=""invoice""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,كهرباء,"button[data-kind=""electricity""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,ماء,"button[data-kind=""water""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,سند / إيصال,"button[data-kind=""receipt""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,عقد إيجار,"button[data-kind=""lease""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,إلغاء عقد,"button[data-kind=""lease_cancel""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,الضمانات,"button[data-kind=""warr""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,تحتاج مراجعة,"button[data-act=""review""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,فاتورة فاتورة 11/12/2026 مراجعة عملة غير مؤكدة 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,فاتورة فاتورة 10/12/2026 105.500ر.ع,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,كهرباء كهرباء نوفمبر 2026 · عمارة الواجهة – شقة 1 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,ثلاجة ضمان 01/06/2026 —ر.ع,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,سند / إيصال سند / إيصال 05/01/2026 · عمارة الواجهة – شقة 1 د,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,"عقد إيجار عقد إيجار 01/01/2026 · عمارة الواجهة – شقة 1 1,800","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+docs,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+docs,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-docs.png,,
+upload,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,
+upload,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,
+upload,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+upload,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-upload.png,,
+props,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+props,عقار جديد,"button[data-act=""addp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+props,كل السنوات,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+props,عمارة الواجهة 1 وحدة 1 متأخر صافي 2026: 127.700,"button[data-prop=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+props,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+props,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-props.png,,
+prop,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,تعديل,"button[data-act=""editp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,وحدة,"button[data-act=""addu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,كل السنوات,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,150.000 الدخل 22.300 المصاريف 127.700 الصافي,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,ملخص عملة وحدة: الضغط يبدّل العملة لما فيه أكثر من عملة، وهنا عملة وحدة
+prop,شقة 1 المستأجر: مستأجر متأخر 11 فواتير 2026: 22.300 ر.ع صافي,"button[data-unit=""accc8ec5-0a62-4a35-bc2a-de3939664546""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+prop,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-prop.png,,
+unit,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,عمارة الواجهة,"button[data-pp=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,تعديل الوحدة,"button[data-act=""editu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,العقد,"button[data-open=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,كل مستندات الوحدة,"button[data-act=""alldocs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,كهرباء كهرباء نوفمبر 2026 · عمارة الواجهة – شقة 1 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,سند / إيصال سند / إيصال 05/01/2026 · عمارة الواجهة – شقة 1 د,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+unit,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-unit.png,,
+ask,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,كم صرفت على الكهرباء هذي السنة؟,"button[data-ex=""كم صرفت على الكهرباء هذي السنة؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,مين متأخر بالإيجار؟,"button[data-ex=""مين متأخر بالإيجار؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,كم دخل الإيجار في 2025 لكل عقار؟,"button[data-ex=""كم دخل الإيجار في 2025 لكل عقار؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,أكثر مورد صرفت عنده؟,"button[data-ex=""أكثر مورد صرفت عنده؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,أي ضمانات بتنتهي قريب؟,"button[data-ex=""أي ضمانات بتنتهي قريب؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,اكتب سؤالك…,#askq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,اسأل,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+ask,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-ask.png,,
+export,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,2026 كل السنوات,#ey,select,ينفذ وظيفته بدون أخطاء,خيارات: 2,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,
+export,تنزيل ملف Excel,"button[data-act=""xlsx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.xlsx,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,
+export,افتح مركز الضريبة,"button[data-nav=""vat""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,تنزيل CSV,"button[data-act=""csv""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.csv,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,
+export,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,
+export,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,
+export,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,التقارير,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,شهر,"button[data-vm=""m""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,ربع سنة,"button[data-vm=""q""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,سنة,"button[data-vm=""y""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,فترة,"button[data-vm=""c""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,2026,#vy,select,ينفذ وظيفته بدون أخطاء,خيارات: 1,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,Q1 Q2 Q3 Q4,#vq,select,ينفذ وظيفته بدون أخطاء,خيارات: 4,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,المورد، الرقم الضريبي، رقم الفاتورة,#vsq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,Excel,"button[data-act=""vatx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: vat-2026-10-01_2026-12-31.xlsx,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,10/12/2026 مورد طويل الاسم جداً للتجربة شركة المنتجات والخدم,"tr[data-open=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""][data-no=""UI-1""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+vat,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-vat.png,,
+more,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+more,تغيير الاسم,"button[data-act=""rename""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,يفتح نافذة prompt، والفحص الآلي يسكرها بدون تغيير
+more,تعديل وإضافة,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,موظف جديد,"button[data-act=""addstaff""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,مساحة جديدة,"button[data-act=""newws""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,مساحة فحص الواجهة مالك · 6 مستند · 1 مراجعة · 1 تنبيه · آخر,"button[data-ws=""b5e5fada-0b57-44c9-a9fa-c66761327e79""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,زر المساحة الحالية نفسها، فطبيعي ما يتغير شي
+more,مفتاح الدولة,#wacc,select,ينفذ وظيفته بدون أخطاء,خيارات: 14,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,9xxxxxxx,#waph,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,ربط الرقم,button,click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,اختر أساسية,"button[data-upg=""basic""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,اختر مكاتب,"button[data-upg=""office""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,نسخة كاملة مع الصور,"button[data-act=""backup""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026-12-29.zip,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,تسجيل خروج من كل الأجهزة,"button[data-act=""signoutall""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/ar,SKIP,,,
+more,سياسة الخصوصية كاملة,a,link,الرابط يشتغل,HTTP 200,owner,mobile/ar,PASS,,,
+more,حذف حسابي نهائياً,"button[data-act=""delacc""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/ar,SKIP,,,
+more,الكل,"button[data-nav=""faq""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,طريقة التثبيت,"button[data-act=""install""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/ar,SKIP,,,
+more,تصدير للمحاسب,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,🌐 العربية,"button[data-act=""lang""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,💱 OMR,"button[data-act=""cur""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,📅 التاريخ الهجري: مخفي,"button[data-act=""hijri""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,📊 لوحة المدير,"button[data-nav=""admin""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,المظهر: تلقائي,"button[data-act=""theme""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,تسجيل خروج,"button[data-act=""logout""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/ar,SKIP,,,
+more,الخصوصية,a,link,الرابط يشتغل,HTTP 200,owner,mobile/ar,PASS,,,
+more,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,
+more,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,
+faq,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,
+faq,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,
+faq,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,
+faq,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-faq.png,,
+admin,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,تحديث,"button[data-act=""adrefresh""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,تحديث البيانات: نفس البيانات ترجع، فطبيعي ما يتغير شي
+admin,Supabase Free,"input[name=""plan""][type=text]",click,موجود,اختفى بعد إعادة فتح الشاشة,owner,mobile/ar,PASS,,,حقل بدون حفظ: القيمة ترجع لما تنعاد الشاشة بدون ضغط حفظ (السلوك المتوقع)
+admin,500,"input[name=""db""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,1024,"input[name=""st""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,50000,"input[name=""us""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,حفظ,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+admin,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/ar,PASS,screens/mobile-ar-admin.png,,
+home,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,105.500ر.ع,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 تحتاج مراجعة,"button[data-act=""rev""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 عملتها غير مؤكدة (ما دخلت المجاميع),"button[data-act=""rev""][data-unconf=""""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,✦ اسأل Bills Center «كم دفعت كهرباء على العمارة في 2025؟»,"button[data-nav=""ask""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,تعديل,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الفواتير والمشتريات 105.500 ر.ع 2 هذا الشهر,"button[data-tile=""svc:invoices""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الكهرباء والماء 1 مستند,"button[data-tile=""svc:utilities""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,العقارات والإيجارات 1 مستند,"button[data-tile=""svc:rentals""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,السندات والإيصالات 1 مستند,"button[data-tile=""svc:receipts""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,الضمانات 1 مستند,"button[data-tile=""svc:warranties""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,أضف خدمة,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,"! إيجار متأخر: مستأجر 11 شهور · المتبقي 1,650.000 ر.ع · من 0","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""][data-al=""rent_late""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,كل الحركات,"button[data-nav=""live""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,عضو أضاف ضمان ثلاجة · قبل 9 د,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,عضو أضاف سند / إيصال سند قبض · قبل 9 د 150.000ر.ع,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,"عضو أضاف عقد إيجار عقد إيجار · قبل 9 د 1,800.000ر.ع","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,عضو أضاف كهرباء الكهرباء · قبل 9 د 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,عضو أضاف فاتورة Supplier EN · قبل 9 د 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,عضو أضاف فاتورة مورد طويل الاسم جداً للتجربة شركة المنتجات و,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+home,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-home.png,,
+live,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,عضو أضاف ضمان ثلاجة · قبل 10 د,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,عضو أضاف سند / إيصال سند قبض · قبل 10 د 150.000ر.ع,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,"عضو أضاف عقد إيجار عقد إيجار · قبل 10 د 1,800.000ر.ع","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,عضو أضاف كهرباء الكهرباء · قبل 10 د 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,عضو أضاف فاتورة Supplier EN · قبل 10 د 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,عضو أضاف فاتورة مورد طويل الاسم جداً للتجربة شركة المنتجات و,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,
+live,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,إدخال يدوي,"button[data-act=""manual""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,ابحث: رقم، اسم، حساب، مستأجر…,#q,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,الكل,"button[data-kind=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,فاتورة,"button[data-kind=""invoice""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,كهرباء,"button[data-kind=""electricity""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,ماء,"button[data-kind=""water""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,سند / إيصال,"button[data-kind=""receipt""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,عقد إيجار,"button[data-kind=""lease""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,إلغاء عقد,"button[data-kind=""lease_cancel""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,الضمانات,"button[data-kind=""warr""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,تحتاج مراجعة,"button[data-act=""review""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,فاتورة فاتورة 11/12/2026 مراجعة عملة غير مؤكدة 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,فاتورة فاتورة 10/12/2026 105.500ر.ع,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,كهرباء كهرباء نوفمبر 2026 · عمارة الواجهة – شقة 1 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,ثلاجة ضمان 01/06/2026 —ر.ع,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,سند / إيصال سند / إيصال 05/01/2026 · عمارة الواجهة – شقة 1 د,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,"عقد إيجار عقد إيجار 01/01/2026 · عمارة الواجهة – شقة 1 1,800","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+docs,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,
+docs,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,
+upload,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,
+upload,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,
+upload,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,
+props,عقار جديد,"button[data-act=""addp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,
+props,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,كل السنوات,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,عمارة الواجهة 1 وحدة 1 متأخر صافي 2026: 127.700,"button[data-prop=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+props,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,تعديل,"button[data-act=""editp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,وحدة,"button[data-act=""addu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,كل السنوات,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,150.000 الدخل 22.300 المصاريف 127.700 الصافي,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,ملخص عملة وحدة: الضغط يبدّل العملة لما فيه أكثر من عملة، وهنا عملة وحدة
+prop,شقة 1 المستأجر: مستأجر متأخر 11 فواتير 2026: 22.300 ر.ع صافي,"button[data-unit=""accc8ec5-0a62-4a35-bc2a-de3939664546""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,
+prop,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,عمارة الواجهة,"button[data-pp=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,تعديل الوحدة,"button[data-act=""editu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,
+unit,العقد,"button[data-open=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,كل مستندات الوحدة,"button[data-act=""alldocs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,
+unit,كهرباء كهرباء نوفمبر 2026 · عمارة الواجهة – شقة 1 22.300ر.ع,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,سند / إيصال سند / إيصال 05/01/2026 · عمارة الواجهة – شقة 1 د,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,
+unit,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,
+unit,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-unit.png,,
+ask,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,كم صرفت على الكهرباء هذي السنة؟,"button[data-ex=""كم صرفت على الكهرباء هذي السنة؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,مين متأخر بالإيجار؟,"button[data-ex=""مين متأخر بالإيجار؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,كم دخل الإيجار في 2025 لكل عقار؟,"button[data-ex=""كم دخل الإيجار في 2025 لكل عقار؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,أكثر مورد صرفت عنده؟,"button[data-ex=""أكثر مورد صرفت عنده؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,أي ضمانات بتنتهي قريب؟,"button[data-ex=""أي ضمانات بتنتهي قريب؟""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,اكتب سؤالك…,#askq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,اسأل,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+ask,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-ask.png,,
+export,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,2026 كل السنوات,#ey,select,ينفذ وظيفته بدون أخطاء,خيارات: 2,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,تنزيل ملف Excel,"button[data-act=""xlsx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.xlsx,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,افتح مركز الضريبة,"button[data-nav=""vat""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,تنزيل CSV,"button[data-act=""csv""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.csv,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+export,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-export.png,,
+vat,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,التقارير,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,شهر,"button[data-vm=""m""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,ربع سنة,"button[data-vm=""q""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,سنة,"button[data-vm=""y""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,فترة,"button[data-vm=""c""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,2026,#vy,select,ينفذ وظيفته بدون أخطاء,خيارات: 1,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,Q1 Q2 Q3 Q4,#vq,select,ينفذ وظيفته بدون أخطاء,خيارات: 4,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,المورد، الرقم الضريبي، رقم الفاتورة,#vsq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,Excel,"button[data-act=""vatx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: vat-2026-10-01_2026-12-31.xlsx,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,10/12/2026 مورد طويل الاسم جداً للتجربة شركة المنتجات والخدم,"tr[data-open=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""][data-no=""UI-1""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+vat,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-vat.png,,
+more,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+more,تغيير الاسم,"button[data-act=""rename""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,يفتح نافذة prompt، والفحص الآلي يسكرها بدون تغيير
+more,تعديل وإضافة,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,موظف جديد,"button[data-act=""addstaff""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,مساحة جديدة,"button[data-act=""newws""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,مساحة فحص الواجهة مالك · 6 مستند · 1 مراجعة · 1 تنبيه · آخر,"button[data-ws=""b5e5fada-0b57-44c9-a9fa-c66761327e79""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,زر المساحة الحالية نفسها، فطبيعي ما يتغير شي
+more,مفتاح الدولة,#wacc,select,ينفذ وظيفته بدون أخطاء,خيارات: 14,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,9xxxxxxx,#waph,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,ربط الرقم,button,click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,الرقم فاضي: يطلع تنبيه toast «اكتب رقم الواتساب صحيح» (مفحوص في الكود app.js waf.onsubmit)، والفحص الآلي ما يلتقط toast
+more,اختر أساسية,"button[data-upg=""basic""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,اختر مكاتب,"button[data-upg=""office""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,نسخة كاملة مع الصور,"button[data-act=""backup""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026-12-29.zip,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,تسجيل خروج من كل الأجهزة,"button[data-act=""signoutall""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,desktop/ar,SKIP,,,
+more,سياسة الخصوصية كاملة,a,link,الرابط يشتغل,HTTP 200,owner,desktop/ar,PASS,,,
+more,حذف حسابي نهائياً,"button[data-act=""delacc""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,desktop/ar,SKIP,,,
+more,الكل,"button[data-nav=""faq""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,طريقة التثبيت,"button[data-act=""install""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,desktop/ar,SKIP,,,
+more,تصدير للمحاسب,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,🌐 العربية,"button[data-act=""lang""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,💱 OMR,"button[data-act=""cur""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,📅 التاريخ الهجري: مخفي,"button[data-act=""hijri""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,📊 لوحة المدير,"button[data-nav=""admin""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,المظهر: تلقائي,"button[data-act=""theme""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,تسجيل خروج,"button[data-act=""logout""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,desktop/ar,SKIP,,,
+more,الخصوصية,a,link,الرابط يشتغل,HTTP 200,owner,desktop/ar,PASS,,,
+more,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,
+more,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-more.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+faq,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,
+faq,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,
+faq,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-faq.png,,
+admin,الحساب,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,تحديث,"button[data-act=""adrefresh""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,تحديث البيانات: نفس البيانات ترجع، فطبيعي ما يتغير شي
+admin,Supabase Free,"input[name=""plan""][type=text]",click,موجود,اختفى بعد إعادة فتح الشاشة,owner,desktop/ar,PASS,,,حقل بدون حفظ: القيمة ترجع لما تنعاد الشاشة بدون ضغط حفظ (السلوك المتوقع)
+admin,500,"input[name=""db""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,1024,"input[name=""st""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,50000,"input[name=""us""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,حفظ,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,الرئيسية,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,المستندات 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,رفع مستندات,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,عقاراتي,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,
+admin,الإعدادات,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,desktop/ar,PASS,screens/desktop-ar-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,105.500OMR,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 Needs review,"button[data-act=""rev""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,1 with an unconfirmed currency (not in totals),"button[data-act=""rev""][data-unconf=""""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,"✦ Ask Bills Center ""How much did I pay for electricity on th","button[data-nav=""ask""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Edit,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Invoices & purchases 105.500 OMR 2 This month,"button[data-tile=""svc:invoices""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Electricity & water 1 Document,"button[data-tile=""svc:utilities""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Properties & rentals 1 Document,"button[data-tile=""svc:rentals""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Vouchers & receipts 1 Document,"button[data-tile=""svc:receipts""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Warranties 1 Document,"button[data-tile=""svc:warranties""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Add a service,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,"! Overdue rent: مستأجر 11 Months · Remaining 1,650.000 OMR ·","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""][data-al=""rent_late""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,All activity,"button[data-nav=""live""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Member Added Warranty ثلاجة · 18 min ago,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Member Added Voucher / receipt سند قبض · 18 min ago 150.000O,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,"Member Added Rental contract عقد إيجار · 18 min ago 1,800.00","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Member Added Electricity الكهرباء · 18 min ago 22.300OMR,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Member Added Invoice Supplier EN · 18 min ago 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Member Added Invoice مورد طويل الاسم جداً للتجربة شركة المنت,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+home,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-home.png,,
+home,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-home.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,Member Added Warranty ثلاجة · 19 min ago,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,Member Added Voucher / receipt سند قبض · 19 min ago 150.000O,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,"Member Added Rental contract عقد إيجار · 19 min ago 1,800.00","button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,Member Added Electricity الكهرباء · 19 min ago 22.300OMR,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,Member Added Invoice Supplier EN · 19 min ago 300.00$,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,Member Added Invoice مورد طويل الاسم جداً للتجربة شركة المنت,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-live.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+live,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+live,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-live.png,,
+docs,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Manual entry,"button[data-act=""manual""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,"Search: number, name, account, tenant…",#q,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,All,"button[data-kind=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Invoice,"button[data-kind=""invoice""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Electricity,"button[data-kind=""electricity""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Water,"button[data-kind=""water""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Voucher / receipt,"button[data-kind=""receipt""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Rental contract,"button[data-kind=""lease""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Cancel contract,"button[data-kind=""lease_cancel""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Warranties,"button[data-kind=""warr""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Needs review,"button[data-act=""review""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Invoice Invoice 11/12/2026 Review Unconfirmed currency 300.0,"button[data-doc=""bdd0c69f-35b9-4b7b-ab8a-7582915e261c""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Invoice Invoice 10/12/2026 105.500OMR,"button[data-doc=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Electricity Electricity November 2026 · عمارة الواجهة – شقة,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,ثلاجة Warranty 01/06/2026 —OMR,"button[data-doc=""022ba633-78a2-4a08-aa0e-06ec567e17dc""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Voucher / receipt Voucher / receipt 05/01/2026 · عمارة الواج,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Rental contract Rental contract 01/01/2026 · عمارة الواجهة –,"button[data-doc=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+docs,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-docs.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+docs,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-docs.png,,
+docs,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-docs.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+upload,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-upload.png,,
+upload,"input[data-up=""""]","input[data-up=""""]",file,ينفذ وظيفته بدون أخطاء,حقل ملف (ينفحص في الطابور والرفع),owner,mobile/en,PASS,screens/mobile-en-upload.png,,
+upload,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-upload.png,,
+upload,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-upload.png,,
+upload,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-upload.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+upload,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-upload.png,,
+upload,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-upload.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-props.png,,
+props,New property,"button[data-act=""addp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-props.png,,
+props,All years,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-props.png,,
+props,عمارة الواجهة 1 Unit 1 Overdue Net 2026: 127.700,"button[data-prop=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-props.png,,
+props,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-props.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+props,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-props.png,,
+prop,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,Edit,"button[data-act=""editp""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,Unit,"button[data-act=""addu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,2026,"button[data-year=""2026""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,All years,"button[data-year=""all""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,150.000 Income 22.300 Expenses 127.700 Net,"div[data-cur=""OMR""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,شقة 1 Tenant: مستأجر Overdue 11 Invoices 2026: 22.300 OMR Un,"button[data-unit=""accc8ec5-0a62-4a35-bc2a-de3939664546""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+prop,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-prop.png,,
+prop,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-prop.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-unit.png,,
+unit,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,عمارة الواجهة,"button[data-pp=""4c330171-8aba-4c44-b7d7-2232d395f981""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Edit unit,"button[data-act=""editu""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-unit.png,,
+unit,Contract,"button[data-open=""c29393ee-bd44-4ba3-9d48-bbb1dad5bee6""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-unit.png,,
+unit,All unit documents,"button[data-act=""alldocs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Electricity Electricity November 2026 · عمارة الواجهة – شقة,"button[data-doc=""f5f9dca3-9d13-4cc0-a8a5-2980aa6a20c3""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Voucher / receipt Voucher / receipt 05/01/2026 · عمارة الواج,"button[data-doc=""85494220-ef00-477a-ac82-63acc13fad71""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-unit.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+unit,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-unit.png,,
+ask,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,How much did I spend on electricity this year?,"button[data-ex=""How much did I spend on electricity this year?""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Who's late on rent?,"button[data-ex=""Who's late on rent?""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,How much rental income did each property bring in during 202,"button[data-ex=""How much rental income did each property bring in during 2025?""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Which vendor did I spend the most with?,"button[data-ex=""Which vendor did I spend the most with?""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Any warranties expiring soon?,"button[data-ex=""Any warranties expiring soon?""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Type your question…,#askq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Ask,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+ask,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-ask.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+ask,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-ask.png,,
+export,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,2026 All years,#ey,select,ينفذ وظيفته بدون أخطاء,خيارات: 2,owner,mobile/en,PASS,screens/mobile-en-export.png,,
+export,Download file Excel,"button[data-act=""xlsx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.xlsx,owner,mobile/en,PASS,screens/mobile-en-export.png,,
+export,Open VAT center,"button[data-nav=""vat""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,Download CSV,"button[data-act=""csv""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026.csv,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+export,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-export.png,,
+export,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-export.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Reports,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Month,"button[data-vm=""m""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Quarter,"button[data-vm=""q""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,Year,"button[data-vm=""y""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,Period,"button[data-vm=""c""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,2026,#vy,select,ينفذ وظيفته بدون أخطاء,خيارات: 1,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,Q1 Q2 Q3 Q4,#vq,select,ينفذ وظيفته بدون أخطاء,خيارات: 4,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,"Supplier, VAT number, invoice number",#vsq,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Excel,"button[data-act=""vatx""]",click,ينفذ وظيفته بدون أخطاء,تحميل: vat-2026-10-01_2026-12-31.xlsx,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,10/12/2026 مورد طويل الاسم جداً للتجربة شركة المنتجات والخدم,"tr[data-open=""c10151e6-1625-4cfb-bd31-25dcfa6aeb1a""][data-no=""UI-1""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-vat.png,,
+vat,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+vat,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-vat.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Rename,"button[data-act=""rename""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Edit and add,"button[data-act=""svcedit""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,New staff member,"button[data-act=""addstaff""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,New workspace,"button[data-act=""newws""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,مساحة فحص الواجهة Owner · 6 Document · 1 Review · 1 Alert ·,"button[data-ws=""b5e5fada-0b57-44c9-a9fa-c66761327e79""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Country code,#wacc,select,ينفذ وظيفته بدون أخطاء,خيارات: 14,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,#waph,#waph,type,ينفذ وظيفته بدون أخطاء,القيمة: اختبار ١٢٣,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,Link number,button,click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Choose Basic,"button[data-upg=""basic""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,Choose Offices,"button[data-upg=""office""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Full copy with photos,"button[data-act=""backup""]",click,ينفذ وظيفته بدون أخطاء,تحميل: daftar-2026-12-29.zip,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Log out from all devices,"button[data-act=""signoutall""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/en,SKIP,,,
+more,Full Privacy Policy,a,link,الرابط يشتغل,HTTP 200,owner,mobile/en,PASS,,,
+more,Permanently delete my account,"button[data-act=""delacc""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/en,SKIP,,,
+more,All,"button[data-nav=""faq""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Installation method,"button[data-act=""install""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/en,SKIP,,,
+more,Export for accountant,"button[data-nav=""export""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,🌐 English,"button[data-act=""lang""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,💱 USD,"button[data-act=""cur""]",click,ينفذ وظيفته بدون أخطاء,نافذة انفتحت — تسكر,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,📅 Hijri date: Hidden,"button[data-act=""hijri""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,📊 Admin dashboard,"button[data-nav=""admin""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: ?,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,Appearance: Automatic,"button[data-act=""theme""]",click,ينفذ وظيفته بدون أخطاء,المحتوى تغيّر,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,Log out,"button[data-act=""logout""]",click,ينفحص لحاله (خروج/حذف),مؤجل للفحص الخاص,owner,mobile/en,SKIP,,,
+more,Privacy,a,link,الرابط يشتغل,HTTP 200,owner,mobile/en,PASS,,,
+more,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-more.png,,
+more,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-more.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-more.png,,زر الشاشة نفسها (المستخدم فيها أصلاً)، فطبيعي ما يتغير شي
+faq,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-faq.png,,
+faq,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-faq.png,,
+faq,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+faq,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-faq.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,Account,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,Update,"button[data-act=""adrefresh""]",click,ينفذ وظيفته بدون أخطاء,ولا تغيير ظاهر,owner,mobile/en,PASS,screens/mobile-en-admin.png,,تحديث البيانات: نفس البيانات ترجع، فطبيعي ما يتغير شي
+admin,Supabase Free,"input[name=""plan""][type=text]",click,موجود,اختفى بعد إعادة فتح الشاشة,owner,mobile/en,PASS,,,حقل بدون حفظ: القيمة ترجع لما تنعاد الشاشة بدون ضغط حفظ (السلوك المتوقع)
+admin,500,"input[name=""db""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,1024,"input[name=""st""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,50000,"input[name=""us""][type=number]",type,ينفذ وظيفته بدون أخطاء,القيمة: 12.5,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,Save,button,click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,Home,"button[data-nav=""home""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: home,owner,mobile/en,PASS,screens/mobile-en-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,Documents 1,"button[data-nav=""docs""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: docs,owner,mobile/en,PASS,screens/mobile-en-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+admin,Upload documents,"button[data-nav=""upload""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: upload,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,My properties,"button[data-nav=""props""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: props,owner,mobile/en,PASS,screens/mobile-en-admin.png,,
+admin,Settings,"button[data-nav=""more""]",click,ينفذ وظيفته بدون أخطاء,الشاشة: more,owner,mobile/en,PASS,screens/mobile-en-admin.png,,خطأ اتصال Realtime من بيئة الاختبار (ما فيها خادم Realtime)، مو من التطبيق
+more,تسجيل الخروج,[data-act=logout],click,يرجع لشاشة الدخول,رجع لشاشة الدخول,owner,mobile/ar,PASS,,,
+login,بريد غير صحيح,#em,type+submit,ينرفض قبل الإرسال,المتصفح رفضه,زائر,mobile/ar,PASS,screens/mobile-ar-login.png,,

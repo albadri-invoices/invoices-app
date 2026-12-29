@@ -1,0 +1,80 @@
+{
+ "case": "عقد يناير–أبريل 100 شهرياً، إلغاء أول مارس 2026، دفعة واحدة 100 بتاريخ 2026-04-05",
+ "expected_independent": {
+  "2026-01": 100,
+  "2026-02": 0,
+  "2026-03": 0,
+  "2026-04": 0,
+  "total_paid": 100,
+  "total_allocated": 100,
+  "how": "حساب يدوي مستقل: الشهور المستحقة قبل الإلغاء يناير وفبراير (200). الدفعة 100 تروح للأقدم (يناير). مارس وأبريل ملغاة فمستحقها 0"
+ },
+ "flow": "السند ينقرأ بدون وحدة، الربط الآلي يطلب مراجعة (تاريخ بعد الإلغاء)، والمستخدم يختار الوحدة",
+ "on_5.3.4": {
+  "lease": "R-P05 Jan–Apr 100/month, cancelled 2026-03-01",
+  "payment": "100 on 2026-04-05",
+  "schedule": [
+   {
+    "month": "2026-01",
+    "due": 100.0,
+    "allocated": 0.0,
+    "status": "late"
+   },
+   {
+    "month": "2026-02",
+    "due": 100.0,
+    "allocated": 0.0,
+    "status": "late"
+   },
+   {
+    "month": "2026-03",
+    "due": 0,
+    "allocated": 0.0,
+    "status": "cancelled"
+   },
+   {
+    "month": "2026-04",
+    "due": 0,
+    "allocated": 0.0,
+    "status": "cancelled"
+   }
+  ],
+  "total_paid": 100.0,
+  "total_allocated": 0.0
+ },
+ "on_5.3.5": {
+  "lease": "R-P05 Jan–Apr 100/month, cancelled 2026-03-01",
+  "payment": "100 on 2026-04-05",
+  "schedule": [
+   {
+    "month": "2026-01",
+    "due": 100.0,
+    "allocated": 100.0,
+    "status": "paid"
+   },
+   {
+    "month": "2026-02",
+    "due": 100.0,
+    "allocated": 0.0,
+    "status": "late"
+   },
+   {
+    "month": "2026-03",
+    "due": 0,
+    "allocated": 0.0,
+    "status": "cancelled"
+   },
+   {
+    "month": "2026-04",
+    "due": 0,
+    "allocated": 0.0,
+    "status": "cancelled"
+   }
+  ],
+  "total_paid": 100.0,
+  "total_allocated": 100.0
+ },
+ "match_5.3.5": true,
+ "match_5.3.4": false,
+ "test": "daftar/tests/rent_reference.sql (8 فحوص)"
+}

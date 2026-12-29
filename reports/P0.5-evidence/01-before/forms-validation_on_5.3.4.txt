@@ -1,0 +1,16 @@
+ok   الدخول / البريد / (فارغ): ما انرسل (المتصفح رفض)
+ok   الدخول / البريد / abc: مرفوض
+ok   الدخول / الرمز / 000000 (غلط): ما دخل: غير صحيح أو انتهت صلاحيته
+ok   إنشاء مساحة / الاسم / (مسافات بس): ما انشأت
+ok   إنشاء مساحة / الاسم / 200 حرف: 80 حرف
+ok   مستند يدوي / المبلغ / ١٢٫٥٠٠ (أرقام عربية): 12.5
+ok   مستند يدوي / المبلغ / 1,234.5: 1234.5
+FAIL مستند يدوي / المبلغ / abc: انحفظ بمبلغ null بدون أي تنبيه
+ok   مستند يدوي / الجهة / <img src=x onerror=alert(1)>: محفوظ: 1، ظاهر كنص في الرئيسية: true، عناصر img مزروعة: 0، نوافذ alert: 0
+FAIL مستند يدوي / الجهة / 3000 حرف: ما انحفظ: new row for relation "documents" violates check constraint "documents_party_check"
+FAIL مستند يدوي / حدود الطول / (فحص الحقول): party:- doc_no:- doc_date:- net_amount:- vat_amount:- amount:- vat_no:- inv_paid:- prepaid_ref:- rounding_amount:- balance_due:- due_date:- warranty_until:- description:- note:500
+ok   مستند يدوي / المبلغ / -5: انحفظ -5
+ok   عقار جديد / الاسم / (فارغ): ما انحفظ
+ok   دعوة موظف / البريد / not-an-email: مرفوض
+ok   عام / أخطاء الصفحة / (كل الجولة): صفر
+FORMS pass=12 fail=3

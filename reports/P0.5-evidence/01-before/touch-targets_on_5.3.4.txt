@@ -1,0 +1,26 @@
+home: 1 مستند 30px
+home: 1 تحتاج مراجعة 30px
+home: 1 عملتها غير مؤكدة (ما دخلت ال 30px
+home: 1 وحدة 30px
+docs: الكل 30px
+docs: فاتورة 30px
+docs: كهرباء 30px
+docs: ماء 30px
+docs: سند / إيصال 30px
+docs: عقد إيجار 30px
+docs: إلغاء عقد 30px
+docs: الضمانات 30px
+docs: تحتاج مراجعة 30px
+props: 2026 30px
+props: كل السنوات 30px
+prop: عقاراتي 22px
+prop: 2026 30px
+prop: كل السنوات 30px
+unit: عقاراتي 22px
+unit: عمارة 22px
+ask: كم صرفت على الكهرباء هذي السنة 30px
+ask: مين متأخر بالإيجار؟ 30px
+ask: كم دخل الإيجار في 2025 لكل عقا 30px
+ask: أكثر مورد صرفت عنده؟ 30px
+ask: أي ضمانات بتنتهي قريب؟ 30px
+TOUCH_TARGETS checked=25 small=25

@@ -1,0 +1,11 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.count: Target page, context or browser has been closed
+    at audit (/tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/ui_audit.mjs:104:27)
+    at async file:///tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/ui_audit.mjs:194:12 {
+  log: []
+}
+
+Node.js v22.23.5

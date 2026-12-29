@@ -1,0 +1,42 @@
+ok   two workspaces, a second member who can upload, and a limited staff member
+ok   old-version pending file with no owner is NOT uploaded as the first member who signs in (not uploaded)
+ok   it is quarantined: only a count is shown, no file name or picture, with a way to re-select or delete it
+ok   moved out of the store 5.2 reads into a separate quarantine with its identity and SHA-256 (old [], quarantine 1)
+ok   still not uploaded automatically for the owner either (nobody can prove whose it is)
+ok   re-selecting the same original recovers it: saved once, with its original identity, as the person who chose it (1 / same-id:owner)
+ok   and it leaves the quarantine
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/members?select=role%2Cperms&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9&user_id=e net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/categories?select=id%2Cname%2Cicon%2Ckeywords%2Ccreated_at&workspace_id=eq.6dd39347-b2a2-4 net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/activity?select=*&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9&order=at.desc&limit net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/documents?select=id%2Cworkspace_id%2Cimg_hash%2Ckind%2Cdirection%2Cdirection_manual%2Cdoc_ net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/properties?select=*&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9&order=name.asc net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/units?select=*&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9&order=name.asc net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/alerts?select=*&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9 net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+DBG_REQFAIL http://127.0.0.1:8090/rest/v1/usage_monthly?select=scans&workspace_id=eq.6dd39347-b2a2-4d49-b04d-da6c99bb7dc9&month=eq.2 net::ERR_INTERNET_DISCONNECTED
+DBG_CONSOLE Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+ok   a new pending file is stored with its owner in the new queue, not in the store that 5.2 would read and upload as anyone
+DBG_BODY "\n\n  \n    \n    \n    \n    \n    \n    \n    \n    \n    \n    \n    \n    \n    \n    \n  \n\n\n\n    \n    Bills Centerنظام إدارة الفواتير\n    فواتيرك وعقود الإيجار في مكان واحد، مرتبة حسب كل عقار.\n    \n      بريدك الإلكتروني\n        \n      أرسل لي رمز الدخول\n      بنرسل لك رمز من 6 أرقام على بريدك. ما تحتاج كلمة مرور.أول 14 يوم مجاناً بكل الميزات.\n    اكتب البريد بشكل صحيح\n    وش هو Bills Center؟ · الأسعار · أسئلة شائعة · الخصوصية · 🌐 العربية\nتم حفظ 1 مستند\n<p style=\"padding:24px;font-family:Tahoma\">هذا التطبيق يحتاج JavaScript.</p>\n\n\n\n\n\n\nT.ready(function () { var s = document.createElement('script'); s.src "
+DBG_LERR اكتب البريد بشكل صحيح
+DBG_ERRORS []
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.fill: Timeout 8000ms exceeded.
+Call log:
+[2m  - waiting for locator('#code')[22m
+
+    at login (/tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/_dbg_session.mjs:37:158)
+    at async file:///tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/_dbg_session.mjs:138:1 {
+  log: [ "  - waiting for locator('#code')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5

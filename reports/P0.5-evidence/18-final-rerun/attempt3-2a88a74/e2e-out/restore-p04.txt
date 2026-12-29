@@ -1,0 +1,19 @@
+backup: 69 docs, 33 files, ZIP methods [0] (0=stored, 8=deflate)
+ok   real deflate ZIP restores and verifies ({"name":"عقارات العائلة (مسترجعة)","d":69,"u":3,"p":2,"c":2,"f":33})
+ok   lost response after a successful document insert: reconciled by id, no duplicate ({"name":"عقارات العائلة (مسترجعة)","d":69,"u":3,"p":2,"c":2,"f":33}, reconciled ["documents:2c4bdcea-a4df-4b18-be6b-7bde3fabb964"])
+ok   lost response on workspace creation: found by its unique temp name, only one workspace created (+1)
+ok   connection dropped during file upload (before and after arrival): retried safely, files exact and verified ({"name":"عقارات العائلة (مسترجعة)","d":69,"u":3,"p":2,"c":2,"f":33})
+ok   connection dropped during verification: retried, verified, final name only after (عقارات العائلة (مسترجعة))
+ok   full outage mid-restore: stops with exit 4, journal kept, workspace stays «⏳ in progress» (never shown as restored), 4 docs written so far
+ok   a fresh run over an unfinished journal is refused before writing (فيه استرجاع سابق لنفس النسخة ما خلص (/tmp/rp04-K3qNrQ/b5.zip.restore-journal.jsonl): كمّله بـ --resume أو نظّفه بـ --cleanup)
+ok   --resume finishes in the same workspace: exact counts, no duplicates, no new workspace ({"name":"عقارات العائلة (مسترجعة)","d":69,"u":3,"p":2,"c":2,"f":33}, found on resume {"categories":2,"properties":2,"units":3,"documents":4,"files":4})
+ok   resume again after finishing does nothing
+ok   file delete answered 200 but deleted nothing: report says 33 files left (true: 33), workspace not called empty («❌ استرجاع فشل 4c57b3a2 — فيها بقايا (شوف تقرير الاسترجاع)»), cleanup command given
+ok   --cleanup removes the leftovers and only then calls it empty ({"name":"❌ استرجاع فشل 4c57b3a2 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   document delete fails: report says 69 documents left (true: 69) with the error, not called empty
+ok   --cleanup after a failed document delete leaves nothing ({"name":"❌ استرجاع فشل 642687ca (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   record delete answered 200 with nothing deleted: leftovers counted by the tool itself ({"files":0,"documents":0,"units":3,"properties":2,"categories":0}), not called empty
+ok   --cleanup removes them ({"name":"❌ استرجاع فشل c86c6ea9 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   verification failure with a working delete: proven empty, named empty ({"name":"❌ استرجاع فشل 5f936efd (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+
+16 passed, 0 failed

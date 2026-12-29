@@ -1,0 +1,34 @@
+# الأوامر اللي انشغلت في التشغيل النهائي (بالترتيب). C = النسخة النظيفة، R = مجلد المخرجات برا الشجرة
+# git clone --no-local <repo> C && git -C C checkout 789c8f10c41d26284458139b0cfe69f84fd2cb46 && (cd C/daftar/tests/e2e && npm ci)
+
+#!/bin/bash
+# P0.5: تشغيل كل الاختبارات على نسخة نظيفة من الكومِت، والمخرجات خارج الشجرة
+C=$1; R=$2; D=$C/daftar; E2=$D/tests/e2e
+mkdir -p $R; : > $R/exit-codes.txt
+st() { (cd $E2 && ./start.sh > $R/start-$1.log 2>&1); }
+rec() { echo "$1 exit=$2 $(date -u +%H:%M:%S)" >> $R/exit-codes.txt; }
+run() { local n=$1; shift; st $n; (cd $E2 && "$@" > $R/$n.txt 2>&1); rec $n $?; }
+echo "start $(date -u)" >> $R/exit-codes.txt
+st db; (cd $D && ./tests/run-db-tests.sh > $R/db-tests.txt 2>&1); rec db-tests $?
+(cd $D && DB_TEST_INTENTIONAL_FAIL=1 ./tests/run-db-tests.sh > $R/db-intentional-failure.txt 2>&1); rec db-intentional-failure $?
+(cd $D && ./tests/migration-test.sh > $R/migration-test.txt 2>&1); rec migration-test $?
+(cd $D/tests && deno test -A --no-check i18n_test.ts extract_test.ts ask_test.ts whatsapp_test.ts ask_p04_test.ts whatsapp_p05_test.ts > $R/deno-tests.txt 2>&1); rec deno-tests $?
+(cd $D && node tools/version.mjs check > $R/version-check.txt 2>&1); rec version-check $?
+(cd $D && node tools/i18n-coverage.mjs > $R/i18n-coverage.txt 2>&1); rec i18n-coverage $?
+(cd $E2 && node csv_injection.mjs > $R/csv-injection.txt 2>&1); rec csv-injection $?
+run e2e env OUT=$R/e2e-out node e2e.mjs
+run e2e-p04 env OUT=$R/e2e-p04-out node e2e_p04.mjs
+run e2e-session env OUT=$R/e2e-session-out node e2e_p04_session.mjs
+run e2e-p05-queue env OUT=$R/e2e-p05-queue-out node e2e_p05_queue.mjs
+run e2e-p05-accounting env OUT=$R/e2e-p05-accounting-out node e2e_p05_accounting.mjs
+run pwa-https env OUT=$R/pwa-https-out node pwa-https.mjs
+run currency-reference env OUT_JSON=$R/currency-reference.json node currency_reference.mjs
+run i18n-fallback node i18n_fallback.mjs
+run forms-validation env OUT=$R/forms-out node forms_validation.mjs
+run touch-targets node touch_targets.mjs
+run load10k env OUT=$R/load10k-out node load10k.mjs
+run perf-scale env OUT_JSON=$R/performance-results.json node perf_scale.mjs
+run ui-audit env OUT=$R/ui-out node ui_audit.mjs
+(cd $C && git status --porcelain > $R/clean-status-after.txt; git rev-parse HEAD > $R/checkout-sha-after.txt)
+echo "end $(date -u)" >> $R/exit-codes.txt
+echo RERUN_ALL_DONE >> $R/exit-codes.txt

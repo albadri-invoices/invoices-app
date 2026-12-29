@@ -1,0 +1,23 @@
+start Tue Dec 29 19:55:40 UTC 2026
+db-tests exit=0 19:55:59
+db-intentional-failure exit=1 19:56:08
+migration-test exit=0 19:56:38
+deno-tests exit=0 19:56:38
+version-check exit=0 19:56:38
+i18n-coverage exit=0 19:56:38
+csv-injection exit=0 19:56:38
+e2e exit=1 20:10:47
+e2e-p04 exit=0 20:11:56
+e2e-session exit=1 20:12:41
+e2e-p05-queue exit=0 20:14:03
+e2e-p05-accounting exit=0 20:15:13
+pwa-https exit=1 20:17:38
+currency-reference exit=0 20:17:48
+i18n-fallback exit=0 20:17:59
+forms-validation exit=0 20:18:33
+touch-targets exit=0 20:18:50
+load10k exit=0 20:19:42
+perf-scale exit=0 20:22:12
+ui-audit exit=0 20:55:20
+end Tue Dec 29 20:55:20 UTC 2026
+RERUN_ALL_DONE

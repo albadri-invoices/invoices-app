@@ -1,0 +1,59 @@
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:83: NOTICE:  ok - السند انربط بالفاتورة من رقمها
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:84: NOTICE:  ok - الإشعار الدائن انربط بالفاتورة
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:87: NOTICE:  FAIL - الدفتر: فاتورة 105 + سند مربوط 40 + إشعار دائن 10 = مصروف 95 (السند ما ينحسب مرة ثانية)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:88: NOTICE:  FAIL - السند المربوط ما يطلع في الدفتر كمصروف
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:89: NOTICE:  FAIL - تاريخ الإصدار 31 ديسمبر يسبق شهر الخدمة يناير (نفس التطبيق والمساعد)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:90: NOTICE:  ok - شهر بس: تاريخ التقرير = شهر الفاتورة
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:91: NOTICE:  ok - عقد ببداية بس: تاريخ التقرير = البداية
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:92: NOTICE:  ok - فترة الخدمة تبقى محفوظة لحالها
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:101: NOTICE:  FAIL - مسترجع في سنة ثانية: تاريخ الإنشاء الأصلي (2024)، مو تاريخ الاسترجاع
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:102: NOTICE:  FAIL - بدون تاريخ: يوم الإنشاء بتوقيت UTC (31 ديسمبر) حتى لو الجلسة بتوقيت مسقط
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:107: NOTICE:  ok - قبل: الإشعار والفاتورة في نفس الخدمة، فنص الربط فيه رقمها (مسموح)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:111: NOTICE:  ok - الموظف ما يشوف الفاتورة بعد نقلها لتصنيف خاص
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:114: NOTICE:  FAIL - بعد تغيير تصنيف الفاتورة: نص الربط في الإشعار المربوط صار عام (مرتجع للفاتورة INV-SECRET-1)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:115: NOTICE:  ok - والسند المربوط كمان
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:123: NOTICE:  FAIL - تغيير نوع المستند الأب لخدمة ثانية: نص الربط عند الموظف صار عام
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:134: NOTICE:  ok - الترقية رجعت كل المشغلات شغالة مثل قبل
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:135: NOTICE:  FAIL - النص القديم اللي يكشف رقم الفاتورة انمسح: مرتجع للفاتورة INV-SECRET-1 · مورد سري P05
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:136: NOTICE:  FAIL - سبب الربط القديم باسم المستأجر صار عام
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:137: ERROR:  relation "public.v535_link_backup" does not exist
+LINE 1: select pg_temp.chk((select link_note from public.v535_link_b...
+                                                  ^
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:138: NOTICE:  ok - التنظيف ما غيّر المبلغ ولا الربط
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:140: NOTICE:  FAIL - جدول النصوص الأصلية مقفول حتى عن المالك
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:154: NOTICE:  ok - موظف الكهرباء والماء يشوف فواتير الخدمات بس
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:155: NOTICE:  ok - موظف السندات والفواتير ما يشوف الكهرباء ولا العقود
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:156: NOTICE:  ok - موظف الإيجارات يشوف العقود بس
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:157: NOTICE:  ok - موظف التصنيف الخاص يشوف مستندات تصنيفه بس
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:158: NOTICE:  ok - مستخدم مساحة ثانية ما يشوف شي
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:161: NOTICE:  ok - قبل الحذف: العضو يشوف
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:164: NOTICE:  ok - بعد حذفه من المساحة: ولا مستند
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:165: NOTICE:  ok - بعد حذفه: ما يقدر يضيف
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:166: NOTICE:  ok - بعد حذفه: ما يشوف الملفات
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:171: NOTICE:  ok - بعد تقليل الصلاحية: يشوف العقود بس فوراً
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:173: NOTICE:  ok - وبدون صلاحية تعديل: ما يعدّل
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:204: NOTICE:  ok - موظف خدمة ثانية، مستخدم مساحة ثانية، وعضو محذوف: ولا عملية تخزين على أصل الكهرباء (ولا وحدة)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:205: NOTICE:  ok - الملف باقي بعد محاولاتهم
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:211: NOTICE:  ok - موظف الكهرباء والماء (عنده رفع وحذف): كل عمليات التخزين على أصل فاتورته (delete=true,download=true,insert=true,list=true,select=true,update=true,upsert=true)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:215: NOTICE:  FAIL - actor_name ما يرجع أسماء أعضاء مساحة ثانية (مقفولة)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:216: NOTICE:  FAIL - storage_doc_unused ما تجاوب عن مسارات مساحة ثانية
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:219: NOTICE:  ok - كل دالة SECURITY DEFINER فيها search_path ثابت
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:221: NOTICE:  ok - الزائر بدون حساب (anon) ما ينفذ أي دالة SECURITY DEFINER
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:222: NOTICE:  ok - كل الجداول عليها RLS
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:224: NOTICE:  ok - كل العروض (views) بصلاحية المستخدم نفسه
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:228: NOTICE:  ok - سجل النشاط يكتب اسم العضو (الدالة تشتغل داخل الخادم)
+P05_TOTAL 41
+P05_FAILED
+الدفتر: فاتورة 105 + سند مربوط 40 + إشعار دائن 10 = مصروف 95 (السند ما ينحسب مرة ثانية)
+السند المربوط ما يطلع في الدفتر كمصروف
+تاريخ الإصدار 31 ديسمبر يسبق شهر الخدمة يناير (نفس التطبيق والمساعد)
+مسترجع في سنة ثانية: تاريخ الإنشاء الأصلي (2024)، مو تاريخ الاسترجاع
+بدون تاريخ: يوم الإنشاء بتوقيت UTC (31 ديسمبر) حتى لو الجلسة بتوقيت مسقط
+بعد تغيير تصنيف الفاتورة: نص الربط في الإشعار المربوط صار عام (مرتجع للفاتورة INV-SECRET-1)
+تغيير نوع المستند الأب لخدمة ثانية: نص الربط عند الموظف صار عام
+النص القديم اللي يكشف رقم الفاتورة انمسح: مرتجع للفاتورة INV-SECRET-1 · مورد سري P05
+سبب الربط القديم باسم المستأجر صار عام
+جدول النصوص الأصلية مقفول حتى عن المالك
+actor_name ما يرجع أسماء أعضاء مساحة ثانية (مقفولة)
+storage_doc_unused ما تجاوب عن مسارات مساحة ثانية
+psql:/tmp/claude-0/s/873934335712/scratchpad/p05/db_p05_on534.sql:238: ERROR:  division by zero

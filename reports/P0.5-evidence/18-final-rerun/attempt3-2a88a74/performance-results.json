@@ -1,0 +1,80 @@
+{
+ "environment": "حاوية محلية: Postgres 17.11 (supabase/postgres) + PostgREST 12.2 في docker، Chromium headless بمحاكاة Pixel 7. مو جهاز حقيقي ولا شبكة حقيقية",
+ "sizes": [
+  {
+   "size": 100,
+   "documents": 100,
+   "insert_ms": 73,
+   "home_ms": 649,
+   "docs_ms": 79,
+   "search_ms": 65,
+   "rows_rendered": 100,
+   "vat_ms": 707,
+   "xlsx_ms": 732,
+   "db_ledger_ms": 2,
+   "db_rent_schedule_ms": 3,
+   "heap_mb": 22,
+   "page_errors": 0
+  },
+  {
+   "size": 1000,
+   "documents": 1000,
+   "insert_ms": 406,
+   "home_ms": 714,
+   "docs_ms": 123,
+   "search_ms": 68,
+   "rows_rendered": 300,
+   "vat_ms": 455,
+   "xlsx_ms": 802,
+   "db_ledger_ms": 3,
+   "db_rent_schedule_ms": 2,
+   "heap_mb": 43,
+   "page_errors": 0
+  },
+  {
+   "size": 5000,
+   "documents": 5000,
+   "insert_ms": 5495,
+   "home_ms": 1426,
+   "docs_ms": 121,
+   "search_ms": 68,
+   "rows_rendered": 300,
+   "vat_ms": 899,
+   "xlsx_ms": 1549,
+   "db_ledger_ms": 5,
+   "db_rent_schedule_ms": 2,
+   "heap_mb": 73,
+   "page_errors": 0
+  },
+  {
+   "size": 10000,
+   "documents": 10000,
+   "insert_ms": 17734,
+   "home_ms": 3026,
+   "docs_ms": 116,
+   "search_ms": 72,
+   "rows_rendered": 300,
+   "vat_ms": 664,
+   "xlsx_ms": 2819,
+   "db_ledger_ms": 8,
+   "db_rent_schedule_ms": 2,
+   "heap_mb": 242,
+   "page_errors": 0
+  },
+  {
+   "size": 20000,
+   "documents": 20000,
+   "insert_ms": 73949,
+   "home_ms": 10292,
+   "docs_ms": 146,
+   "search_ms": 91,
+   "rows_rendered": 300,
+   "vat_ms": 2327,
+   "xlsx_ms": 11330,
+   "db_ledger_ms": 27,
+   "db_rent_schedule_ms": 3,
+   "heap_mb": 242,
+   "page_errors": 0
+  }
+ ]
+}

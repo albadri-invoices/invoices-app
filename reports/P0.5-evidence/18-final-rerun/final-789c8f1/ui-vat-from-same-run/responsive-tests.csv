@@ -1,0 +1,27 @@
+﻿Lang,Size,View,Dir,Horizontal scroll,Off-screen elements,Clipped text,Page error,Status,Evidence
+ar,320x568,vat,rtl,لا,,,,PASS,screens/resp-ar-320x568-vat.png
+ar,360x800,vat,rtl,لا,,,,PASS,screens/resp-ar-360x800-vat.png
+ar,375x667,vat,rtl,لا,,,,PASS,screens/resp-ar-375x667-vat.png
+ar,390x844,vat,rtl,لا,,,,PASS,screens/resp-ar-390x844-vat.png
+ar,393x852,vat,rtl,لا,,,,PASS,screens/resp-ar-393x852-vat.png
+ar,412x915,vat,rtl,لا,,,,PASS,screens/resp-ar-412x915-vat.png
+ar,430x932,vat,rtl,لا,,,,PASS,screens/resp-ar-430x932-vat.png
+ar,768x1024,vat,rtl,لا,,,,PASS,screens/resp-ar-768x1024-vat.png
+ar,1024x768,vat,rtl,لا,,,,PASS,screens/resp-ar-1024x768-vat.png
+ar,1280x720,vat,rtl,لا,,,,PASS,screens/resp-ar-1280x720-vat.png
+ar,1366x768,vat,rtl,لا,,,,PASS,screens/resp-ar-1366x768-vat.png
+ar,1440x900,vat,rtl,لا,,,,PASS,screens/resp-ar-1440x900-vat.png
+ar,1920x1080,vat,rtl,لا,,,,PASS,screens/resp-ar-1920x1080-vat.png
+en,320x568,vat,ltr,لا,,,,PASS,screens/resp-en-320x568-vat.png
+en,360x800,vat,ltr,لا,,,,PASS,screens/resp-en-360x800-vat.png
+en,375x667,vat,ltr,لا,,,,PASS,screens/resp-en-375x667-vat.png
+en,390x844,vat,ltr,لا,,,,PASS,screens/resp-en-390x844-vat.png
+en,393x852,vat,ltr,لا,,,,PASS,screens/resp-en-393x852-vat.png
+en,412x915,vat,ltr,لا,,,,PASS,screens/resp-en-412x915-vat.png
+en,430x932,vat,ltr,لا,,,,PASS,screens/resp-en-430x932-vat.png
+en,768x1024,vat,ltr,لا,,,,PASS,screens/resp-en-768x1024-vat.png
+en,1024x768,vat,ltr,لا,,,,PASS,screens/resp-en-1024x768-vat.png
+en,1280x720,vat,ltr,لا,,,,PASS,screens/resp-en-1280x720-vat.png
+en,1366x768,vat,ltr,لا,,,,PASS,screens/resp-en-1366x768-vat.png
+en,1440x900,vat,ltr,لا,,,,PASS,screens/resp-en-1440x900-vat.png
+en,1920x1080,vat,ltr,لا,,,,PASS,screens/resp-en-1920x1080-vat.png

@@ -1,0 +1,19 @@
+ok   two workspaces, a second member who can upload, and a limited staff member
+ok   old-version pending file with no owner is NOT uploaded as the first member who signs in (not uploaded)
+ok   it is quarantined: only a count is shown, no file name or picture, with a way to re-select or delete it
+ok   moved out of the store 5.2 reads into a separate quarantine with its identity and SHA-256 (old [], quarantine 1)
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('#code')[22m
+
+    at login (/tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/e2e_p04_session.mjs:34:152)
+    at async file:///tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/e2e_p04_session.mjs:99:1 {
+  log: [ "  - waiting for locator('#code')" ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5

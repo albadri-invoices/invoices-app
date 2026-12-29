@@ -1,0 +1,70 @@
+{
+ "pass": 25,
+ "fail": 0,
+ "rows": [
+  {
+   "currency": "OMR",
+   "iso_minor_units": 3,
+   "app_decimals": 3,
+   "format_1234_5678": "1,234.568",
+   "ledger_sum": "3.130",
+   "expected_sum": 3.13
+  },
+  {
+   "currency": "BHD",
+   "iso_minor_units": 3,
+   "app_decimals": 3,
+   "format_1234_5678": "1,234.568",
+   "ledger_sum": "11.000",
+   "expected_sum": 11
+  },
+  {
+   "currency": "KWD",
+   "iso_minor_units": 3,
+   "app_decimals": 3,
+   "format_1234_5678": "1,234.568",
+   "ledger_sum": "6.667",
+   "expected_sum": 6.667
+  },
+  {
+   "currency": "SAR",
+   "iso_minor_units": 2,
+   "app_decimals": 2,
+   "format_1234_5678": "1,234.57",
+   "ledger_sum": "100.150",
+   "expected_sum": 100.15
+  },
+  {
+   "currency": "AED",
+   "iso_minor_units": 2,
+   "app_decimals": 2,
+   "format_1234_5678": "1,234.57",
+   "ledger_sum": "10.000",
+   "expected_sum": 10
+  },
+  {
+   "currency": "USD",
+   "iso_minor_units": 2,
+   "app_decimals": 2,
+   "format_1234_5678": "1,234.57",
+   "ledger_sum": "0.300",
+   "expected_sum": 0.3
+  },
+  {
+   "currency": "EUR",
+   "iso_minor_units": 2,
+   "app_decimals": 2,
+   "format_1234_5678": "1,234.57",
+   "ledger_sum": "20.000",
+   "expected_sum": 20
+  },
+  {
+   "currency": "JPY",
+   "iso_minor_units": 0,
+   "app_decimals": 0,
+   "format_1234_5678": "1,235",
+   "ledger_sum": "1750.000",
+   "expected_sum": 1750
+  }
+ ]
+}

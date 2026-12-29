@@ -1,0 +1,28 @@
+ok   two workspaces, a second member who can upload, and a limited staff member
+ok   old-version pending file with no owner is NOT uploaded as the first member who signs in (not uploaded)
+ok   it is quarantined: only a count is shown, no file name or picture, with a way to re-select or delete it
+ok   moved out of the store 5.2 reads into a separate quarantine with its identity and SHA-256 (old [], quarantine 1)
+ok   still not uploaded automatically for the owner either (nobody can prove whose it is)
+FAIL re-selecting the same original recovers it: saved once, with its original identity, as the person who chose it (0 / )
+ok   and it leaves the quarantine
+ok   a new pending file is stored with its owner in the new queue, not in the store that 5.2 would read and upload as anyone
+node:internal/deps/undici/undici:15456
+      Error.captureStackTrace(err);
+            ^
+
+TypeError: fetch failed
+    at node:internal/deps/undici/undici:15456:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file:///tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/e2e_p04_session.mjs:127:1 {
+  [cause]: Error: connect ECONNREFUSED 127.0.0.1:8090
+      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+      at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17) {
+    errno: -111,
+    code: 'ECONNREFUSED',
+    syscall: 'connect',
+    address: '127.0.0.1',
+    port: 8090
+  }
+}
+
+Node.js v22.23.5

@@ -1,0 +1,36 @@
+{
+ "controls_total": 571,
+ "controls_by_status": {
+  "PASS": 559,
+  "SKIP": 12
+ },
+ "controls_realtime_env_only": 219,
+ "controls_warn_explained": 23,
+ "responsive_total": 234,
+ "responsive_by_status": {
+  "PASS": 234
+ },
+ "devices": [
+  "desktop/ar",
+  "mobile/ar",
+  "mobile/en"
+ ],
+ "pages": [
+  "admin",
+  "ask",
+  "docs",
+  "export",
+  "faq",
+  "home",
+  "live",
+  "login",
+  "more",
+  "prop",
+  "props",
+  "unit",
+  "upload",
+  "vat"
+ ],
+ "remaining_fail": [],
+ "responsive_fail": []
+}

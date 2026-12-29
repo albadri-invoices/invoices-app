@@ -1,0 +1,5 @@
+controls 571 {"FAIL":197,"PASS":339,"WARN":23,"SKIP":12}
+responsive 234 {"PASS":234}
+page errors 278 console: WebSocket connection to 'ws://127.0.0.1:8090/realtime/v1/websocket?apikey=[LOCAL-TEST-KEY-REDACTED]
+issues 36
+UI_AUDIT_DONE

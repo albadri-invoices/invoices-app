@@ -1,0 +1,7 @@
+789c8f1 Logout: never redraw a login screen the user is typing in; wipe device data before waiting on the server
+2a88a74 Tests: pwa-https expects the current release 5.3.5
+a65fc04 Tests: mock server answers 500 on a failed proxy instead of crashing; fix environment label in perf_scale
+5984e9d Bills Center 5.3.5: P0.5 audit fixes, version bump, new test suites
+e71447f P0.5: unified report date in ledger, re-check links on category/service change, clean legacy link text, close cross-workspace leaks, safer rollback, strict DB test runner
+1149ea1 P0.5: safe queue migration, queue/session isolation, one payment rule for all totals
+18940ec P0.5 (5.3.5) 03.1: restore cleanup/resume never touch a finished or partial restore; journal hash chain bound to restore_id, user, server and ZIP; cleanup deletes only the plan's own rows and files

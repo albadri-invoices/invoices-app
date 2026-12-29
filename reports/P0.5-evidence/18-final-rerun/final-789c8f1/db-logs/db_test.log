@@ -1,0 +1,201 @@
+psql:tests/db_test.sql:37: NOTICE:  ok - علي مالك مساحته
+psql:tests/db_test.sql:43: NOTICE:  ok - سارة تشوف مساحة وحدة فقط
+psql:tests/db_test.sql:46: NOTICE:  ok - أول مساحة تاخذ تجربة 14 يوم بالخطة الاحترافية
+psql:tests/db_test.sql:48: NOTICE:  ok - المساحة الثانية ما تاخذ تجربة
+psql:tests/db_test.sql:52: NOTICE:  ok - بعد التجربة ترجع مجانية
+psql:tests/db_test.sql:58: NOTICE:  ok - علي ما يشوف مستندات سارة
+psql:tests/db_test.sql:59: NOTICE:  ok - علي ما يشوف مساحة سارة
+psql:tests/db_test.sql:60: NOTICE:  ok - علي ما يقدر يضيف في مساحة سارة
+psql:tests/db_test.sql:61: NOTICE:  ok - المالك ما يقدر يغيّر خطته بنفسه
+psql:tests/db_test.sql:63: NOTICE:  ok - المالك يغيّر اسم المساحة
+psql:tests/db_test.sql:68: NOTICE:  ok - شهر الفاتورة يتوحّد لأول الشهر
+psql:tests/db_test.sql:70: NOTICE:  ok - يرفض فاتورة كهرباء لنفس الحساب ونفس الشهر مع السبب
+psql:tests/db_test.sql:72: NOTICE:  ok - يرفض نفس الصورة
+psql:tests/db_test.sql:75: NOTICE:  ok - يرفض فاتورة من نفس المورد بنفس الرقم والمبلغ
+psql:tests/db_test.sql:77: NOTICE:  ok - يقبل نفس الرقم والمبلغ من مورد ثاني
+psql:tests/db_test.sql:79: NOTICE:  ok - يقبل نفس الرقم والمبلغ بعملة ثانية
+psql:tests/db_test.sql:82: NOTICE:  ok - نفس الرقم الضريبي = نفس المورد حتى لو الاسم مكتوب بلغة ثانية
+psql:tests/db_test.sql:84: NOTICE:  ok - الإشعار الدائن بنفس الرقم ما يعتبر تكرار للفاتورة
+psql:tests/db_test.sql:85: NOTICE:  ok - الإشعار الدائن مو دخل نقدي: يبقى في المصاريف
+psql:tests/db_test.sql:86: NOTICE:  ok - الإشعار الدائن ينقص المصاريف في الدفتر (بالسالب)
+psql:tests/db_test.sql:89: NOTICE:  ok - يقبل نفس الرقم بمبلغ مختلف
+psql:tests/db_test.sql:94: NOTICE:  ok - الفاتورة الموجودة انربطت بالشقة من رقم الحساب
+psql:tests/db_test.sql:95: NOTICE:  ok - والعقار انضاف معها
+psql:tests/db_test.sql:100: NOTICE:  ok - السند انربط مؤقتاً بآخر فاتورة لنفس الحساب
+psql:tests/db_test.sql:101: NOTICE:  ok - مع ملاحظة للمراجعة
+psql:tests/db_test.sql:103: NOTICE:  ok - لما وصلت الفاتورة الصحيحة انتقل السند لها
+psql:tests/db_test.sql:104: NOTICE:  ok - وزالت ملاحظة المراجعة
+psql:tests/db_test.sql:105: NOTICE:  ok - سند الفاتورة للعلم فقط
+psql:tests/db_test.sql:111: NOTICE:  ok - العقد: 12 شهر = 2400، والمالك مؤجر، ومو مصروف
+psql:tests/db_test.sql:114: NOTICE:  ok - سند بدون رقم عقد انربط بالمستأجر من الاسم
+psql:tests/db_test.sql:115: NOTICE:  ok - ويحتاج مراجعة لأنه بالاسم
+psql:tests/db_test.sql:116: NOTICE:  ok - سند الإيجار دخل
+psql:tests/db_test.sql:117: NOTICE:  ok - جدول الإيجار: قسطين مدفوعة
+psql:tests/db_test.sql:118: NOTICE:  ok - وعشرة متأخرة
+psql:tests/db_test.sql:122: NOTICE:  ok - الإلغاء انربط بالعقد والشقة
+psql:tests/db_test.sql:123: NOTICE:  ok - ملاحظة الإلغاء فيها المنقضي والمتبقي
+psql:tests/db_test.sql:124: NOTICE:  ok - بعد الإلغاء: المتأخر 4 أقساط فقط
+psql:tests/db_test.sql:125: NOTICE:  ok - و6 أقساط ملغاة
+psql:tests/db_test.sql:126: NOTICE:  ok - تنبيه الإيجار المتأخر
+psql:tests/db_test.sql:127: NOTICE:  ok - يرفض تكرار الإلغاء
+psql:tests/db_test.sql:131: NOTICE:  ok - تنبيه: كهرباء نوفمبر أعلى 71٪ من السنة الماضية
+psql:tests/db_test.sql:134: NOTICE:  ok - تنبيه: عقد ينتهي بعد 20 يوم
+psql:tests/db_test.sql:135: NOTICE:  ok - عقد بدون وحدة = المالك مستأجر
+psql:tests/db_test.sql:138: NOTICE:  ok - الدخل = سندات الإيجار 400
+psql:tests/db_test.sql:142: NOTICE:  ok - سارة ما تقدر تربط مستند بوحدة علي
+psql:tests/db_test.sql:143: NOTICE:  ok - ولا بمستند علي
+psql:tests/db_test.sql:144: NOTICE:  ok - سارة ما تشوف تنبيهات علي
+psql:tests/db_test.sql:145: NOTICE:  ok - ولا جدول إيجاراته
+psql:tests/db_test.sql:151: NOTICE:  ok - الخطة المجانية تسمح بمستخدم واحد
+psql:tests/db_test.sql:156: NOTICE:  ok - الدعوة ما تنفع لبريد ثاني
+psql:tests/db_test.sql:158: NOTICE:  ok - عمر قبل الدعوة بعد ترقية الخطة
+psql:tests/db_test.sql:159: NOTICE:  ok - عمر يشوف المستندات
+psql:tests/db_test.sql:160: NOTICE:  ok - المشاهد ما يقدر يضيف
+psql:tests/db_test.sql:161: NOTICE:  ok - المشاهد ما يستخدم القراءة
+psql:tests/db_test.sql:162: NOTICE:  ok - المشاهد ما يقدر يرقّي نفسه
+psql:tests/db_test.sql:164: NOTICE:  ok - لكن يقدر يغيّر اسمه
+psql:tests/db_test.sql:165: NOTICE:  ok - المشاهد ما يحذف
+psql:tests/db_test.sql:168: NOTICE:  ok - آخر مالك ما ينحذف
+psql:tests/db_test.sql:170: NOTICE:  ok - المالك يغيّر صلاحية عمر
+psql:tests/db_test.sql:175: NOTICE:  ok - القراءة رقم 31 مرفوضة في الخطة المجانية
+psql:tests/db_test.sql:180: NOTICE:  ok - علي ما يرفع صور في مساحة سارة
+psql:tests/db_test.sql:182: NOTICE:  ok - سارة ما تشوف صور علي
+psql:tests/db_test.sql:187: NOTICE:  ok - تمت المراجعة تشيل العلامة
+psql:tests/db_test.sql:189: NOTICE:  ok - لما المستأجر يدفع الكهرباء، فواتيرها ما تنحسب على المالك
+psql:tests/db_test.sql:194: NOTICE:  ok - نفس الملف ما ينخصم مرتين
+psql:tests/db_test.sql:196: NOTICE:  ok - السؤال التاسع بالدقيقة مرفوض (تحديد الطلبات)
+psql:tests/db_test.sql:197: NOTICE:  ok - المستخدم ما يستدعي عداد الطلبات مباشرة
+psql:tests/db_test.sql:201: NOTICE:  ok - المستخدم ما يقرأ سجل الأحداث
+psql:tests/db_test.sql:203: NOTICE:  ok - الحدث انسجل
+psql:tests/db_test.sql:210: NOTICE:  ok - تنبيه الضمان قبل ما ينتهي
+psql:tests/db_test.sql:213: NOTICE:  ok - تنبيه مبلغ مكرر لنفس المورد
+psql:tests/db_test.sql:215: NOTICE:  ok - إخفاء التنبيه يشيله
+psql:tests/db_test.sql:216: NOTICE:  ok - ما يقدر يخفي تنبيه في مساحة غيره
+psql:tests/db_test.sql:219: NOTICE:  ok - ملخص المساحات يرجع مساحاتي فقط
+psql:tests/db_test.sql:223: NOTICE:  ok - رمز ربط واتساب 6 أرقام
+psql:tests/db_test.sql:224: NOTICE:  ok - المستخدم ما يقدر يربط رقم بنفسه
+psql:tests/db_test.sql:226: NOTICE:  ok - الرمز يربط الرقم مرة وحدة
+psql:tests/db_test.sql:229: NOTICE:  ok - علي يشوف رقمه المربوط
+psql:tests/db_test.sql:233: NOTICE:  ok - المساحات القديمة: كل الخدمات مفعّلة
+psql:tests/db_test.sql:234: NOTICE:  ok - المالك يختار الخدمات والقيم الغريبة تنشال
+psql:tests/db_test.sql:237: NOTICE:  ok - المستند ينضاف للخدمة الخاصة تلقائياً من كلماتها
+psql:tests/db_test.sql:239: NOTICE:  ok - اسم الخدمة في الملاحظة (مثل رسالة الواتساب) يصنّفها
+psql:tests/db_test.sql:241: NOTICE:  ok - غير المالك ما يغيّر الخدمات
+psql:tests/db_test.sql:242: NOTICE:  ok - المحرر ما يحذف خدمة
+psql:tests/db_test.sql:249: NOTICE:  ok - الموظف ما يغيّر صلاحياته
+psql:tests/db_test.sql:251: NOTICE:  ok - الموظف يشوف بس الخدمات المسموحة له
+psql:tests/db_test.sql:252: NOTICE:  ok - الموظف ما يضيف في خدمة مو له
+psql:tests/db_test.sql:255: NOTICE:  ok - الموظف يعدّل اللي رفعه هو
+psql:tests/db_test.sql:257: NOTICE:  ok - لكن ما يعدّل مستندات غيره بدون صلاحية التعديل
+psql:tests/db_test.sql:258: NOTICE:  ok - بدون صلاحية العقارات ما يضيف عقار
+psql:tests/db_test.sql:260: NOTICE:  ok - بدون صلاحية الحذف ما يحذف
+psql:tests/db_test.sql:261: NOTICE:  ok - صلاحية الرفع تسمح بالقراءة
+psql:tests/db_test.sql:263: NOTICE:  ok - صلاحيات الواتساب تمشي على نفس الإعدادات
+psql:tests/db_test.sql:268: NOTICE:  ok - سارة تقبل دعوة الموظفين
+psql:tests/db_test.sql:270: NOTICE:  ok - الموظفة تنضم بالصلاحيات اللي حددها المالك
+psql:tests/db_test.sql:276: NOTICE:  ok - كل مستند ينضاف يتسجل في الحركات
+psql:tests/db_test.sql:277: NOTICE:  ok - انضمام الموظف يتسجل
+psql:tests/db_test.sql:278: NOTICE:  ok - التعديل يتسجل باسم اللي سواه
+psql:tests/db_test.sql:279: NOTICE:  ok - محد يكتب في السجل بيده
+psql:tests/db_test.sql:281: NOTICE:  ok - السجل معزول بين المساحات
+psql:tests/db_test.sql:287: NOTICE:  ok - الرمز ما يشتغل من رقم غير اللي كتبه المستخدم
+psql:tests/db_test.sql:288: NOTICE:  ok - الرقم العماني بدون مفتاح الدولة يتربط صح
+psql:tests/db_test.sql:291: NOTICE:  ok - رقم قصير مرفوض
+psql:tests/db_test.sql:297: NOTICE:  ok - علي مو مدير للنظام
+psql:tests/db_test.sql:298: NOTICE:  ok - غير المدير ما يشوف أرقام النظام
+psql:tests/db_test.sql:299: NOTICE:  ok - غير المدير ما يغيّر الحدود
+psql:tests/db_test.sql:300: NOTICE:  ok - جدول الترجمات مقفول عن المستخدمين
+psql:tests/db_test.sql:301: NOTICE:  ok - جدول المدراء مقفول
+psql:tests/db_test.sql:302: NOTICE:  ok - ما أحد يقدر يسوي نفسه مدير
+psql:tests/db_test.sql:307: NOTICE:  ok - علي صار مدير
+psql:tests/db_test.sql:309: NOTICE:  ok - المدير يشوف الأرقام العامة
+psql:tests/db_test.sql:311: NOTICE:  ok - المدير يحدّث الحدود بعد الترقية
+psql:tests/db_test.sql:312: NOTICE:  ok - لوحة المدير ما فيها بريد أي مستخدم
+psql:tests/db_test.sql:329: NOTICE:  ok - السند انربط أولاً بعقد A
+psql:tests/db_test.sql:331: NOTICE:  ok - بعد تصحيح الوحدة: انربط بعقد B وعقاره
+psql:tests/db_test.sql:332: NOTICE:  ok - عقد A: ما انخصم منه شي (مستحق 200)
+psql:tests/db_test.sql:333: NOTICE:  ok - عقد B: المتبقي 150 من 300
+psql:tests/db_test.sql:337: NOTICE:  ok - سند رسوم البلدية 72 ما يخصم من الإيجار
+psql:tests/db_test.sql:342: NOTICE:  ok - وحدة بدون عقد في تاريخ السند: يرجع للمراجعة بدل ما يخصم من عقد ثاني
+psql:tests/db_test.sql:349: NOTICE:  ok - تقرير 31 ديسمبر: إيجار ديسمبر 200 مستحق ومتأخر
+psql:tests/db_test.sql:350: NOTICE:  ok - تقرير يناير: صار مدفوع
+psql:tests/db_test.sql:351: NOTICE:  ok - التقرير التاريخي ما يطلع بيانات مساحة ثانية
+psql:tests/db_test.sql:354: NOTICE:  ok - تنبيه نفس المبلغ لنفس المورد يشتغل بالطريقة السريعة
+psql:tests/db_test.sql:355: NOTICE:  ok - التنبيه يحمل عملة مستنده
+psql:tests/db_test.sql:359: NOTICE:  ok - 33 دولار ما تتطابق مع 33 ريال في تنبيه المبلغ المكرر
+psql:tests/db_test.sql:362: NOTICE:  ok - العملة غير المؤكدة تروح للمراجعة
+psql:tests/db_test.sql:363: NOTICE:  ok - العملة غير المؤكدة ما تدخل الدفتر والمجاميع
+psql:tests/db_test.sql:366: NOTICE:  ok - لما المستخدم يحدد العملة: تتأكد وتدخل المجاميع بعملتها
+psql:tests/db_test.sql:370: NOTICE:  ok - تعليم «تمت المراجعة» يأكد العملة المعروضة
+psql:tests/db_test.sql:377: NOTICE:  ok - المرتجع بمبلغ سالب ينحفظ موجب (ما تنقلب الإشارة مرتين)
+psql:tests/db_test.sql:378: NOTICE:  ok - المرتجع مو دخل، ومربوط بالفاتورة الأصلية
+psql:tests/db_test.sql:380: NOTICE:  ok - الدفتر: مصروف صافي 84 وما فيه دخل نقدي
+psql:tests/db_test.sql:383: NOTICE:  ok - مرتجع بعملة غير الفاتورة: مراجعة
+psql:tests/db_test.sql:386: NOTICE:  ok - مرتجع لفاتورة غير موجودة: مراجعة
+psql:tests/db_test.sql:391: NOTICE:  ok - سند الدفع ينربط بفاتورته ولا ينحسب مصروف مرتين
+psql:tests/db_test.sql:394: NOTICE:  ok - سند بعملة ثانية ما ينحسب دفعة للفاتورة
+psql:tests/db_test.sql:402: NOTICE:  ok - سند بعد نهاية العقد: ما ينخصم منه، مراجعة
+psql:tests/db_test.sql:406: NOTICE:  ok - سند بعد إلغاء العقد: مراجعة
+psql:tests/db_test.sql:409: NOTICE:  ok - سند إيجار بالدولار لعقد بالريال: ما ينحسب، مراجعة
+psql:tests/db_test.sql:410: NOTICE:  ok - وما أثّر على جدول العقد
+psql:tests/db_test.sql:419: NOTICE:  ok - عقدين متداخلين: يطلب يختار العقد بدل التخمين
+psql:tests/db_test.sql:421: NOTICE:  ok - وحتى بعد اختيار الوحدة يدوياً
+psql:tests/db_test.sql:429: NOTICE:  ok - سند فبراير يروح لقسط فبراير، ويناير يبقى متأخر
+psql:tests/db_test.sql:433: NOTICE:  ok - سند بدون شهر يسدد الأقدم: يناير ثم مارس 50 (متأخر لأنه ناقص)
+psql:tests/db_test.sql:435: NOTICE:  ok - والتقرير التاريخي لفبراير ما تغيّر بسند مارس
+psql:tests/db_test.sql:440: NOTICE:  ok - رقمين ضريبيين بنفس الأرقام وحروف دولة مختلفة: موردين مختلفين
+psql:tests/db_test.sql:443: NOTICE:  ok - اسمين يبدون بنفس أول 20 حرف: موردين مختلفين
+psql:tests/db_test.sql:447: NOTICE:  ok - مستند بدون رقم بنفس المبلغ: ينحفظ ويروح للمراجعة بدل الرفض
+psql:tests/db_test.sql:449: NOTICE:  ok - بعملة ثانية: ما يعتبر تكرار
+psql:tests/db_test.sql:451: NOTICE:  ok - بنوع ثاني (مرتجع): ما يعتبر تكرار
+psql:tests/db_test.sql:452: NOTICE:  ok - نفس الأصل مرة ثانية: يرفض (بدون تكرار)
+psql:tests/db_test.sql:453: NOTICE:  ok - تقرير إعادة بناء المفاتيح مقفول عن المستخدمين
+psql:tests/db_test.sql:460: NOTICE:  ok - موظف الكهرباء والماء ما يشوف فواتير المشتريات عبر دالة التنبيه
+psql:tests/db_test.sql:461: NOTICE:  ok - ولا جدول الإيجارات التاريخي
+psql:tests/db_test.sql:462: NOTICE:  ok - ولا تنبيهات الإيجار والمشتريات
+psql:tests/db_test.sql:463: NOTICE:  ok - ولا حركاتها في الدفتر
+psql:tests/db_test.sql:467: NOTICE:  ok - سارة مو عضو في مساحة علي
+psql:tests/db_test.sql:468: NOTICE:  ok - غير العضو ما يقدر يستعلم عن فواتير مساحة ثانية
+psql:tests/db_test.sql:469: NOTICE:  ok - ولا إيجاراتها ولا دفترها
+psql:tests/db_test.sql:478: NOTICE:  ok - عقد عملته غير مؤكدة ما يدخل جدول الإيجار
+psql:tests/db_test.sql:479: NOTICE:  ok - ولا تنبيه تأخير
+psql:tests/db_test.sql:481: NOTICE:  ok - بعد التأكيد الصريح يدخل
+psql:tests/db_test.sql:484: NOTICE:  ok - سند عملته غير مؤكدة ما ينخصم
+psql:tests/db_test.sql:486: NOTICE:  ok - وبعد تأكيده ينخصم
+psql:tests/db_test.sql:491: NOTICE:  ok - نفس الرقم والمبلغ والمورد مجهول: ينحفظ ويروح للمراجعة بدل الرفض
+psql:tests/db_test.sql:495: NOTICE:  ok - نفس الرقم والمبلغ والعملة غير مؤكدة: مراجعة بدل الرفض
+psql:tests/db_test.sql:496: NOTICE:  ok - وما ينحفظ لها مفتاح رفض أكيد
+psql:tests/db_test.sql:498: NOTICE:  ok - لما تتأكد العملة ويصيرون نفس المورد والعملة: التكرار يصير أكيد وينرفض
+psql:tests/db_test.sql:508: NOTICE:  ok - مستند قديم انقرا آلياً: يطلع في قائمة التحقق من العملة
+psql:tests/db_test.sql:509: NOTICE:  ok - المدخل يدوي (المستخدم اختار العملة): ما يطلع
+psql:tests/db_test.sql:510: NOTICE:  ok - مستندات 5.3 ما تطلع (لها عملة مؤكدة أو غير مؤكدة صريحة)
+psql:tests/db_test.sql:511: NOTICE:  ok - وما انشال من المجاميع بدون قرار المالك
+psql:tests/db_test.sql:514: NOTICE:  ok - المشاهد ما يقدر يأكد العملة
+psql:tests/db_test.sql:518: NOTICE:  ok - غير العضو ما يشوف القائمة
+psql:tests/db_test.sql:519: NOTICE:  ok - ولا يقدر يأكد مستند مساحة ثانية من مساحته
+psql:tests/db_test.sql:522: NOTICE:  ok - بعد ما يأكدها المالك ما تطلع مرة ثانية
+psql:tests/db_test.sql:534: NOTICE:  ok - دفعة أبريل المخصصة راحت لقسط أبريل
+psql:tests/db_test.sql:538: NOTICE:  ok - بعد الإلغاء: القسط الملغى ما ياخذ شي
+psql:tests/db_test.sql:541: NOTICE:  ok - دفعة أبريل راحت لفبراير مرة وحدة: مجموع الأقساط = 200 (المدفوع الفعلي)، مو 300
+psql:tests/db_test.sql:543: NOTICE:  ok - لكل العقود: مجموع المخصص للأقساط ما يزيد عن المدفوع الفعلي
+psql:tests/db_test.sql:547: NOTICE:  ok - السند المكرر المحتمل ما ينحسب دفعة مستقلة (المدفوع 250 مو 300)
+psql:tests/db_test.sql:550: NOTICE:  ok - بعد المراجعة ينحسب (300)، والأقساط ما تاخذ أكثر من قيمتها بعد الإلغاء (200)
+psql:tests/db_test.sql:556: NOTICE:  ok - سند بدون تاريخ مسترجع: ينحسب في تاريخ إضافته الأصلي (7 يناير)، مو يوم الاسترجاع
+psql:tests/db_test.sql:561: NOTICE:  ok - وقت الإضافة الأصلي ما ينعدّل بعد الحفظ (ما يقدر أحد يغيّر تاريخ التقارير)
+psql:tests/db_test.sql:568: NOTICE:  ok - المجهول أول ثم المعروف: المعروف ينحفظ ويروح للمراجعة (ما يختفي التكرار المحتمل)
+psql:tests/db_test.sql:573: NOTICE:  ok - المعروف أول ثم المجهول: المجهول يروح للمراجعة
+psql:tests/db_test.sql:577: NOTICE:  ok - فاتورتين صحيحتين لموردين معروفين مختلفين بنفس الرقم والمبلغ: تنحفظ الثنتين بدون رفض ولا مراجعة
+psql:tests/db_test.sql:579: NOTICE:  ok - نفس المورد المؤكد بنفس الرقم والمبلغ: الرفض الأكيد باقي
+psql:tests/db_test.sql:585: NOTICE:  ok - الموظف المحصور ما يشوف فاتورة المشتريات
+psql:tests/db_test.sql:594: NOTICE:  ok - سند الموظف: نص الربط ما يكشف رقم الفاتورة المحجوبة ولا موردها ولا مبلغها
+psql:tests/db_test.sql:596: NOTICE:  ok - سند الموظف ينربط داخلياً مثل سند المالك بالضبط (التقارير ما تعتمد على مين رفع)
+psql:tests/db_test.sql:601: NOTICE:  ok - نفس الصورة موجودة كمستند خارج صلاحيته: ينرفض برسالة عامة بدون تفاصيل المستند
+psql:tests/db_test.sql:602: NOTICE:  ok - ما يشوف تحققات العملة لمستندات ما يشوفها
+psql:tests/db_test.sql:604: NOTICE:  ok - ما يقدر يسجل تحقق لمستند خارج صلاحيته
+psql:tests/db_test.sql:607: NOTICE:  ok - checked_by لازم يكون هوية الجلسة: المالك ما يقدر يسجله باسم غيره
+psql:tests/db_test.sql:609: NOTICE:  ok - checked_by = المستخدم الفعلي
+psql:tests/db_test.sql:616: NOTICE:  ok - موظف الإيجارات يشوف العقد وما يشوف السندات
+psql:tests/db_test.sql:620: NOTICE:  ok - تعديل الموظف للعقد ما شال تنبيه «قد يكون مكرر» من سند ما يشوفه
+psql:tests/db_test.sql:626: NOTICE:  ok - سارة تحذف حسابها ومساحتها
+psql:tests/db_test.sql:629: NOTICE:  ok - حساب سارة انحذف وبيانات علي باقية
+ALL_DB_TESTS_PASSED

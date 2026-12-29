@@ -1,0 +1,5 @@
+# 5.3.4 runner pipeline (same as run-db-tests.sh at 803d059) applied to a file that fails:
+$ psql -f tests/db_intentional_fail.sql 2>&1 | sed ... | grep -v ...; echo $?
+ok - فحص ناجح قبل الفشل
+ERROR:  FAIL: فشل متعمد (1 ما يساوي 2)
+pipeline exit status: 0  (0 = the failure is hidden)

@@ -1,0 +1,27 @@
+ok   login by email code reached onboarding
+ok   services step shown with defaults
+ok   chosen services saved
+ok   custom services added at signup
+ok   workspace created and opened
+ok   property + unit created (Arabic digits accepted)
+FAIL electricity bill auto-linked to unit by account number
+node:internal/deps/undici/undici:15456
+      Error.captureStackTrace(err);
+            ^
+
+TypeError: fetch failed
+    at node:internal/deps/undici/undici:15456:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file:///tmp/claude-0/s/873934335712/scratchpad/clean/daftar/tests/e2e/e2e.mjs:102:1 {
+  [cause]: Error: connect ECONNREFUSED 127.0.0.1:8090
+      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+      at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17) {
+    errno: -111,
+    code: 'ECONNREFUSED',
+    syscall: 'connect',
+    address: '127.0.0.1',
+    port: 8090
+  }
+}
+
+Node.js v22.23.5

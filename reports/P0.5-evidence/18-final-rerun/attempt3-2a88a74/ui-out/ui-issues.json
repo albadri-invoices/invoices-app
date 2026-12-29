@@ -1,0 +1,290 @@
+[
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 102x30",
+  "sel": "button[data-act=\"rev\"]",
+  "dev": "mobile",
+  "label": "1 تحتاج مراجعة"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 226x30",
+  "sel": "button[data-act=\"rev\"][data-unconf=\"\"]",
+  "dev": "mobile",
+  "label": "1 عملتها غير مؤكدة (ما دخلت المجاميع)"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 46x30",
+  "sel": "button[data-kind=\"all\"]",
+  "dev": "mobile",
+  "label": "الكل"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 53x30",
+  "sel": "button[data-kind=\"invoice\"]",
+  "dev": "mobile",
+  "label": "فاتورة"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 53x30",
+  "sel": "button[data-kind=\"electricity\"]",
+  "dev": "mobile",
+  "label": "كهرباء"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 40x30",
+  "sel": "button[data-kind=\"water\"]",
+  "dev": "mobile",
+  "label": "ماء"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 88x30",
+  "sel": "button[data-kind=\"receipt\"]",
+  "dev": "mobile",
+  "label": "سند / إيصال"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 71x30",
+  "sel": "button[data-kind=\"lease\"]",
+  "dev": "mobile",
+  "label": "عقد إيجار"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 70x30",
+  "sel": "button[data-kind=\"lease_cancel\"]",
+  "dev": "mobile",
+  "label": "إلغاء عقد"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 72x30",
+  "sel": "button[data-kind=\"warr\"]",
+  "dev": "mobile",
+  "label": "الضمانات"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 91x30",
+  "sel": "button[data-act=\"review\"]",
+  "dev": "mobile",
+  "label": "تحتاج مراجعة"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 46x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "عقاراتي"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 81x22",
+  "sel": "button[data-pp=\"b0dbeb09-1ff1-4521-a57e-315bcffa43e1\"]",
+  "dev": "mobile",
+  "label": "عمارة الواجهة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 46x22",
+  "sel": "button[data-nav=\"export\"]",
+  "dev": "mobile",
+  "label": "التقارير"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 45x30",
+  "sel": "button[data-vm=\"m\"]",
+  "dev": "mobile",
+  "label": "شهر"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 64x30",
+  "sel": "button[data-vm=\"q\"]",
+  "dev": "mobile",
+  "label": "ربع سنة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 45x30",
+  "sel": "button[data-vm=\"y\"]",
+  "dev": "mobile",
+  "label": "سنة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 44x30",
+  "sel": "button[data-vm=\"c\"]",
+  "dev": "mobile",
+  "label": "فترة"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 117x30",
+  "sel": "button[data-act=\"rev\"]",
+  "dev": "mobile",
+  "label": "1 Needs review"
+ },
+ {
+  "sev": "LOW",
+  "v": "home",
+  "msg": "منطقة لمس صغيرة 299x30",
+  "sel": "button[data-act=\"rev\"][data-unconf=\"\"]",
+  "dev": "mobile",
+  "label": "1 with an unconfirmed currency (not in totals)"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 40x30",
+  "sel": "button[data-kind=\"all\"]",
+  "dev": "mobile",
+  "label": "All"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 69x30",
+  "sel": "button[data-kind=\"invoice\"]",
+  "dev": "mobile",
+  "label": "Invoice"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 85x30",
+  "sel": "button[data-kind=\"electricity\"]",
+  "dev": "mobile",
+  "label": "Electricity"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 60x30",
+  "sel": "button[data-kind=\"water\"]",
+  "dev": "mobile",
+  "label": "Water"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 128x30",
+  "sel": "button[data-kind=\"receipt\"]",
+  "dev": "mobile",
+  "label": "Voucher / receipt"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 117x30",
+  "sel": "button[data-kind=\"lease\"]",
+  "dev": "mobile",
+  "label": "Rental contract"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 118x30",
+  "sel": "button[data-kind=\"lease_cancel\"]",
+  "dev": "mobile",
+  "label": "Cancel contract"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 90x30",
+  "sel": "button[data-kind=\"warr\"]",
+  "dev": "mobile",
+  "label": "Warranties"
+ },
+ {
+  "sev": "LOW",
+  "v": "docs",
+  "msg": "منطقة لمس صغيرة 106x30",
+  "sel": "button[data-act=\"review\"]",
+  "dev": "mobile",
+  "label": "Needs review"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 95x22",
+  "sel": "button[data-nav=\"props\"]",
+  "dev": "mobile",
+  "label": "My properties"
+ },
+ {
+  "sev": "LOW",
+  "v": "unit",
+  "msg": "منطقة لمس صغيرة 81x22",
+  "sel": "button[data-pp=\"b0dbeb09-1ff1-4521-a57e-315bcffa43e1\"]",
+  "dev": "mobile",
+  "label": "عمارة الواجهة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 59x22",
+  "sel": "button[data-nav=\"export\"]",
+  "dev": "mobile",
+  "label": "Reports"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 62x30",
+  "sel": "button[data-vm=\"m\"]",
+  "dev": "mobile",
+  "label": "Month"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 71x30",
+  "sel": "button[data-vm=\"q\"]",
+  "dev": "mobile",
+  "label": "Quarter"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 51x30",
+  "sel": "button[data-vm=\"y\"]",
+  "dev": "mobile",
+  "label": "Year"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 63x30",
+  "sel": "button[data-vm=\"c\"]",
+  "dev": "mobile",
+  "label": "Period"
+ }
+]

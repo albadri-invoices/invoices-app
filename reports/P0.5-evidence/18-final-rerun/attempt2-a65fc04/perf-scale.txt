@@ -1,0 +1,6 @@
+100 {"documents":100,"insert_ms":64,"home_ms":667,"docs_ms":81,"search_ms":63,"rows_rendered":100,"vat_ms":697,"xlsx_ms":711,"db_ledger_ms":2,"db_rent_schedule_ms":3,"heap_mb":22,"page_errors":0}
+1000 {"documents":1000,"insert_ms":415,"home_ms":689,"docs_ms":115,"search_ms":72,"rows_rendered":300,"vat_ms":443,"xlsx_ms":471,"db_ledger_ms":2,"db_rent_schedule_ms":3,"heap_mb":43,"page_errors":0}
+5000 {"documents":5000,"insert_ms":7535,"home_ms":1644,"docs_ms":120,"search_ms":77,"rows_rendered":300,"vat_ms":932,"xlsx_ms":1756,"db_ledger_ms":7,"db_rent_schedule_ms":3,"heap_mb":179,"page_errors":0}
+10000 {"documents":10000,"insert_ms":16445,"home_ms":3572,"docs_ms":139,"search_ms":76,"rows_rendered":300,"vat_ms":1284,"xlsx_ms":3334,"db_ledger_ms":11,"db_rent_schedule_ms":7,"heap_mb":273,"page_errors":0}
+20000 {"documents":20000,"insert_ms":98200,"home_ms":11043,"docs_ms":182,"search_ms":99,"rows_rendered":300,"vat_ms":2741,"xlsx_ms":16165,"db_ledger_ms":50,"db_rent_schedule_ms":5,"heap_mb":215,"page_errors":0}
+PERF_SCALE_DONE
