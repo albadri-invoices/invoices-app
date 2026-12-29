@@ -451,3 +451,5 @@ html:not([lang=ar]):not([lang=fa]):not([lang=ur]):not([lang=en]):not([lang=fr]):
 .login-card .tagline{margin:-12px 0 0;color:var(--brand2);font-weight:700;font-size:15px}
 #vatt tr[data-open]{cursor:pointer} #vatt tr.warnrow td{background:var(--amber-soft)} #vatt .tag{font-size:11px}
 .err-banner{border:1px solid var(--rose);background:var(--rose-soft)}
+/* 5.3.5: منطقة اللمس في الجوال 36 بكسل على الأقل (كانت 30 للأزرار الصغيرة و22 لروابط الرجوع فوق) */
+@media (pointer:coarse){.chip{min-height:36px}.crumbs button{min-height:36px;padding:6px 4px}}

@@ -141,7 +141,7 @@ const relTime = t => {
   if (h < 48) return T("أمس"); return fmtD(new Date(t).toISOString().slice(0, 10));
 };
 const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
-const APP_VER = '5.3.4';
+const APP_VER = '5.3.5';
 const isOwner = () => S.role === 'owner';
 const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) return ''; const p = S.props.find(x => x.id === u.property_id); return (p ? p.name + ' – ' : '') + u.name; };
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
@@ -543,7 +543,8 @@ function renderServicesSetup(wsId, wsName) {
       if (!st.sel.length && !st.cats.length) { $('#sverr').textContent = T("اختر خدمة وحدة على الأقل"); return; }
       const btn = e.submitter || $('#svf button[type=submit]'); btn.disabled = true;
       const r = await sb.rpc('set_services', { p_ws: wsId, p_services: st.sel });
-      if (!r.error && st.cats.length) await sb.from('categories').insert(st.cats.map(name => ({ workspace_id: wsId, name })));
+      // 5.3.5: وحدة وحدة بنفس ترتيب المستخدم (الإضافة دفعة وحدة تعطيها نفس الوقت، فيتلخبط ترتيب أزرار الخدمات)
+      if (!r.error) for (const name of st.cats) await sb.from('categories').insert({ workspace_id: wsId, name });
       await loadWorkspaces();
       await openWorkspace(wsId);
       toast(T("مساحتك جاهزة ✓ صوّر أول فاتورة"));
@@ -656,7 +657,7 @@ async function reload() {
       const month = today().slice(0, 7) + '-01';
       const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id'));
       const extra = S.v42 ? Promise.all([
-        sb.from('categories').select('id,name,icon,keywords,created_at').eq('workspace_id', ws).order('created_at'),
+        sb.from('categories').select('id,name,icon,keywords,created_at').eq('workspace_id', ws).order('created_at').order('id'),
         sb.from('activity').select('*').eq('workspace_id', ws).order('at', { ascending: false }).limit(60)
       ]) : Promise.resolve([{ data: [] }, { data: [] }]);
       const [docs, props, units, alerts, usage, [cats, act]] = await Promise.all([
@@ -1070,6 +1071,7 @@ const KF = {
   lease_cancel: ['contract_no', 'tenant', 'landlord', 'cancel_date', 'start_date', 'end_date', 'monthly_rent', 'currency'],
   warranty: ['party', 'description', 'doc_date', 'warranty_until'], other: ['description', 'doc_date', 'amount', 'currency', 'party']
 };
+const MAXLEN = { doc_no: 60, description: 200, party: 120, vat_no: 30, account_no: 40, consumer_no: 40, ref_no: 60, contract_no: 40, landlord: 120, tenant: 120, property_text: 160, prepaid_ref: 60 };
 const NUMS = new Set(['amount', 'vat_amount', 'total_payable', 'paid_amount', 'monthly_rent', 'net_amount', 'balance_due', 'inv_paid', 'rounding_amount']);
 const SUBTYPE = { invoice: T("فاتورة"), credit_note: T("إشعار دائن (مرتجع)"), debit_note: T("إشعار مدين"), receipt: T("إيصال دفع") };
 
@@ -1138,7 +1140,9 @@ function editDoc(d0, draft) {
   $$('[data-payrole]', el).forEach(b => b.onclick = () => setPayRole(d0, b.dataset.payrole, b));
   if (d0 && d0.image_path) loadPhoto(d0.image_path, $('#ph', el));
   const form = $('#df', el);
-  form.kind.onchange = () => { const cur = readForm(form, d); cur.kind = form.kind.value; editDoc(d0, cur); };
+  // 5.3.5: نفس حدود الطول في قاعدة البيانات (قبل: النص الطويل يرجّع خطأ تقني بالإنجليزي من الخادم)
+  for (const [k, n] of Object.entries(MAXLEN)) if (form[k] && form[k].maxLength < 0) form[k].maxLength = n;
+  form.kind.onchange = () => { const cur = readForm(form, d); delete cur.__bad; cur.kind = form.kind.value; editDoc(d0, cur); };
   const sv = el.querySelector('[data-save]');
   if (sv) sv.onclick = () => saveDoc(d0, readForm(form, d), sv);
   const del = el.querySelector('[data-del]');
@@ -1173,7 +1177,11 @@ function readForm(form, base) {
     if (!el.name || el.disabled) continue;
     let v = el.type === 'checkbox' ? el.checked : el.value.trim();
     if (el.type === 'checkbox') { o[el.name] = v; continue; }
-    if (NUMS.has(el.name)) { v = toLatin(v).replace(/[,٬\s]/g, '').replace('٫', '.'); v = v === '' ? null : (isFinite(+v) ? +v : base[el.name]); }
+    if (NUMS.has(el.name)) {
+      v = toLatin(v).replace(/[,٬\s]/g, '').replace('٫', '.');
+      // 5.3.5: رقم غلط (مثل abc) ما ينحفظ بصمت كفراغ: نعلّم الحقل ونرفض الحفظ برسالة
+      if (v !== '' && !isFinite(+v)) { (o.__bad || (o.__bad = [])).push(el); v = base[el.name] ?? null; } else v = v === '' ? null : +v;
+    }
     else if (el.type === 'month') v = v ? v + '-01' : null;
     else if (v === '') v = null;
     o[el.name] = v;
@@ -1187,6 +1195,10 @@ const UPD = ['kind', 'direction', 'doc_no', 'doc_date', 'bill_month', 'descripti
   'cancel_date', 'lease_role', 'warranty_until', 'unit_id', 'note', 'category_id', ...V53_COLS];
 async function saveDoc(d0, v, btn) {
   const er = $('#derr'); er.textContent = '';
+  if (v.__bad) {
+    const lab = v.__bad.map(e => { const l = e.closest('.field') && e.closest('.field').querySelector('label'); return l ? l.textContent.trim() : e.name; });
+    er.textContent = T("رقم غير صحيح في") + ': ' + lab.join('، '); v.__bad[0].focus(); return;
+  }
   const row = {};
   for (const k of UPD) if (k in v && (k !== 'category_id' || S.v42)) row[k] = v[k];
   if (!row.currency) row.currency = DEF_CUR;
@@ -2531,7 +2543,8 @@ function makeZip(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...cent, e], { type: 'application/zip' });
 }
-const csvCell = v => { const x = v == null ? '' : String(v); return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+// 5.3.5: نص يبدأ بـ = + - @ أو Tab يصير صيغة لما ينفتح في Excel (مثل اسم مورد من القراءة الذكية). نحط قبله ' (الأرقام تبقى كما هي)
+const csvCell = v => { let x = v == null ? '' : String(v); if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x; return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
 const toCsv = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);

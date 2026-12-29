@@ -4,6 +4,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
 import { createClient } from "npm:@supabase/supabase-js@2.99.3";
 import { handle } from "./handler.ts";
+import { saveDoc } from "./save.ts";
 
 const env = (k: string) => Deno.env.get(k) || "";
 const GRAPH = env("WA_GRAPH_URL") || "https://graph.facebook.com/v21.0";
@@ -70,16 +71,7 @@ Deno.serve((req) =>
       if ((r as { stop_reason: string }).stop_reason === "refusal") throw new Error("refusal");
       return textOf((r as { content: Array<{ type: string; text?: string }> }).content);
     },
-    async save(l, row, bytes, type) {
-      const id = crypto.randomUUID();
-      const ext = type === "application/pdf" ? "pdf" : type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
-      const path = `${l.workspace_id}/${id}.${ext}`;
-      const ins = await admin.from("documents").insert({ ...row, id, workspace_id: l.workspace_id, image_path: path, created_by: l.user_id, updated_by: l.user_id });
-      if (ins.error) return { error: ins.error.message };
-      const up = await admin.storage.from("docs").upload(path, bytes, { contentType: type, upsert: false });
-      if (up.error) await admin.from("documents").update({ image_path: null }).eq("id", id);
-      return { error: null };
-    },
+    save: (l, row, bytes, type) => saveDoc(admin as never, l, row, bytes, type),
     async reply(phone, text) {
       const r = await fetch(`${GRAPH}/${env("WA_PHONE_ID")}/messages`, {
         method: "POST",

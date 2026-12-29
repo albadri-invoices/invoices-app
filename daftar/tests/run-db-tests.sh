@@ -44,6 +44,8 @@ run db_p04_test tests/db_p04_test.sql P04_PASSED
 # P0.5: الدفتر والتاريخ، تغيير التصنيف، النصوص القديمة، الأدوار، التخزين، الدوال الخاصة
 users "('22222222-2222-2222-2222-222222222222','sara@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777771','ut@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777772','rc@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777773','rn@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777774','cs@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777775','gone@test.om','authenticated','authenticated'),('77777777-7777-7777-7777-777777777776','chg@test.om','authenticated','authenticated')"
 run db_p05_test tests/db_p05_test.sql P05_PASSED
+# P0.5: حالة الإيجار المرجعية (إلغاء ثم دفعة متأخرات)
+run rent_reference tests/rent_reference.sql RENT_REFERENCE_DONE
 if [ "${DB_TEST_INTENTIONAL_FAIL:-0}" = "1" ]; then
   run db_intentional_fail tests/db_intentional_fail.sql INTENTIONAL_PASSED
 fi

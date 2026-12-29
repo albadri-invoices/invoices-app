@@ -1,0 +1,22 @@
+// P0.5: النص اللي ما انترجم في لغة المستخدم يطلع بالإنجليزي، مو بالعربي
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://127.0.0.1:8090/';
+const cat = JSON.parse(fs.readFileSync(new URL('../../web/i18n/catalog.json', import.meta.url))).s;
+const en = JSON.parse(fs.readFileSync(new URL('../../web/i18n/en.json', import.meta.url))).s;
+const de = JSON.parse(fs.readFileSync(new URL('../../web/i18n/de.json', import.meta.url))).s;
+const missing = cat.filter((k) => !de[k]), have = cat.find((k) => de[k] && de[k] !== en[k]);
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const b = await chromium.launch(); const page = await b.newPage();
+await page.goto(BASE + '?lang=de'); await page.waitForFunction(() => window.T && document.documentElement.lang === 'de', null, { timeout: 15000 });
+await page.waitForTimeout(800);
+const got = await page.evaluate((ks) => ks.map((k) => window.T(k)), missing.slice(0, 20));
+const arabic = got.filter((t) => /[\u0600-\u06FF]/.test(t)).length;
+ok(missing.length > 0, `de.json ناقص ${missing.length} نص (الحالة الفعلية)`);
+ok(arabic === 0, `النصوص الناقصة بالألماني تطلع بالإنجليزي: ${arabic} من 20 طلعت بالعربي (مثال: «${got[0]}»)`);
+ok(got.every((t, i) => t === en[missing[i]]), 'وهي نفس الترجمة الإنجليزية');
+ok((await page.evaluate((k) => window.T(k), have)) === de[have], `النص المترجم بالألماني يبقى ألماني («${de[have]}»)`);
+await b.close();
+console.log(`I18N_FALLBACK pass=${pass} fail=${fail}`); process.exit(fail ? 1 : 0);

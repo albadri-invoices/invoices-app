@@ -3,7 +3,7 @@
    وأي لغة ثانية تترجمها دالة i18n على الخادم أول مرة وتنحفظ للكل. */
 (function () {
   'use strict';
-  var V = '6a8759fb0a';
+  var V = 'a2659d9247';
   // اللغات الجاهزة كملفات (الباقي تنترجم أول ما أحد يطلبها)
   var STATIC = ['bn', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'id', 'ja', 'ko', 'pt', 'ru', 'sw', 'tr', 'ur', 'zh'];
   var RTL = ['ar', 'fa', 'ur', 'he', 'ps', 'ckb', 'ku', 'dv', 'yi', 'sd', 'ug'];
@@ -80,7 +80,12 @@
   function finish() { var w = waiting; waiting = null; w.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
   apply(LANG);
   if (LANG === 'ar') { finish(); return; }
-  fetchPack(LANG).then(function (s) { DICT = s; finish(); }, function () {
+  // 5.3.5: النص اللي ما انترجم بعد في لغة المستخدم يطلع بالإنجليزي، مو بالعربي (قبل: 164 نص بالعربي في 15 لغة)
+  fetchPack(LANG).then(function (s) {
+    if (LANG === 'en') { DICT = s; finish(); return; }
+    fetchPack('en').then(function (en) { var m = {}, k; for (k in en) m[k] = en[k]; for (k in s) if (s[k]) m[k] = s[k]; DICT = m; finish(); },
+      function () { DICT = s; finish(); });
+  }, function () {
     // اللغة لسا تنجهز: نعرض بالإنجليزي هالمرة، والمرة الجاية تكون جاهزة
     if (LANG === 'en') { apply('ar'); finish(); return; }
     T.pending = LANG;
