@@ -159,7 +159,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/auth/v1/logout') return send(res, 204, null);
 
     // ---- REST ----
-    if (p.startsWith('/rest/v1/')) { req.url = req.url.replace('/rest/v1', ''); return proxy(req, res, PGRST, body); }
+    if (p.startsWith('/rest/v1/')) { req.url = req.url.replace('/rest/v1', ''); return await proxy(req, res, PGRST, body); }
 
     // ---- Storage ----
     let m = p.match(/^\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/);
@@ -214,8 +214,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- Functions ----
-    if (p.startsWith('/functions/v1/ask')) { req.url = req.url.replace('/functions/v1/ask', '/'); return proxy(req, res, FN.replace('8000', '8001'), body); }
-    if (p.startsWith('/functions/v1/')) { req.url = req.url.replace('/functions/v1/extract', '/'); return proxy(req, res, FN, body); }
+    if (p.startsWith('/functions/v1/ask')) { req.url = req.url.replace('/functions/v1/ask', '/'); return await proxy(req, res, FN.replace('8000', '8001'), body); }
+    if (p.startsWith('/functions/v1/')) { req.url = req.url.replace('/functions/v1/extract', '/'); return await proxy(req, res, FN, body); }
 
     // ---- Anthropic (وهمي) ----
     if (p.startsWith('/anthropic/v1/messages')) {

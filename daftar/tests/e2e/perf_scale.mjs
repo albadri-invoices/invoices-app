@@ -68,6 +68,6 @@ for (const N of SIZES) {
   results.push({ size: N, ...r });
   await ctx.close();
 }
-fs.writeFileSync(OUT, JSON.stringify({ environment: 'حاوية محلية: Postgres 15 + PostgREST 12 في docker، Chromium headless بمحاكاة Pixel 7. مو جهاز حقيقي ولا شبكة حقيقية', sizes: results }, null, 1));
+fs.writeFileSync(OUT, JSON.stringify({ environment: 'حاوية محلية: Postgres 17.11 (supabase/postgres) + PostgREST 12.2 في docker، Chromium headless بمحاكاة Pixel 7. مو جهاز حقيقي ولا شبكة حقيقية', sizes: results }, null, 1));
 await browser.close(); await db.end();
 console.log('PERF_SCALE_DONE');
