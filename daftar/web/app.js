@@ -149,9 +149,14 @@ const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
 const isCredit = d => d.kind === 'invoice' && d.doc_subtype === 'credit_note';
 // العملة مخمّنة (مو مكتوبة في المستند): ما يدخل أي مجموع لين يأكدها المستخدم
 const curOk = d => d.currency_confirmed !== false;
+// 5.3.5: قاعدة واحدة لكل المجاميع (الرئيسية، التقارير، العقار والوحدة، الضريبة، Excel، CSV، المساعد):
+// السند المربوط بفاتورة أو فاتورة خدمة (أو بمستند ما تقدر تشوفه) = «دفعة» تسدد مستند انحسب، ما تنحسب مصروف مرة ثانية.
+// سند الإيجار المربوط بعقد، والسند غير المربوط = ينحسب. نفس قاعدة المساعد (functions/ask)
+const linkedKind = d => d.linked_id ? ((S.byId.get(d.linked_id) || {}).kind || 'hidden') : null;
+const isPayment = d => d.kind === 'receipt' && !!d.linked_id && linkedKind(d) !== 'lease';
 // المبلغ اللي يدخل المجاميع، بعملة مستنده. المرتجع بالسالب
 const money = d => {
-  if (!curOk(d) || (d.direction !== 'in' && d.direction !== 'out')) return null;
+  if (!curOk(d) || (d.direction !== 'in' && d.direction !== 'out') || isPayment(d)) return null;
   const a = docAmount(d); if (a == null || a === '' || !isFinite(+a)) return null;
   return isCredit(d) ? -Math.abs(+a) : +a;
 };
@@ -175,37 +180,69 @@ const mkIDB = (name, upgrade) => {
     // الإصدار 1 دائماً: نسخة 5.2 تفتح «daftar» بالإصدار 1، فما نرفعه عشان التراجع يبقى يشتغل
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => upgrade(r.result);
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  }));
-  const tx = async (store, mode, fn) => {
+    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; db.onclose = () => { dbp = null; }; res(db); };
+    r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('idb blocked'));
+  }).catch(e => { dbp = null; throw e; })); // 5.3.5: فشل الفتح ما ينحفظ للأبد، المرة الجاية نحاول من جديد
+  // 5.3.5: strict = نرمي الخطأ (حفظ/حذف/قراءة الطابور). بدونه نرجع undefined مثل قبل (الكاش ما يضر لو فشل)
+  const tx = async (store, mode, fn, strict) => {
     try {
       const db = await open();
-      return await new Promise((res, rej) => { const t = db.transaction(store, mode); const s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); });
-    } catch (e) { return undefined; }
+      return await new Promise((res, rej) => { const t = db.transaction(store, mode); const s = t.objectStore(store); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error || (r && r.error) || new Error('idb tx')); t.onabort = () => rej(t.error || new Error('idb abort')); });
+    } catch (e) { if (strict) throw e; return undefined; }
   };
-  return {
-    get: (s, k) => tx(s, 'readonly', st => st.get(k)),
-    put: (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
-    del: (s, k) => tx(s, 'readwrite', st => st.delete(k)),
-    all: s => tx(s, 'readonly', st => st.getAll()),
-    keys: s => tx(s, 'readonly', st => st.getAllKeys()),
-    clear: s => tx(s, 'readwrite', st => st.clear())
-  };
+  const api = strict => ({
+    get: (s, k) => tx(s, 'readonly', st => st.get(k), strict),
+    put: (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k), strict),
+    del: (s, k) => tx(s, 'readwrite', st => st.delete(k), strict),
+    all: s => tx(s, 'readonly', st => st.getAll(), strict),
+    keys: s => tx(s, 'readonly', st => st.getAllKeys(), strict),
+    clear: s => tx(s, 'readwrite', st => st.clear(), strict)
+  });
+  return Object.assign(api(false), { strict: api(true) });
 };
 const IDB = mkIDB('daftar', db => { if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache'); if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'id' }); });
 // 5.3.4: طابور الرفع في قاعدة منفصلة ما تقراها نسخة 5.2 (اللي ما تعرف صاحب الملف وترفعه باسم أي أحد داخل).
 // items = ملفات معلقة لصاحبها (uid). quarantine = ملفات من نسخة قديمة بدون صاحب معروف: ما تنعرض ولا تنرفع
 const QDB = mkIDB('daftar-queue', db => { if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' }); if (!db.objectStoreNames.contains('quarantine')) db.createObjectStore('quarantine', { keyPath: 'id' }); });
-// ننقل الطابور القديم (daftar/queue) مرة وحدة: اللي له صاحب للطابور الجديد، واللي بدون صاحب للحجر مع بصمته (SHA-256)
-// تنعاد كل ما نرجع الطابور (ممكن تبويب بنسخة قديمة كتب فيه بعدين)، بس وحدة وحدة
+// 5.3.5: ملفات خلص رفعها (أو نقلها): نتذكر معرّفاتها عشان لو نسختها القديمة ما انحذفت ما ترجع تنرفع مرة ثانية
+const qDone = {
+  get: () => { try { return new Set(JSON.parse(localStorage.getItem('dq-done') || '[]')); } catch (e) { return new Set(); } },
+  add: id => { try { const a = [...qDone.get()].filter(x => x !== id); a.push(id); localStorage.setItem('dq-done', JSON.stringify(a.slice(-500))); } catch (e) {} }
+};
+// ننقل الطابور القديم (daftar/queue): اللي له صاحب للطابور الجديد، واللي بدون صاحب للحجر مع بصمته (SHA-256)
+// 5.3.5: المصدر ما ينحذف إلا بعد ما نحفظ النسخة الجديدة ونرجع نقراها ونتأكد منها (المعرّف، الصاحب، المساحة، docId، الحجم، البصمة).
+//   أي فشل (امتلاء التخزين، فتح، قراءة، حفظ) = الملف القديم يبقى مكانه ونحاول المرة الجاية. فشل حذف المصدر = يبقى نسختين،
+//   والنسخة الجديدة هي اللي تنرفع (والقديمة تنحذف المرة الجاية بعد التحقق). تبويبين: قفل navigator.locks لو موجود
 let qMigrated = null;
-const migrateQueue = () => qMigrated || (qMigrated = (async () => {
-  for (const it of (await IDB.all('queue')) || []) {
-    if (!it || !it.id || !it.blob) { if (it && it.id) await IDB.del('queue', it.id); continue; }
-    if (it.uid) await QDB.put('items', it);
-    else { let hash = null; try { hash = await sha256(await it.blob.arrayBuffer()); } catch (e) {} await QDB.put('quarantine', Object.assign({}, it, { hash, movedAt: Date.now() })); }
-    await IDB.del('queue', it.id);
+const blobHash = async b => { try { return await sha256(await b.arrayBuffer()); } catch (e) { return null; } };
+const sameItem = async (a, b, ha) => !!b && b.id === a.id && (b.uid || null) === (a.uid || null) && b.ws === a.ws && (b.docId || null) === (a.docId || null)
+  && !!b.blob && b.blob.size === a.blob.size && ha != null && (await blobHash(b.blob)) === ha;
+const migrateOnce = async () => {
+  const res = { moved: 0, kept: 0, errors: [] };
+  let old;
+  try { old = (await IDB.strict.all('queue')) || []; } catch (e) { res.errors.push('read:' + (e && e.name)); return res; }
+  const done = qDone.get();
+  for (const it of old) {
+    try {
+      if (!it || !it.id) continue;
+      if (!it.blob) { await IDB.strict.del('queue', it.id); continue; } // ما فيه ملف نخسره
+      const store = it.uid ? 'items' : 'quarantine';
+      const ha = await blobHash(it.blob);
+      if (ha == null) { res.kept++; res.errors.push('hash'); continue; }
+      if (it.uid && done.has(it.id)) { await IDB.strict.del('queue', it.id); res.moved++; continue; } // انرفع من قبل من الطابور الجديد
+      let cur = await QDB.strict.get(store, it.id);
+      if (!cur) { await QDB.strict.put(store, it.uid ? it : Object.assign({}, it, { hash: ha, movedAt: Date.now() })); cur = await QDB.strict.get(store, it.id); }
+      if (!(await sameItem(it, cur, ha))) { res.kept++; res.errors.push('verify'); continue; }
+      await IDB.strict.del('queue', it.id);
+      res.moved++;
+    } catch (e) { res.kept++; res.errors.push((e && e.name) || 'err'); }
   }
+  if (res.errors.length) logEvent('warn', 'queue', 'migrate', res.errors.slice(0, 5).join(','), { kept: res.kept });
+  return res;
+};
+const migrateQueue = () => qMigrated || (qMigrated = (async () => {
+  try { return navigator.locks && navigator.locks.request ? await navigator.locks.request('daftar-queue-migrate', migrateOnce) : await migrateOnce(); }
+  catch (e) { return { moved: 0, kept: 0, errors: [String(e && e.name)] }; }
 })().finally(() => { qMigrated = null; }));
 
 /* ================= سجل الأخطاء (Observability) ================= */
@@ -254,7 +291,7 @@ async function boot() {
   if (j) { lsSet('join', j[1]); history.replaceState(null, '', location.pathname); }
   if (!sb) return renderSetup();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(r => { S.swReg = r; r.update().catch(() => {}); }).catch(() => {});
-  window.addEventListener('online', () => { S.online = true; if (S.swReg) S.swReg.update().catch(() => {}); renderTop(); reload(); if (S.queue.some(q => q.st === 'wait')) runQueue(); });
+  window.addEventListener('online', () => { S.online = true; if (S.swReg) S.swReg.update().catch(() => {}); renderTop(); reload(); if (myQ().some(q => q.st === 'wait')) runQueue(); });
   window.addEventListener('offline', () => { S.online = false; renderTop(); });
   // رابط الدخول من البريد: يدعم الشكلين (#access_token أو ?code / ?token_hash)
   const qs = new URLSearchParams(location.search);
@@ -304,7 +341,8 @@ function endSession(opts = {}) {
   for (const q of S.queue) if (q.thumb) URL.revokeObjectURL(q.thumb);
   Object.assign(S, { session: null, user: null, wss: [], ws: null, role: null, perms: null, docs: [], byId: new Map(), props: [], units: [], alerts: [],
     usage: 0, members: [], invites: [], chat: [], wsSum: null, waLinks: null, cats: [], activity: [], queue: [], qRunning: false, loadErr: null,
-    view: 'home', propId: null, unitId: null, membersFor: null, startView: null, expY: null, vat: null, waCode: null });
+    view: 'home', propId: null, unitId: null, membersFor: null, startView: null, expY: null, vat: null, waCode: null,
+    admin: null, isAdmin: false, qzN: 0, offlineCache: false, cachedAt: null });
   lsSet('ws', null);
   if (opts.wipe && uid) { lsSet('wss:' + uid, null); return wipeUserData(uid, opts.dropQueue); }
   return Promise.resolve();
@@ -322,13 +360,15 @@ async function dropLocalSession() {
 async function signOutHere(scope, dropQueue) {
   const uid = S.user && S.user.id;
   S.loggingOut = true;
+  // 5.3.5: نوقف كل شي محلي فوراً (رقم الجلسة يتغير، التحديثات والطابور يوقفون، والشاشة تنمسح) قبل ما ننتظر الخادم
+  await endSession();
+  renderLogin();
   // لو الخروج من الخادم فشل (مثلاً بدون إنترنت) نشيل الجلسة من هالجهاز على الأقل، عشان ما ترجع بعد التحديث
   let out; try { out = await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) { out = { error: e }; }
   if (out && out.error) { await dropLocalSession(); if (scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000); }
-  await endSession();
   if (uid) { lsSet('wss:' + uid, null); await wipeUserData(uid, dropQueue); }
   S.loggingOut = false;
-  renderLogin();
+  if (!S.user) renderLogin();
 }
 // العضوية انشالت (أو المساحة انحذفت): نمسح نسختها من الجهاز وما نعرض بياناتها
 async function workspaceGone(ws) {
@@ -339,7 +379,8 @@ async function workspaceGone(ws) {
   if (S.ws && S.ws.id === ws) {
     stopRealtime();
     Object.assign(S, { ws: null, docs: [], byId: new Map(), props: [], units: [], alerts: [], activity: [], cats: [], members: [], invites: [], chat: [] });
-    S.queue = S.queue.filter(q => q.ws !== ws || q.st === 'wait');
+    // 5.3.5: ولا ملف من المساحة اللي انسحبت ينعرض (اسمه أو صورته). الملفات المعلقة تبقى على الجهاز لصاحبها
+    pruneQueue();
     try { closeSheet(); } catch (e) {}
     toast(T("ما عاد عندك صلاحية على هالمساحة، وانشالت بياناتها من هالجهاز"), 6000);
     if (S.wss.length) await openWorkspace(S.wss[0].id); else renderOnboard();
@@ -430,6 +471,9 @@ async function loadWorkspaces() {
   if (missingCol(w.error) || missingCol(m.error)) { S.v42 = false; [w, m] = await q(false); }
   const wsKey = 'wss:' + S.user.id;
   if (w.error || m.error) {
+    // 5.3.5: رفض من الخادم (401/403/42501/JWT) مو انقطاع: ما نفتح المساحات المحفوظة
+    const er = w.error || m.error, netish = !navigator.onLine || /Failed to fetch|NetworkError|network|timeout|Load failed/i.test(String(er.message || ''));
+    if (!netish) { toast(errMsg(er)); S.wss = []; S.wssFailed = true; if (/JWT|jwt|PGRST30/.test(String(er.message || er.code || '')) || er.code === 'PGRST301') sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
     // بدون إنترنت: نفتح المساحات المحفوظة في الجهاز بدل ما نطلب إنشاء مساحة جديدة
     let saved = null; try { saved = JSON.parse(lsGet(wsKey) || 'null'); } catch (e) {}
     if (Array.isArray(saved) && saved.length) { S.wss = saved; S.online = false; return; }
@@ -533,7 +577,9 @@ async function fetchAll(build) {
 async function openWorkspace(id) {
   const w = S.wss.find(x => x.id === id);
   if (!w) return;
+  stopRealtime(); clearTimeout(rtT);
   S.ws = w; S.role = w.role; S.perms = w.perms || null; lsSet('ws', id);
+  pruneQueue(); S.qzN = 0; S.waCode = null;
   S.view = 'home'; S.propId = null; S.unitId = null;
   S.docs = []; S.byId = new Map(); S.props = []; S.units = []; S.alerts = []; S.chat = []; S.wsSum = null; S.cats = []; S.activity = []; S.upCat = '';
   // نعرض آخر نسخة محفوظة في الجهاز فوراً، وبعدها نحدّث من الخادم
@@ -559,10 +605,13 @@ async function openWorkspace(id) {
     S.alerts = c.alerts || []; S.usage = c.usage || 0; S.cachedAt = c.at; S.cats = c.cats || []; S.activity = c.activity || [];
   }
   render();
-  restoreQueue(id);
+  // 5.3.5: الطابور يرجع بعد ما الخادم يأكد العضوية (أو لو ما فيه إنترنت أصلاً). رفض = ما نرجّعه
+  const offline0 = !navigator.onLine;
+  if (offline0) restoreQueue(id);
   loadMembers();
   await reload();
   if (ep !== S.epoch || !S.ws || S.ws.id !== id) return;
+  if (!offline0 && S.denied !== id) restoreQueue(id);
   startRealtime();
 }
 const cacheKey = id => 'ws:' + id + ':' + (S.user ? S.user.id : '');
@@ -601,8 +650,9 @@ async function reload() {
         // الصلاحية تغيرت: ما نخلي البيانات القديمة معروضة ولا محفوظة لين توصل البيانات الجديدة
         if (changed) { S.docs = []; S.byId = new Map(); S.activity = []; S.alerts = []; await IDB.del('cache', cacheKey(ws)); if (ep !== S.epoch) return; render(true); }
       }
-      if (mine.error && !/Failed to fetch|NetworkError|network|timeout/i.test(String(mine.error.message || ''))) throw mine.error;
-      if (!mine.error) S.offlineCache = false;
+      if (mine.error && !/Failed to fetch|NetworkError|network|timeout/i.test(String(mine.error.message || ''))) throw Object.assign(mine.error, { status: mine.error.status || mine.status });
+      if (!mine.error) { S.offlineCache = false; if (S.denied === ws) S.denied = null; }
+      const verified = !mine.error && !!mine.data; // 5.3.5: verifiedAt يتحدث بس بعد تحقق ناجح من العضوية
       const month = today().slice(0, 7) + '-01';
       const getDocs = () => fetchAll(() => sb.from('documents').select(docCols()).eq('workspace_id', ws).order('created_at', { ascending: false }).order('id'));
       const extra = S.v42 ? Promise.all([
@@ -626,14 +676,17 @@ async function reload() {
       if (!cats.error) S.cats = cats.data || [];
       if (!act.error) S.activity = act.data || [];
       S.cachedAt = Date.now(); S.loadErr = alerts.error ? T("التنبيهات ما تحملت") + ': ' + errMsg(alerts.error) : null;
-      IDB.put('cache', { at: S.cachedAt, verifiedAt: Date.now(), permsKey: permsKey(S.role, S.perms), docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
+      const prevC = verified ? null : await IDB.get('cache', cacheKey(ws));
+      if (ep !== S.epoch || !S.ws || S.ws.id !== ws) return;
+      IDB.put('cache', { at: S.cachedAt, verifiedAt: verified ? Date.now() : (prevC && prevC.verifiedAt) || 0, permsKey: permsKey(S.role, S.perms), docs: S.docs, props: S.props, units: S.units, alerts: S.alerts, usage: S.usage, cats: S.cats, activity: S.activity }, cacheKey(ws));
     } catch (e) {
       // ما نعرض أرقام ناقصة كأنها كاملة: نبين إن التحميل فشل
       if (ep !== S.epoch) return;
       // الجلسة انتهت ورفض الخادم: نطلّع المستخدم بدل ما نعرض بيانات قديمة
       if (e && (e.status === 401 || e.code === 'PGRST301' || /jwt|JWT/.test(e.message || ''))) { sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
       // رفض صلاحية من الخادم (مو انقطاع): ما نخلي نسخة محفوظة معروضة
-      if (e && (e.status === 403 || e.code === '42501')) { S.docs = []; S.byId = new Map(); S.activity = []; await IDB.del('cache', cacheKey(ws)); }
+      // 5.3.5: كل بيانات العرض تنمسح (المستندات والعقارات والوحدات والتنبيهات والخدمات والأعضاء والمحادثة)
+      if (e && (e.status === 403 || e.code === '42501')) { S.denied = ws; Object.assign(S, { docs: [], byId: new Map(), activity: [], props: [], units: [], alerts: [], cats: [], members: [], invites: [], chat: [], wsSum: null }); await IDB.del('cache', cacheKey(ws)); }
       S.loadErr = errMsg(e);
       if (navigator.onLine) { toast(errMsg(e)); logEvent('error', 'reload', e.code, errMsg(e)); }
     }
@@ -650,14 +703,14 @@ let rtT;
 function startRealtime() {
   stopRealtime();
   const id = S.ws.id;
-  const bump = () => { clearTimeout(rtT); rtT = setTimeout(() => { if (!S.qRunning) reload(); }, 900); };
+  const bump = () => { if (!S.ws || S.ws.id !== id) return; clearTimeout(rtT); rtT = setTimeout(() => { if (!S.qRunning && S.ws && S.ws.id === id) reload(); }, 900); };
   try {
     S.chan = sb.channel('ws-' + id);
     for (const t of ['documents', 'properties', 'units', 'categories'])
       S.chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: 'workspace_id=eq.' + id }, bump);
     // كل حركة جديدة تظهر مباشرة في اللوحة عند كل الأعضاء
     S.chan.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity', filter: 'workspace_id=eq.' + id }, p => {
-      const a = p.new; if (!a || S.activity.some(x => x.id === a.id)) return;
+      const a = p.new; if (!a || !S.ws || S.ws.id !== id || a.workspace_id !== id || S.activity.some(x => x.id === a.id)) return;
       S.activity.unshift(a); S.activity = S.activity.slice(0, 100); S.fresh.add(a.id);
       if (a.actor !== S.user.id && a.entity === 'document') toast(`${a.actor_name || T("عضو")} ${actVerb(a)}: ${a.title || ''}`);
       if (S.view === 'home' || S.view === 'live') render(true);
@@ -1195,7 +1248,8 @@ VIEWS.upload = () => {
   if (!can('upload')) return `<div class="empty c3d"><strong>${T("ما عندك صلاحية الرفع")}</strong>${T("اطلب من مالك المساحة يعطيك صلاحية «يرفع مستندات».")}</div>`;
   const lim = PLAN[effPlan(S.ws)] || PLAN.free;
   const c = { ok: 0, dup: 0, bad: 0, rev: 0, wait: 0 };
-  for (const q of S.queue) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
+  const Q = myQ();
+  for (const q of Q) { if (q.st === 'ok') { c.ok++; if (q.rev) c.rev++; } else if (q.st === 'dup') c.dup++; else if (q.st === 'bad') c.bad++; else c.wait++; }
   return `
   <h1>${T("رفع المستندات")}</h1>
   ${S.qzN ? `<div class="banner warn" data-qz="${S.qzN}">${S.qzN} ${T("ملف معلق من نسخة قديمة على هالجهاز وما نعرف صاحبه، فما بيظهر ولا بينرفع لأي حساب. إذا الملف لك، اختره من جديد (نفس الصورة أو الملف) ونكمّل رفعه بنفس هويته بدون تكرار.")}
@@ -1210,11 +1264,11 @@ VIEWS.upload = () => {
   <div class="panel c3d usage"><div class="flex"><span class="grow">${T("القراءات الذكية هذا الشهر")}</span><bdi class="num">${S.usage} / ${lim[1]}</bdi></div>
     <div class="progress"><i style="width:${Math.min(100, S.usage / lim[1] * 100)}%"></i></div>
     <p class="meta">${T("الفواتير الإلكترونية اللي فيها رمز QR، وملفات الفاتورة الإلكترونية XML، تنقرأ بدون ما تنحسب من رصيدك، والملف الأصلي ينحفظ جنب المستند.")}</p></div>
-  ${S.queue.length ? `<div class="q-sum">
+  ${Q.length ? `<div class="q-sum">
       ${c.ok ? `<span class="chip ok">${c.ok} ${T("انحفظ")}</span>` : ''}${c.rev ? `<span class="chip warn">${c.rev} ${T("يحتاج مراجعة")}</span>` : ''}
       ${c.dup ? `<span class="chip dup">${c.dup} ${T("مكرر")}</span>` : ''}${c.bad ? `<span class="chip bad">${c.bad} ${T("تعذر")}</span>` : ''}${c.wait ? `<span class="chip">${c.wait} ${T("بالانتظار")}</span>` : ''}
       ${!S.qRunning ? `<button class="chip" data-act="qclear">${T("مسح القائمة")}</button>` : ''}</div>
-    <div class="rows c3d">${S.queue.map(qHtml).join('')}</div>` : ''}
+    <div class="rows c3d">${Q.map(qHtml).join('')}</div>` : ''}
   ${bind(bindUpInputs)}${bind(bindQueue)}${bind(() => $$('[data-upcat]').forEach(b => b.onclick = () => { S.upCat = b.dataset.upcat; render(true); }))}`;
 };
 function qHtml(q) {
@@ -1228,16 +1282,17 @@ function qHtml(q) {
 }
 function bindQueue() {
   $$('[data-open]').forEach(b => b.onclick = () => openDoc(b.dataset.open));
-  $$('[data-retry]').forEach(b => b.onclick = () => { const q = S.queue.find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = T("بالانتظار"); q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
-  const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { S.queue.forEach(q => {
+  $$('[data-retry]').forEach(b => b.onclick = () => { const q = myQ().find(x => x.id === b.dataset.retry); if (q) { q.st = 'wait'; q.msg = T("بالانتظار"); q.tries = 0; q.nextAt = 0; runQueue(); render(true); } });
+  const cl = $('[data-act=qclear]'); if (cl) cl.onclick = () => { const mine = myQ(); mine.forEach(q => {
     if (q.thumb) URL.revokeObjectURL(q.thumb); QDB.del('items', q.id);
     // ملف ما كمل: لو أصله انرفع بدون سجل، نشيله (بعد التأكد إن ما فيه سجل يستخدمه)
     if (q.st !== 'ok' && q.st !== 'dup' && q.docId && q.ws) for (const ext of ['jpg', 'png', 'webp', 'pdf', 'xml']) cleanupOrphan(q.docId, `${q.ws}/${q.docId}.${ext}`);
-  }); S.queue = []; render(true); };
+  }); S.queue = S.queue.filter(q => !mine.includes(q)); render(true); };
   const qz = $('[data-act=qzdel]'); if (qz) qz.onclick = async () => {
     if (!confirm(T("نحذف الملفات المعلقة من النسخة القديمة من هالجهاز؟ ما انرفعت لأي مساحة."))) return;
-    for (const it of (await QDB.all('quarantine')) || []) await QDB.del('quarantine', it.id);
-    S.qzN = 0; render(true);
+    // 5.3.5: بس ملفات الحجر اللي تخص هالمساحة (أو ما نعرف مساحتها)، مو كل الجهاز
+    for (const it of qzScope((await QDB.all('quarantine')) || [])) await QDB.del('quarantine', it.id);
+    S.qzN = qzScope((await QDB.all('quarantine')) || []).length; render(true);
   };
 }
 function bindUpInputs() {
@@ -1247,16 +1302,23 @@ function bindUpInputs() {
     const ctx0 = opCtx();
     (async () => {
     // ملف من النسخة القديمة في الحجر: إذا المستخدم اختار نفس الأصل (نفس البصمة) ناخذ هويته عشان ما يتكرر السجل
-    const qz = (await QDB.all('quarantine')) || [];
+    // 5.3.5: الحجر بس من نفس المساحة (ما ننقل docId بين المساحات)
+    const qz = qzScope((await QDB.all('quarantine')) || []);
     if (!opAlive(ctx0)) return;
     for (const f of files) {
       let docId = crypto.randomUUID(), adopted = null;
       if (qz.length) { let h = null; try { h = await sha256(await f.arrayBuffer()); } catch (e) {} adopted = h && qz.find(z => z.hash === h); }
       if (!opAlive(ctx0)) return;
-      if (adopted) { docId = adopted.docId || docId; await QDB.del('quarantine', adopted.id); qz.splice(qz.indexOf(adopted), 1); S.qzN = qz.length; }
-      const q = { id: crypto.randomUUID(), docId, ws: S.ws.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      if (adopted) docId = adopted.docId || docId;
+      const q = { id: crypto.randomUUID(), docId, ws: S.ws.id, uid: S.user.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
-      await QDB.put('items', { id: q.id, docId: q.docId, ws: q.ws, uid: S.user.id, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now(), from: adopted ? 'quarantine' : undefined });
+      // 5.3.5: الحفظ على الجهاز لازم ينجح قبل ما نحذف نسخة الحجر. لو فشل (التخزين ممتلي) الملف ينرفع من الذاكرة بس، والحجر يبقى
+      let saved = false;
+      try { await QDB.strict.put('items', { id: q.id, docId: q.docId, ws: q.ws, uid: q.uid, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now(), from: adopted ? 'quarantine' : undefined }); saved = !!(await QDB.strict.get('items', q.id)); }
+      catch (e) { saved = false; }
+      if (!saved) { q.unsaved = true; toast(T("ما قدرنا نحفظ نسخة من الملف على الجهاز (التخزين ممتلي؟). خلّ التطبيق مفتوح لين يخلص الرفع"), 6000); }
+      if (adopted && saved) { try { await QDB.strict.del('quarantine', adopted.id); qz.splice(qz.indexOf(adopted), 1); S.qzN = qz.length; } catch (e) {} }
+      if (!opAlive(ctx0)) return;
     }
     if (!opAlive(ctx0)) return;
     if (S.view !== 'upload') go('upload'); else render(true);
@@ -1278,14 +1340,17 @@ async function restoreQueue(ws) {
   const qz = (await QDB.all('quarantine')) || [];
   const uid = S.user && S.user.id;
   if (!uid || !S.ws || S.ws.id !== ws || !opAlive(ctx0)) return;
+  const done = qDone.get();
   // الحجر: نعرض العدد بس (بدون أسماء أو صور)، ما يرجع لأي مستخدم تلقائياً
-  S.qzN = qz.length;
+  S.qzN = qzScope(qz).length;
   let n = 0;
   for (const it of items) {
     // كل ملف معلق لصاحبه بس، وفي مساحته بس
     if (it.ws !== ws || it.uid !== uid || S.queue.some(q => q.id === it.id)) continue;
+    if (done.has(it.id)) { QDB.del('items', it.id); continue; } // خلص رفعه وحذفه ما وصل
+    if (!it.blob) continue;
     const file = new File([it.blob], it.name || 'file', { type: it.type || it.blob.type });
-    S.queue.push({ id: it.id, docId: it.docId, ws, cat: it.cat || null, file, name: it.name, st: 'wait', msg: T("بالانتظار"), tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
+    S.queue.push({ id: it.id, docId: it.docId, ws, uid, cat: it.cat || null, file, name: it.name, st: 'wait', msg: T("بالانتظار"), tries: 0, thumb: (it.type || '').startsWith('image/') ? URL.createObjectURL(file) : null });
     n++;
   }
   if (S.view === 'upload') render(true);
@@ -1295,6 +1360,16 @@ async function restoreQueue(ws) {
 const opCtx = () => ({ ep: S.epoch, uid: S.user && S.user.id, ws: S.ws && S.ws.id });
 const opAlive = c => c.ep === S.epoch && !!S.user && S.user.id === c.uid && !!S.ws && S.ws.id === c.ws;
 const staleErr = () => Object.assign(new Error('stale'), { stale: true });
+// 5.3.5: الطابور المعروض والمرفوع = ملفات هالمستخدم في هالمساحة بس
+const myQ = () => S.queue.filter(q => !!S.ws && !!S.user && q.ws === S.ws.id && q.uid === S.user.id);
+// نشيل من الذاكرة ملفات أي مساحة/مستخدم غير الحالي (تبقى محفوظة على الجهاز لصاحبها)، ونحرر صورها
+function pruneQueue() {
+  const keep = [], ws = S.ws && S.ws.id, uid = S.user && S.user.id;
+  for (const q of S.queue) { if (q.ws === ws && q.uid === uid) keep.push(q); else if (q.thumb) { URL.revokeObjectURL(q.thumb); q.thumb = null; } }
+  S.queue = keep;
+}
+// الحجر اللي يخص هالمساحة (أو ما نعرف مساحته)
+const qzScope = qz => qz.filter(z => !z.ws || (S.ws && z.ws === S.ws.id));
 // قبل كل خطوة رفع: نفس الجلسة، وصلاحية الرفع موجودة (لو انسحبت الصلاحية بدون ما تنشال العضوية نوقف)
 function opCheck(c) {
   if (!opAlive(c)) throw staleErr();
@@ -1303,11 +1378,11 @@ function opCheck(c) {
 async function runQueue() {
   if (S.qRunning || !S.ws) return;
   S.qRunning = true; renderTop();
-  const ws = S.ws.id, ep = S.epoch;
+  const ws = S.ws.id, ep = S.epoch, c0uid = S.user && S.user.id;
   const worker = async () => {
     for (;;) {
       if (ep !== S.epoch || !S.ws || S.ws.id !== ws) return;
-      const waiting = S.queue.filter(x => x.st === 'wait' && x.ws === ws);
+      const waiting = S.queue.filter(x => x.st === 'wait' && x.ws === ws && x.uid === c0uid);
       if (!waiting.length) return;
       if (!navigator.onLine) { waiting.forEach(x => qUpdate(x, { msg: T("بانتظار الإنترنت — بينرفع تلقائياً") })); return; }
       const now = Date.now();
@@ -1321,7 +1396,7 @@ async function runQueue() {
         await processOne(q, ws, c);
         if (!opAlive(c)) return;
         S.cb.fails = 0;
-        if (q.st === 'ok' || q.st === 'dup') QDB.del('items', q.id);
+        if (q.st === 'ok' || q.st === 'dup') { qDone.add(q.id); QDB.del('items', q.id); }
       } catch (e) {
         // الجلسة تغيرت وسط الرفع: الملف يبقى محفوظ لصاحبه، وما نلمس شي
         if (e.stale || !opAlive(c)) return;
@@ -1335,7 +1410,7 @@ async function runQueue() {
         } else {
           qUpdate(q, { st: 'bad', msg: errMsg(e), retry: !e.permanent });
           logEvent('error', 'upload', e.st || e.code || 'fail', errMsg(e), { tries: q.tries });
-          if (e.permanent) QDB.del('items', q.id);
+          if (e.permanent) { qDone.add(q.id); QDB.del('items', q.id); }
         }
       }
     }
@@ -1344,9 +1419,9 @@ async function runQueue() {
   if (ep !== S.epoch) return;
   S.qRunning = false;
   await reload();
-  const fresh = S.queue.filter(q => q.st === 'ok' && !q.told);
+  const fresh = myQ().filter(q => q.st === 'ok' && !q.told);
   fresh.forEach(q => { q.told = true; });
-  const dups = S.queue.filter(q => q.st === 'dup' && !q.told);
+  const dups = myQ().filter(q => q.st === 'dup' && !q.told);
   dups.forEach(q => { q.told = true; });
   if (fresh.length || dups.length) toast([fresh.length && `${T("تم حفظ")} ${fresh.length} ${T("مستند")}`, dups.length && `${dups.length} ${T("مكرر ما انحفظ")}`].filter(Boolean).join(' · '));
 }
@@ -1921,14 +1996,18 @@ VIEWS.ask = () => {
 };
 async function askNow(q) {
   if (S.chat.some(c => c.pending)) return;
-  const item = { q, pending: true };
+  const item = { q, pending: true }, c0 = opCtx(), chat = S.chat;
   S.chat.push(item); render(true);
   const history = S.chat.filter(c => !c.pending && !c.err).slice(-3).map(c => ({ q: c.q, a: c.a }));
-  const { data, error } = await sb.functions.invoke('ask', { body: { workspace_id: S.ws.id, question: q, history } });
+  let data, error;
+  try { ({ data, error } = await sb.functions.invoke('ask', { body: { workspace_id: c0.ws, question: q, history } })); } catch (e) { error = e; }
+  // 5.3.5: جواب متأخر بعد خروج أو تبديل مستخدم/مساحة: ما نعرضه ولا نعدّه على المساحة الجديدة
+  if (!opAlive(c0) || S.chat !== chat) return;
   item.pending = false;
   if (error) {
     let m = T("تعذر الحصول على جواب، جرّب مرة ثانية");
     try { const j = await error.context.json(); m = j.error || m; } catch (e) {}
+    if (!opAlive(c0)) return;
     item.a = m; item.err = true; logEvent('warn', 'ask', error.context && error.context.status, m);
   } else { item.a = data.answer; item.refs = data.refs || []; S.usage++; }
   if (S.view === 'ask') render(true);
@@ -2044,7 +2123,7 @@ const vatOnPaid = r => r.ps.known && r.vat != null && r.total ? r.vat * Math.min
 const cutoff = to => (to && to < today() ? to : today());
 const PAYST = { paid: T("مدفوعة"), partial: T("مدفوعة جزئياً"), unpaid: T("غير مدفوعة"), over: T("مدفوع أكثر من الفاتورة"), unknown: T("السداد غير معروف"), doubt: T("فيه دفعة ما تأكدنا منها"), conflict: T("أرقام السداد متعارضة") };
 function vatRows(docs, upTo) {
-  return docs.filter(d => curOk(d) && (d.kind === 'invoice' || d.vat_amount != null) && d.amount != null && (d.direction === 'out' || isCredit(d))).map(d => {
+  return docs.filter(d => curOk(d) && !isPayment(d) && (d.kind === 'invoice' || d.vat_amount != null) && d.amount != null && (d.direction === 'out' || isCredit(d))).map(d => {
     const sg = vatSign(d) || 1, vat = d.vat_amount != null ? Math.abs(+d.vat_amount) : null;
     const total = Math.abs(+d.amount);
     const net = d.net_amount != null ? Math.abs(+d.net_amount) : vat != null ? total - vat : null;
@@ -2167,7 +2246,7 @@ async function exportXlsx(year, btn) {
     const rows = docs.map(d => ({
       'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'تاريخ التقرير': docDay(d), 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',
       'الوصف': d.description || '', 'الجهة': d.party || '', 'رقم المستند': d.doc_no || '', 'المبلغ': n(docAmount(d) == null ? null : (isCredit(d) ? -Math.abs(+docAmount(d)) : docAmount(d))), 'العملة': d.currency,
-      'العملة مؤكدة': curOk(d) ? T("نعم") : T("لا، ما دخلت المجاميع"), 'نوع الفاتورة': SUBTYPE[d.doc_subtype] || '',
+      'العملة مؤكدة': curOk(d) ? T("نعم") : T("لا، ما دخلت المجاميع"), 'يدخل المجاميع': money(d) != null ? T("نعم") : isPayment(d) ? T("لا، دفعة لمستند مربوط") : T("لا"), 'نوع الفاتورة': SUBTYPE[d.doc_subtype] || '',
       'الضريبة': n(d.vat_amount == null ? null : (isCredit(d) ? -Math.abs(+d.vat_amount) : d.vat_amount)), 'الرقم الضريبي': d.vat_no || '', 'رقم الحساب': d.account_no || '', 'رقم العقد': d.contract_no || '',
       'المستأجر': d.tenant || '', 'العقار / الوحدة': unitName(d.unit_id) || d.property_text || '', 'يحتاج مراجعة': d.needs_review ? T("نعم") : '', 'ملاحظة': d.note || ''
     }));
@@ -2357,15 +2436,19 @@ function bindMore() {
     const ph = waNorm($('#waph').value, $('#wacc').value);
     if (!ph) return toast(T("اكتب رقم الواتساب صحيح، مثل") + ' ' + (WA_HINT[$('#wacc').value] || '9xxxxxxx'));
     if (!CFG.WA_NUMBER) return toast(T("رقم Bills Center على الواتساب قيد التفعيل، بنبلغك أول ما يجهز"));
-    let r = await sb.rpc('wa_link_code', { p_ws: S.ws.id, p_phone: ph });
-    if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: S.ws.id });
+    const c0 = opCtx();
+    let r = await sb.rpc('wa_link_code', { p_ws: c0.ws, p_phone: ph });
+    if (r.error && missingCol(r.error)) r = await sb.rpc('wa_link_code', { p_ws: c0.ws });
+    if (!opAlive(c0)) return;
     if (r.error) return toast(errMsg(r.error));
     // الرمز ينحفظ في الحالة عشان ما يختفي لو الصفحة انعاد رسمها (تحديث البيانات)
-    S.waCode = { ph, code: r.data, ws: S.ws.id, until: Date.now() + 15 * 60000 };
-    $('#wabox').innerHTML = waBox();
+    S.waCode = { ph, code: r.data, ws: c0.ws, until: Date.now() + 15 * 60000 };
+    if ($('#wabox')) $('#wabox').innerHTML = waBox();
   };
   $$('[data-wax]').forEach(b => b.onclick = async () => {
+    const c0 = opCtx();
     const { error } = await sb.from('wa_links').delete().eq('phone', b.dataset.wax);
+    if (!opAlive(c0)) return;
     if (error) return toast(errMsg(error));
     toast(T("انفك الربط")); loadMoreExtras();
   });
@@ -2628,7 +2711,9 @@ async function downloadBackup(btn) {
 // المستندات اللي انقرت آلياً قبل 5.3: عملتها ممكن كانت مخمّنة. نعرضها للمالك بدون أي تعديل جماعي
 async function loadLegacyCur() {
   const box = $('#legacycur'); if (!box) return;
-  const { data, error } = await sb.rpc('legacy_currency_candidates', { p_ws: S.ws.id });
+  const c0 = opCtx();
+  const { data, error } = await sb.rpc('legacy_currency_candidates', { p_ws: c0.ws });
+  if (!opAlive(c0) || !box.isConnected) return;
   if (error) { box.innerHTML = missingCol(error) ? '' : `<p class="meta">${esc(errMsg(error))}</p>`; return; }
   if (!data.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="banner" data-legacy="${data.length}"><strong>${data.length} ${T("مستند قديم انقرا آلياً قبل التحديث")}</strong><br>
@@ -2709,7 +2794,9 @@ function gauge(label, used, limit, fmt) {
     <div class="gbar"><i style="width:${pct}%"></i></div><span class="meta"><bdi class="num">${pct}%</bdi> ${lv === 'bad' ? '🔴 ' + T("لازم نرقّي الحين") : lv === 'warn' ? '🟠 ' + T("قربنا من الحد، جهّز الترقية") : '🟢 ' + T("الوضع ممتاز")}</span></div>`;
 }
 async function loadAdmin() {
+  const ep = S.epoch;
   const { data, error } = await sb.rpc('admin_stats');
+  if (ep !== S.epoch || !S.user) return;
   S.admin = error ? { err: errMsg(error) } : data;
   if (S.view === 'admin') render(true);
 }

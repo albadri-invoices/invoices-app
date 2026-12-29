@@ -38,6 +38,8 @@ const otps = new Map();
 const refresh = new Map();
 const files = new Map();
 const aiQueue = [];
+// 5.3.5: آخر طلبات الذكاء (للاختبار يقرأ نتيجة أداة المساعد كما حسبها الخادم). إضافة فقط، ما تغيّر أي رد
+const aiReqs = [];
 const log = [];
 
 async function userFor(email) {
@@ -126,6 +128,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- أدوات الاختبار ----
     if (p === '/_test/ai') { aiQueue.push(...JSON.parse(body.toString())); return send(res, 200, { queued: aiQueue.length }); }
+    if (p === '/_test/aireqs') return send(res, 200, aiReqs);
     if (p === '/_test/state') return send(res, 200, { aiQueue: aiQueue.length, files: [...files.keys()], log: log.slice(-200) });
 
     // ---- Auth ----
@@ -218,6 +221,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/anthropic/v1/messages')) {
       const reqj = JSON.parse(body.toString());
       log.push('AI ' + reqj.model);
+      aiReqs.push(reqj); if (aiReqs.length > 10) aiReqs.shift();
       const next = aiQueue.shift();
       if (!next) return send(res, 500, { type: 'error', error: { type: 'api_error', message: 'mock queue empty' } });
       if (next.status) return send(res, next.status, { type: 'error', error: { type: 'rate_limit_error', message: 'busy' } });
