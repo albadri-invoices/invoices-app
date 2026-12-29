@@ -9,7 +9,9 @@
 // - بعد الاسترجاع يقارن كل مستند وكل ملف بالنسخة، ويطبع تقرير JSON. يرجع خطأ لو فيه أي اختلاف.
 // 5.3.4: سجل خطوات (journal) ينكتب قبل أي إرسال فيه المساحة ومعرّفات كل سطر ومسار كل ملف، فلو انقطع الاتصال أو ضاع الرد:
 //   نسأل الخادم بنفس المعرّف بدل ما نعيد الكتابة (ما يتكرر شي)، ونقدر نكمل بـ --resume أو ننظف بـ --cleanup.
-//   رموز الخروج: 0 تم، 1 رفض/فشل وانشال، 3 نسخة جزئية بإذن، 4 انقطع (المساحة باقية «استرجاع جارٍ» وتقدر تكمل).
+//   رموز الخروج: 0 تم، 1 رفض/فشل وانشال، 3 نسخة جزئية بإذن، 4 انقطع (المساحة باقية «استرجاع جارٍ» وتقدر تكمل)،
+//   5 (5.3.5) رفض حماية بدون أي طلب كتابة: سجل تالف/متعدّل، لمستخدم أو خادم ثاني، مساحة مو لهالعملية، أو تنظيف عملية خلصت.
+// 5.3.5: التنظيف يحذف بس معرّفات الخطة وملفاتها؛ أي شي انضاف للمساحة بعدين يبقى وينذكر.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -116,44 +118,119 @@ async function listFiles(ws) {
 const CT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', xml: 'application/xml' };
 
 // ---- سجل الخطوات: كل سطر ينكتب ويتثبت على القرص (fsync) قبل ما نرسل الطلب اللي يخصه ----
+// 5.3.5: كل سطر فيه بصمة h = sha256(بصمة السطر اللي قبله + السطر)، فأي تعديل أو قص أو خلط بين سجلين ينكشف.
+//   أول سطر (start) يربط العملية بـ restore_id فريد، والمستخدم (من الجلسة)، والخادم، وبصمة النسخة.
 const JPATH = CLEANUP ?? RESUME ?? JOURNAL_OPT ?? (zipPath + '.restore-journal.jsonl');
-const J = (o) => { const fd = fs.openSync(JPATH, 'a'); fs.writeSync(fd, JSON.stringify({ ...o, at: new Date().toISOString() }) + '\n'); fs.fsyncSync(fd); fs.closeSync(fd); };
-const readJournal = () => fs.readFileSync(JPATH, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+let lastH = '';
+const hashLine = (prev, e) => crypto.createHash('sha256').update(prev + JSON.stringify(e)).digest('hex');
+const J = (o) => { const e = { ...o, at: new Date().toISOString() }; e.h = hashLine(lastH, e); lastH = e.h; const fd = fs.openSync(JPATH, 'a'); fs.writeSync(fd, JSON.stringify(e) + '\n'); fs.fsyncSync(fd); fs.closeSync(fd); };
+class JournalErr extends Error {}
+function readJournal() {
+  const lines = fs.readFileSync(JPATH, 'utf8').split('\n').filter(Boolean);
+  const out = []; let prev = '', legacy = null;
+  for (const [i, l] of lines.entries()) {
+    let e; try { e = JSON.parse(l); } catch { throw new JournalErr(`السجل تالف (السطر ${i + 1} مو JSON)`); }
+    if (!e || typeof e !== 'object' || Array.isArray(e)) throw new JournalErr(`السجل تالف (السطر ${i + 1})`);
+    const has = typeof e.h === 'string';
+    if (legacy === null) legacy = !has; else if (legacy === has) throw new JournalErr('السجل متعدّل (بعض الأسطر بدون بصمة)');
+    if (has) { const { h, ...rest } = e; if (hashLine(prev, rest) !== h) throw new JournalErr(`السجل متعدّل أو تالف (بصمة السطر ${i + 1} ما تطابق)`); prev = h; }
+    out.push(e);
+  }
+  lastH = prev; out.legacy = !!legacy; return out;
+}
 const report = { ok: false, writes: 0, errors: [], reconciled: [], retried_network: 0 };
 const print = () => console.log(JSON.stringify(report, null, 1));
 const findWs = async (name) => { const r = await rest('GET', `workspaces?select=id&name=eq.${encodeURIComponent(name)}`); return r.length === 1 ? r[0].id : null; };
-
-// تنظيف مساحة استرجاع فشل: نحذف كل شي فيها، وبعدين نعدّ بنفسنا (ما نصدّق رد الحذف: ممكن 200 وهو حاذف جزء)
-async function cleanupWs(ws, known = []) {
-  const errs = [];
-  const step = async (what, fn) => { try { return await fn(); } catch (e) { errs.push(`${what}: ${e.message}`); return null; } };
-  const listed = (await step('قائمة الملفات', () => listFiles(ws))) || [];
-  const paths = [...new Set([...known, ...listed])].filter((x) => typeof x === 'string' && x.startsWith(ws + '/'));
-  for (let i = 0; i < paths.length; i += 100) await step('حذف ملفات', async () => {
-    report.writes++;
-    const r = await http(`${URL0}/storage/v1/object/docs`, { method: 'DELETE', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: paths.slice(i, i + 100) }) }, 'حذف ملفات');
-    if (!r.ok) throw new Error(`${r.status} ${r.text().slice(0, 200)}`);
-  });
-  for (const t of ['documents', 'units', 'properties', 'categories']) await step(`حذف ${t}`, () => rest('DELETE', `${t}?workspace_id=eq.${ws}`));
-  const left = { files: await step('عدّ الملفات', async () => (await listFiles(ws)).length) };
-  const files_left = left.files ? await step('أسماء الملفات الباقية', () => listFiles(ws)) : [];
-  for (const t of ['documents', 'units', 'properties', 'categories']) left[t] = await step(`عدّ ${t}`, async () => (await all(`${t}?select=id&workspace_id=eq.${ws}`)).length);
-  // null = ما قدرنا نعدّ = ما نقول فاضية
-  const empty = Object.values(left).every((v) => v === 0);
-  const name = empty ? '❌ استرجاع فشل (فاضية، تقدر تحذفها)' : '❌ استرجاع فشل — فيها بقايا (شوف تقرير الاسترجاع)';
-  await step('تسمية المساحة', () => rest('PATCH', `workspaces?id=eq.${ws}`, { name }));
-  J({ t: 'cleanup', ws, empty, left, errors: errs });
-  return { empty, left, files_left: files_left || [], errs, name };
+// المستخدم من الجلسة نفسها (sub)
+const UID = (() => { try { return JSON.parse(Buffer.from(TOKEN.split('.')[1], 'base64url').toString('utf8')).sub || null; } catch { return null; } })();
+const SERVER = URL0.replace(/\/+$/, '');
+// رفض حماية: ما نرسل ولا طلب كتابة، رمز 5
+const refuse = (why) => { report.errors.push(why); Object.assign(report, { ok: false, refused: true, writes: 0 }); delete report.resume_command; delete report.cleanup_command; print(); process.exit(5); };
+const rid8 = (st) => String(st.restore_id || '').slice(0, 8);
+const FAILED = '❌ استرجاع فشل';
+const failedName = (st, kind) => `${FAILED}${st.restore_id ? ' ' + rid8(st) : ''} ${kind}`;
+// السجل لازم يخص هالمستخدم وهالخادم، ومساحته لازم تكون مساحة استرجاع ما خلص بنفس الرقم، أنشأها نفس المستخدم
+async function bindCheck(jl, mode) {
+  const st = jl.find((x) => x.t === 'start');
+  if (!st || jl[0] !== st) refuse('السجل ما يبدأ ببداية استرجاع');
+  if (!jl.legacy) {
+    if (!st.restore_id || !st.uid || !st.server) refuse('السجل ناقص (رقم العملية أو المستخدم أو الخادم)');
+    if (st.uid !== UID) refuse('السجل لمستخدم ثاني: ما نلمس شي');
+    if (st.server !== SERVER) refuse(`السجل لخادم ثاني (${st.server})`);
+  }
+  const wsIds = [...new Set(jl.filter((x) => x.t === 'ws').map((x) => x.id))];
+  if (wsIds.length > 1) refuse('السجل فيه أكثر من مساحة');
+  let ws = wsIds[0] || null;
+  if (!ws && st.temp_name && jl.some((x) => x.op === 'workspace')) ws = await findWs(st.temp_name);
+  if (!ws) return { st, ws: null };
+  const w = (await rest('GET', `workspaces?select=id,name,created_by&id=eq.${encodeURIComponent(ws)}`))[0];
+  if (!w) refuse('مساحة السجل مو موجودة أو مو بحسابك: ما نلمس شي');
+  if (UID && w.created_by !== UID) refuse('مساحة السجل ما أنشأها هالمستخدم: ما نلمس شي');
+  const okNames = [st.temp_name];
+  if (mode === 'cleanup') okNames.push(...['(فاضية، تقدر تحذفها)', '— فيها بقايا (شوف تقرير الاسترجاع)', '— فيها بيانات انضافت بعد الاسترجاع (ما انحذفت)'].map((k) => failedName(st, k)));
+  if (mode === 'resume' && jl.some((x) => x.t === 'verified')) okNames.push(st.final_name);
+  const legacyFailed = jl.legacy && mode === 'cleanup' && w.name.startsWith(FAILED);
+  if (!okNames.includes(w.name) && !legacyFailed) refuse(`المساحة «${w.name}» مو مساحة استرجاع ${mode === 'cleanup' ? 'فاشل' : 'جارٍ'} لهالسجل: ما نلمس شي`);
+  return { st, ws };
 }
 
-// وضع التنظيف: بس من السجل، بدون النسخة
+// تنظيف مساحة استرجاع فشل: نحذف بس اللي هالعملية أنشأته (معرّفات الخطة وملفاتها)، وبعدين نعدّ بنفسنا (ما نصدّق رد الحذف).
+// أي شي ثاني في المساحة (انضاف بعدين) ما ينحذف، وينذكر في التقرير، والمساحة ما تنقال «فاضية».
+const inList = (ids) => `in.(${ids.join(',')})`;
+const chunks = (xs, n = 80) => { const o = []; for (let i = 0; i < xs.length; i += n) o.push(xs.slice(i, i + n)); return o; };
+async function cleanupWs(ws, st, known = []) {
+  const errs = [];
+  const step = async (what, fn) => { try { return await fn(); } catch (e) { errs.push(`${what}: ${e.message}`); return null; } };
+  const P = { documents: Object.values(st.plan.documents || {}), units: Object.values(st.plan.units || {}), properties: Object.values(st.plan.properties || {}), categories: Object.values(st.plan.categories || {}) };
+  const mine = new Set(P.documents);
+  const isMineFile = (x) => typeof x === 'string' && x.startsWith(ws + '/') && mine.has(x.slice(ws.length + 1).replace(/\.[^.]+$/, ''));
+  const listed = (await step('قائمة الملفات', () => listFiles(ws))) || [];
+  const paths = [...new Set([...known, ...listed])].filter(isMineFile);
+  for (const c of chunks(paths, 100)) await step('حذف ملفات', async () => {
+    report.writes++;
+    const r = await http(`${URL0}/storage/v1/object/docs`, { method: 'DELETE', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: c }) }, 'حذف ملفات');
+    if (!r.ok) throw new Error(`${r.status} ${r.text().slice(0, 200)}`);
+  });
+  const rowsOf = async (t, sel = 'id') => (await all(`${t}?select=${sel}&workspace_id=eq.${ws}`));
+  for (const c of chunks(P.documents)) await step('حذف documents', () => rest('DELETE', `documents?workspace_id=eq.${ws}&id=${inList(c)}`));
+  // لا نحذف وحدة/عقار/خدمة يعتمد عليها شي مو من هالعملية (الحذف المتسلسل كان بيشيله)
+  const keep = new Set();
+  const fdocs = (await step('قراءة المستندات الباقية', () => rowsOf('documents', 'id,unit_id,property_id,category_id'))) || [];
+  for (const d of fdocs) if (!mine.has(d.id)) [d.unit_id, d.property_id, d.category_id].forEach((x) => x && keep.add(x));
+  const funits = (await step('قراءة الوحدات', () => rowsOf('units', 'id,property_id'))) || [];
+  const myUnits = new Set(P.units);
+  for (const u of funits) if (!myUnits.has(u.id)) keep.add(u.property_id);
+  for (const t of ['units', 'properties', 'categories']) {
+    const ids = P[t].filter((x) => !keep.has(x));
+    for (const c of chunks(ids)) await step(`حذف ${t}`, () => rest('DELETE', `${t}?workspace_id=eq.${ws}&id=${inList(c)}`));
+  }
+  // العدّ: اللي باقي من هالعملية، واللي مو منها
+  const left = {}, foreign = {};
+  const fl = await step('عدّ الملفات', () => listFiles(ws));
+  left.files = fl ? fl.filter(isMineFile).length : null; foreign.files = fl ? fl.length - left.files : null;
+  const files_left = fl ? fl.filter(isMineFile) : [];
+  for (const t of ['documents', 'units', 'properties', 'categories']) {
+    const rows = await step(`عدّ ${t}`, () => rowsOf(t));
+    const s = new Set(P[t]);
+    left[t] = rows ? rows.filter((x) => s.has(x.id)).length : null; foreign[t] = rows ? rows.length - left[t] : null;
+  }
+  // null = ما قدرنا نعدّ = ما نقول فاضية
+  const mineGone = Object.values(left).every((v) => v === 0), noForeign = Object.values(foreign).every((v) => v === 0);
+  const empty = mineGone && noForeign;
+  const name = failedName(st, empty ? '(فاضية، تقدر تحذفها)' : mineGone && Object.values(foreign).every((v) => v != null) ? '— فيها بيانات انضافت بعد الاسترجاع (ما انحذفت)' : '— فيها بقايا (شوف تقرير الاسترجاع)');
+  await step('تسمية المساحة', () => rest('PATCH', `workspaces?id=eq.${ws}`, { name }));
+  J({ t: 'cleanup', ws, empty, left, foreign, errors: errs });
+  return { empty, mineGone, left, foreign, files_left, errs, name };
+}
+
+// وضع التنظيف: بس من السجل، بدون النسخة. ممنوع على عملية خلصت أو تأكدت (ناجحة أو جزئية)
 if (CLEANUP != null) {
-  const jl = readJournal(); const st = jl.find((x) => x.t === 'start') || {};
-  let ws = (jl.find((x) => x.t === 'ws') || {}).id || null;
-  try { if (!ws && st.temp_name) ws = await findWs(st.temp_name); } catch (e) { report.errors.push(e.message); }
-  if (!ws) { Object.assign(report, { ok: report.errors.length === 0, cleanup: 'ما فيه مساحة انكتبت لهالسجل' }); print(); process.exit(report.ok ? 0 : 1); }
-  const res = await cleanupWs(ws, jl.filter((x) => x.file).map((x) => x.file));
-  Object.assign(report, { ok: res.empty, workspace_id: ws, rolled_back: res.empty, leftovers: res.left, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
+  let jl; try { jl = readJournal(); } catch (e) { refuse(e.message); }
+  if (jl.some((x) => x.t === 'finished' || x.t === 'verified')) refuse('هالاسترجاع خلص وتأكد (كامل أو جزئي): التنظيف ممنوع عليه. لو تبي تحذف المساحة احذفها من التطبيق بنفسك');
+  const { st, ws } = await bindCheck(jl, 'cleanup');
+  if (!ws) { Object.assign(report, { ok: true, cleanup: 'ما فيه مساحة انكتبت لهالسجل', restore_id: st.restore_id }); print(); process.exit(0); }
+  const res = await cleanupWs(ws, st, jl.filter((x) => x.file).map((x) => x.file));
+  Object.assign(report, { ok: res.empty, restore_id: st.restore_id, workspace_id: ws, rolled_back: res.mineGone, leftovers: res.left, foreign_data_kept: res.foreign, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
   print(); process.exit(res.empty ? 0 : 1);
 }
 
@@ -287,33 +364,40 @@ report.prechecks = 'passed';
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const partial = b.complete !== true || b.scope !== 'workspace' || (b.missing_files || []).length > 0;
 let plan, wsId = null, tempName, finalName;
+let st0 = null;
 if (RESUME != null) {
   let jl = [];
-  try { jl = readJournal(); } catch (e) { E(`ما قدرنا نقرا السجل: ${e.message}`); reject(); }
+  try { jl = readJournal(); } catch (e) { refuse(e.message); }
   const st = jl.find((x) => x.t === 'start');
-  if (!st) { E('السجل ما فيه بداية استرجاع'); reject(); }
-  if (st.zip_sha256 !== zipSha) { E('السجل لنسخة ثانية (بصمة ZIP مختلفة)'); reject(); }
-  if (jl.some((x) => x.t === 'finished')) { Object.assign(report, { ok: true, already_finished: true, workspace_id: (jl.find((x) => x.t === 'ws') || {}).id }); print(); process.exit(0); }
-  if (jl.some((x) => x.t === 'discard' || x.t === 'cleanup')) { E('هالمحاولة انلغت وانشال اللي فيها؛ نظّفها بـ --cleanup وابدأ استرجاع جديد'); reject(); }
-  ({ plan } = st); tempName = st.temp_name; finalName = st.final_name;
-  wsId = (jl.find((x) => x.t === 'ws') || {}).id || null;
-  if (!wsId && jl.some((x) => x.op === 'workspace')) {
-    try { wsId = await findWs(tempName); } catch (e) { report.errors.push(e.message); report.interrupted = true; print(); process.exit(4); }
+  if (!st) refuse('السجل ما فيه بداية استرجاع');
+  if (st.zip_sha256 !== zipSha) refuse('السجل لنسخة ثانية (بصمة ZIP مختلفة)');
+  if (jl.some((x) => x.t === 'discard' || x.t === 'cleanup')) refuse('هالمحاولة انلغت وانشال اللي فيها؛ نظّفها بـ --cleanup وابدأ استرجاع جديد');
+  const fin = jl.find((x) => x.t === 'finished');
+  if (fin) {
+    // خلص من قبل: ما نكتب شي، ونرجع نفس النتيجة (الجزئية تبقى جزئية ورمزها 3)
+    const wasPartial = fin.partial ?? st.partial ?? partial;
+    Object.assign(report, { ok: !wasPartial, partial: wasPartial, already_finished: true, restore_id: st.restore_id, workspace_id: (jl.find((x) => x.t === 'ws') || {}).id, workspace_name: fin.name });
+    print(); process.exit(wasPartial ? 3 : 0);
   }
+  const bc = await bindCheck(jl, 'resume');
+  st0 = st; ({ plan } = st); tempName = st.temp_name; finalName = st.final_name;
+  wsId = bc.ws;
   report.resumed = true;
 } else {
   if (fs.existsSync(JPATH)) {
-    const jl = readJournal();
+    let jl; try { jl = readJournal(); } catch (e) { E(`فيه سجل سابق لنفس النسخة بس تالف (${e.message}): انقله أو احذفه بنفسك بعد ما تتأكد`); reject(); }
     // محاولة سابقة خلصت أو انشالت كاملة: نحفظ سجلها جنب، ونبدأ جديد. غير كذا لازم يختار المستخدم يكمل أو ينظف
-    if (jl.some((x) => x.t === 'finished') || jl.some((x) => x.t === 'cleanup' && x.empty)) fs.renameSync(JPATH, `${JPATH}.${Date.now()}`);
+    if (jl.some((x) => x.t === 'finished') || jl.some((x) => x.t === 'cleanup' && x.empty)) { fs.renameSync(JPATH, `${JPATH}.${Date.now()}`); lastH = ''; }
     else { E(`فيه استرجاع سابق لنفس النسخة ما خلص (${JPATH}): كمّله بـ --resume أو نظّفه بـ --cleanup`); reject(); }
   }
   const ids = (xs) => Object.fromEntries(xs.map((x) => [x.id, crypto.randomUUID()]));
   plan = { categories: ids(catsB), properties: ids(propsB), units: ids(unitsB), documents: ids(docsB) };
   finalName = (wsName || ((b.workspace && b.workspace.name) || 'نسخة') + ' (مسترجعة)') + (partial ? ' — نسخة جزئية' : '');
   // اسم مؤقت فريد: لو ضاع رد إنشاء المساحة نلقاها بالاسم بدل ما ننشئ ثانية
-  tempName = `⏳ استرجاع جارٍ ${crypto.randomBytes(4).toString('hex')} — ${finalName.slice(0, 50)}`;
-  J({ t: 'start', zip: zipPath, zip_sha256: zipSha, temp_name: tempName, final_name: finalName, plan });
+  const restore_id = crypto.randomUUID();
+  tempName = `⏳ استرجاع جارٍ ${restore_id.slice(0, 8)} — ${finalName.slice(0, 50)}`;
+  st0 = { restore_id, plan };
+  J({ t: 'start', restore_id, uid: UID, server: SERVER, zip: zipPath, zip_sha256: zipSha, partial, temp_name: tempName, final_name: finalName, plan });
 }
 Object.assign(report, { journal: JPATH, resume_command: `node tools/restore-backup.mjs --resume ${JPATH} ${zipPath}`, cleanup_command: `node tools/restore-backup.mjs --cleanup ${JPATH}` });
 
@@ -328,8 +412,8 @@ async function discard(why) {
   report.errors.push(why);
   J({ t: 'discard', why });
   if (!wsId) { Object.assign(report, { ok: false, rolled_back: true, nothing_written: 'ما انشأت مساحة، فما انكتب شي' }); delete report.resume_command; delete report.cleanup_command; print(); process.exit(1); }
-  const res = await cleanupWs(wsId, readJournal().filter((x) => x.file).map((x) => x.file));
-  Object.assign(report, { ok: false, workspace_id: wsId, rolled_back: res.empty, leftovers: res.left, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
+  const res = await cleanupWs(wsId, st0, readJournal().filter((x) => x.file).map((x) => x.file));
+  Object.assign(report, { ok: false, workspace_id: wsId, rolled_back: res.empty, leftovers: res.left, foreign_data_kept: res.foreign, files_left: res.files_left, cleanup_errors: res.errs, workspace_name: res.name });
   if (res.empty) { delete report.resume_command; delete report.cleanup_command; } else delete report.resume_command;
   print(); process.exit(1);
 }
@@ -463,9 +547,9 @@ const verified = report.errors.length === 0 && got.length === docsB.length && fi
 if (!verified) await discard('التحقق بعد الاسترجاع ما طابق النسخة');
 J({ t: 'verified' });
 await guard(() => rest('PATCH', `workspaces?id=eq.${wsId}`, { name: finalName }));
-J({ t: 'finished', name: finalName });
+J({ t: 'finished', name: finalName, partial });
 // النسخة الجزئية (بإذن ALLOW_PARTIAL) ما تطلع «كاملة» أبداً: اسمها يقول جزئية، والنتيجة partial، ورمز الخروج 3
-Object.assign(report, { ok: !partial, partial, workspace_name: finalName });
+Object.assign(report, { ok: !partial, partial, restore_id: st0.restore_id, workspace_id: wsId, workspace_name: finalName });
 delete report.resume_command; delete report.cleanup_command;
 print();
 process.exit(partial ? 3 : 0);

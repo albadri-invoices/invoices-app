@@ -858,6 +858,13 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   fs.writeFileSync(`${OUT}/restore-p04.txt`, rp);
   const pm = rp.match(/(\d+) passed, (\d+) failed/);
   ok(pm && +pm[1] >= 16 && pm[2] === '0', `restore survives lost responses and outages, resumes without duplicates, and reports leftovers honestly (${pm ? pm[0] : rp.slice(-300)})`);
+  // 5.3.5: التنظيف والإكمال ما يلمسون استرجاع ناجح/جزئي ولا سجل غيرهم (صفر طلبات كتابة في كل رفض)
+  let rc = '';
+  try { rc = execFileSync('node', ['restore-cleanup-safety.mjs', bkp], { env: { ...process.env, SUPABASE_URL: BASE.replace(/\/$/, ''), SUPABASE_ANON_KEY: anon, ACCESS_TOKEN: ses.access_token } }).toString(); }
+  catch (e) { rc = String(e.stdout || e.message); }
+  fs.writeFileSync(`${OUT}/restore-cleanup-safety.txt`, rc);
+  const cm = rc.match(/(\d+) passed, (\d+) failed/);
+  ok(cm && +cm[1] >= 17 && cm[2] === '0', `cleanup/resume never touch a finished or partial restore, another user's or workspace's journal, a tampered journal, or data added later (${cm ? cm[0] : rc.slice(-300)})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');
