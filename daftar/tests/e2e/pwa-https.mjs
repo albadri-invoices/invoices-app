@@ -47,7 +47,7 @@ const fh = (d, f) => crypto.createHash('sha256').update(fs.readFileSync(path.joi
 const head = execSync(`git -C "${ROOT}" rev-parse HEAD`).toString().trim();
 for (const [n, d, ref] of [['5.2', DIR52, execSync(`git -C "${ROOT}" rev-parse ${REF52}`).toString().trim()], ['5.3.3', DIR533, REF533], [VER, DIRNOW, head + ' (+ working tree)']])
   console.log(`NOTE files ${n}: commit ${ref} app.js sha256:${fh(d, 'app.js')} sw.js sha256:${fh(d, 'sw.js')} index.html sha256:${fh(d, 'index.html')}`);
-ok(v52 === '5.2.0' && v533 === '5.3.3' && VER === '5.3.4', `real release files: 5.2 (${v52}) and 5.3.3 (${v533}) from git, current ${VER}`);
+ok(v52 === '5.2.0' && v533 === '5.3.3' && VER === '5.3.5', `real release files: 5.2 (${v52}) and 5.3.3 (${v533}) from git, current ${VER}`);
 let webDir = DIR52;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 const certDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwacert-'));
