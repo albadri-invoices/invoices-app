@@ -11,6 +11,7 @@ docker run -d --name pgrst --network host -e PGRST_DB_URI=postgres://authenticat
 pkill -f mock-server.mjs 2>/dev/null || true
 pkill -f "extract/index.ts" 2>/dev/null || true
 pkill -f "ask/index.ts" 2>/dev/null || true
+pkill -f "ask-serve.ts" 2>/dev/null || true  # المساعد ينشغل من ask-serve.ts، فاسمه في قائمة العمليات غير
 sleep 1
 ANON=$(node -e "import('./mock-server.mjs').then(m=>{console.log(m.ANON);process.exit(0)})" 2>/dev/null | tail -1)
 pkill -f mock-server.mjs 2>/dev/null || true

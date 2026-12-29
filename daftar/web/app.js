@@ -363,12 +363,14 @@ async function signOutHere(scope, dropQueue) {
   // 5.3.5: نوقف كل شي محلي فوراً (رقم الجلسة يتغير، التحديثات والطابور يوقفون، والشاشة تنمسح) قبل ما ننتظر الخادم
   await endSession();
   renderLogin();
+  // 5.3.5: بيانات المستخدم المحفوظة على الجهاز تنمسح قبل انتظار الخادم (قبل: تبقى لين يرد الخادم، ولو تأخر تبقى ظاهرة للي بعده)
+  if (uid) { lsSet('wss:' + uid, null); try { await wipeUserData(uid, dropQueue); } catch (e) { console.error(e); } }
   // لو الخروج من الخادم فشل (مثلاً بدون إنترنت) نشيل الجلسة من هالجهاز على الأقل، عشان ما ترجع بعد التحديث
   let out; try { out = await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) { out = { error: e }; }
   if (out && out.error) { await dropLocalSession(); if (scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000); }
-  if (uid) { lsSet('wss:' + uid, null); await wipeUserData(uid, dropQueue); }
   S.loggingOut = false;
-  if (!S.user) renderLogin();
+  // 5.3.5: شاشة الدخول انعرضت فوق قبل الانتظار. ما نرسمها مرة ثانية لو المستخدم بدا يكتب فيها (كان البريد المكتوب ينمسح)
+  if (!S.user && !$('#loginForm')) renderLogin();
 }
 // العضوية انشالت (أو المساحة انحذفت): نمسح نسختها من الجهاز وما نعرض بياناتها
 async function workspaceGone(ws) {
