@@ -357,20 +357,40 @@ async function dropLocalSession() {
   try { if (typeof sb.auth._removeSession === 'function') await sb.auth._removeSession(); } catch (e) {}
   try { const k = sb.auth.storageKey; if (k) for (const x of [k, k + '-code-verifier', k + '-user']) localStorage.removeItem(x); } catch (e) {}
 }
+// 5.3.6: مين صاحب الجلسة المحفوظة في الجهاز الحين (عشان ما نشيل جلسة مستخدم دخل بعد ما بدأ خروج اللي قبله)
+const storedUid = () => { try { const v = JSON.parse(localStorage.getItem(sb.auth.storageKey) || 'null'); return (v && v.user && v.user.id) || null; } catch (e) { return null; } };
+// 5.3.6: نبلغ الخادم بالخروج برمز الجلسة القديمة نفسها، بدون مكتبة الدخول (المكتبة بعد ما يرد الخادم تمسح «الجلسة الحالية»، ولو
+//   مستخدم ثاني دخل خلال الانتظار كانت تمسح جلسته هو). 401/403/404 = الجلسة أصلاً منتهية في الخادم = نجاح
+async function revokeOnServer(token, scope) {
+  if (!token) return { error: new Error('no token') };
+  try {
+    const r = await fetch(`${CFG.SUPABASE_URL}/auth/v1/logout?scope=${encodeURIComponent(scope || 'local')}`, { method: 'POST', headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token } });
+    return r.ok || [401, 403, 404].includes(r.status) ? { error: null } : { error: new Error('HTTP ' + r.status) };
+  } catch (e) { return { error: e }; }
+}
+// 5.3.6: الخادم قال الجلسة منتهية: نشيلها من الجهاز بس لو للحين جلسة نفس المستخدم (حدث «خرجت» يرجّع شاشة الدخول)
+function expireLocal(uid) { if (uid && storedUid() === uid) dropLocalSession().catch(() => {}); }
+let signOutBusy = null;
 async function signOutHere(scope, dropQueue) {
-  const uid = S.user && S.user.id;
-  S.loggingOut = true;
-  // 5.3.5: نوقف كل شي محلي فوراً (رقم الجلسة يتغير، التحديثات والطابور يوقفون، والشاشة تنمسح) قبل ما ننتظر الخادم
-  await endSession();
-  renderLogin();
-  // 5.3.5: بيانات المستخدم المحفوظة على الجهاز تنمسح قبل انتظار الخادم (قبل: تبقى لين يرد الخادم، ولو تأخر تبقى ظاهرة للي بعده)
-  if (uid) { lsSet('wss:' + uid, null); try { await wipeUserData(uid, dropQueue); } catch (e) { console.error(e); } }
-  // لو الخروج من الخادم فشل (مثلاً بدون إنترنت) نشيل الجلسة من هالجهاز على الأقل، عشان ما ترجع بعد التحديث
-  let out; try { out = await sb.auth.signOut(scope ? { scope } : undefined); } catch (e) { out = { error: e }; }
-  if (out && out.error) { await dropLocalSession(); if (scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000); }
-  S.loggingOut = false;
-  // 5.3.5: شاشة الدخول انعرضت فوق قبل الانتظار. ما نرسمها مرة ثانية لو المستخدم بدا يكتب فيها (كان البريد المكتوب ينمسح)
-  if (!S.user && !$('#loginForm')) renderLogin();
+  if (signOutBusy) return signOutBusy;
+  return (signOutBusy = (async () => {
+    const uid = S.user && S.user.id, token = S.session && S.session.access_token;
+    S.loggingOut = true;
+    // 5.3.5: نوقف كل شي محلي فوراً (رقم الجلسة يتغير، التحديثات والطابور يوقفون، والشاشة تنمسح) قبل ما ننتظر الخادم
+    await endSession();
+    renderLogin();
+    if (uid) { lsSet('wss:' + uid, null); try { await wipeUserData(uid, dropQueue); } catch (e) { console.error(e); } }
+    // 5.3.6: لو فيه تجديد رمز شغال لهالمستخدم، ننتظره يخلص (عشان ما يرجع يحفظ جلسته بعد ما نشيلها)، وبعدين نشيل الجلسة من الجهاز
+    //   قبل ما نكلم الخادم. ونشيلها بس إذا للحين جلسته هو (مو جلسة واحد دخل بعده)
+    try { await Promise.race([sb.auth.getSession(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+    if (!storedUid() || storedUid() === uid) await dropLocalSession();
+    S.loggingOut = false;
+    const out = await revokeOnServer(token, scope);
+    if (out.error && scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000);
+    // 5.3.5: شاشة الدخول انعرضت فوق قبل الانتظار. ما نرسمها مرة ثانية لو المستخدم بدا يكتب فيها (كان البريد المكتوب ينمسح)
+    if (!S.user && !$('#loginForm')) renderLogin();
+    return !out.error;
+  })().finally(() => { signOutBusy = null; }));
 }
 // العضوية انشالت (أو المساحة انحذفت): نمسح نسختها من الجهاز وما نعرض بياناتها
 async function workspaceGone(ws) {
@@ -438,6 +458,7 @@ function renderLogin(step = 'email', email = '') {
         const { data, error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
         if (error) throw new Error(T("الرمز غير صحيح أو انتهت صلاحيته"));
         S.session = data.session; S.user = data.user;
+        try { sb.auth.startAutoRefresh && sb.auth.startAutoRefresh(); } catch (e) {}
         await afterLogin();
       }
     } catch (x) { er.textContent = errMsg(x); btn.disabled = false; }
@@ -475,7 +496,7 @@ async function loadWorkspaces() {
   if (w.error || m.error) {
     // 5.3.5: رفض من الخادم (401/403/42501/JWT) مو انقطاع: ما نفتح المساحات المحفوظة
     const er = w.error || m.error, netish = !navigator.onLine || /Failed to fetch|NetworkError|network|timeout|Load failed/i.test(String(er.message || ''));
-    if (!netish) { toast(errMsg(er)); S.wss = []; S.wssFailed = true; if (/JWT|jwt|PGRST30/.test(String(er.message || er.code || '')) || er.code === 'PGRST301') sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
+    if (!netish) { toast(errMsg(er)); S.wss = []; S.wssFailed = true; if (/JWT|jwt|PGRST30/.test(String(er.message || er.code || '')) || er.code === 'PGRST301') expireLocal(S.user && S.user.id); return; }
     // بدون إنترنت: نفتح المساحات المحفوظة في الجهاز بدل ما نطلب إنشاء مساحة جديدة
     let saved = null; try { saved = JSON.parse(lsGet(wsKey) || 'null'); } catch (e) {}
     if (Array.isArray(saved) && saved.length) { S.wss = saved; S.online = false; return; }
@@ -501,7 +522,7 @@ function renderOnboard(again = false) {
     ${again ? `<button class="btn ghost small" type="button" id="obc">${T("رجوع")}</button>` : `<button class="btn ghost small" type="button" id="obo">${T("تسجيل خروج")}</button>`}
     <p class="err" id="oberr"></p></form></div>`;
   if (again) $('#obc').onclick = () => render();
-  else $('#obo').onclick = () => sb.auth.signOut();
+  else $('#obo').onclick = () => signOutHere();
   $('#ob').onsubmit = async e => {
     e.preventDefault();
     const name = $('#wsn').value.trim();
@@ -686,7 +707,7 @@ async function reload() {
       // ما نعرض أرقام ناقصة كأنها كاملة: نبين إن التحميل فشل
       if (ep !== S.epoch) return;
       // الجلسة انتهت ورفض الخادم: نطلّع المستخدم بدل ما نعرض بيانات قديمة
-      if (e && (e.status === 401 || e.code === 'PGRST301' || /jwt|JWT/.test(e.message || ''))) { sb.auth.signOut({ scope: 'local' }).catch(() => {}); return; }
+      if (e && (e.status === 401 || e.code === 'PGRST301' || /jwt|JWT/.test(e.message || ''))) { expireLocal(S.user && S.user.id); return; }
       // رفض صلاحية من الخادم (مو انقطاع): ما نخلي نسخة محفوظة معروضة
       // 5.3.5: كل بيانات العرض تنمسح (المستندات والعقارات والوحدات والتنبيهات والخدمات والأعضاء والمحادثة)
       if (e && (e.status === 403 || e.code === '42501')) { S.denied = ws; Object.assign(S, { docs: [], byId: new Map(), activity: [], props: [], units: [], alerts: [], cats: [], members: [], invites: [], chat: [], wsSum: null }); await IDB.del('cache', cacheKey(ws)); }
@@ -2471,7 +2492,8 @@ function bindMore() {
   if ($('#legacycur')) loadLegacyCur();
   a('signoutall').onclick = async () => {
     if (!confirm(T("بيطلع حسابك من كل الأجهزة (الجوالات والكمبيوترات)، وتحتاج تدخل من جديد برمز البريد. متأكد؟"))) return;
-    await signOutHere('global'); toast(T("طلعت من كل الأجهزة ✓"));
+    // 5.3.6: رسالة النجاح بس لو الخادم أكد الخروج من كل الأجهزة (قبل: تطلع حتى لو فشل، فوق رسالة الفشل)
+    if (await signOutHere('global')) toast(T("طلعت من كل الأجهزة ✓"));
   };
   a('install').onclick = installApp;
   $$('[data-upg]').forEach(b => b.onclick = () => upgrade(b.dataset.upg));
