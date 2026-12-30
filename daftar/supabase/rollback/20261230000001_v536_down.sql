@@ -14,3 +14,4 @@ drop function if exists public.restore_counts(uuid);
 drop function if exists public.restore_name_discarded(uuid, text);
 drop table if exists public.restore_items;
 drop table if exists public.restore_ops;
+drop function if exists public.quarantine_owner_ok(uuid, uuid);

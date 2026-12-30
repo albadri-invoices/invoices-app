@@ -211,6 +211,34 @@ for (const [label, rule] of [['500', { act: 'fake', status: 500, body: '{"messag
   const r = (await db.query('select (select unit_id from documents where id = $1) u, (select count(*)::int from units where id = $2) n', [fid, unit])).rows[0];
   ok(r.n === 1 && r.u === unit, `P06-01 document inserted concurrently with cleanup on a restored unit: unit kept (${r.n}), link intact (${r.u === unit}), exit ${c.code}`);
 }
+// P06-01 (ي): وحدة جديدة تنضاف (معاملة مفتوحة) لعقار من الاسترجاع وقت التنظيف = العقار يبقى والوحدة سليمة
+{
+  await freshUser();
+  const a = await interruptedAt(3); const ws = a.r.workspace_id;
+  const prop = (await db.query('select id from properties where workspace_id = $1 order by id limit 1', [ws])).rows[0].id;
+  const cl = await db.connect();
+  await cl.query('begin');
+  const uid = (await cl.query("insert into units (workspace_id, property_id, name) values ($1, $2, 'P06-CONCURRENT-UNIT') returning id", [ws, prop])).rows[0].id;
+  const pc = run(['--cleanup', a.r.journal], { RESTORE_TIMEOUT_MS: '20000' });
+  await new Promise((r) => setTimeout(r, 2500));
+  await cl.query('commit'); cl.release();
+  const c = await pc;
+  const r = (await db.query('select (select property_id from units where id = $1) p, (select count(*)::int from properties where id = $2) n', [uid, prop])).rows[0];
+  ok(r.n === 1 && r.p === prop, `P06-01 unit inserted concurrently with cleanup on a restored property: property kept (${r.n}), unit intact (${r.p === prop}), exit ${c.code}`);
+}
+// P06-02 (هـ): استرجاعان متزامنان لنفس المستخدم: تنظيف واحد ما يلمس الثاني
+{
+  await freshUser();
+  rules = [{ when: isDoc, nth: 5, left: 1, act: 'lose', thenDown: true }]; down = false; // الاثنين ينقطعون بنص الطريق
+  const [x, y] = await Promise.all([run([copy()]), run([copy()])]);
+  rules = []; down = false;
+  // لو وحدة منهم خلصت، نشغل التنظيف على الثانية؛ لو الاثنتين انقطعن، ننظف الأولى بس
+  const victim = x.code !== 0 ? x : y, other = victim === x ? y : x;
+  const before = await fp(other.r.workspace_id);
+  const c = await run(['--cleanup', victim.r.journal]);
+  ok(victim.r.workspace_id !== other.r.workspace_id && (await fp(other.r.workspace_id)) === before,
+    `P06-02 two concurrent restores: cleaning one (exit ${c.code}) leaves the other workspace byte-for-byte unchanged (codes ${x.code}/${y.code})`);
+}
 // P06-02 (أ): سجل متعدّل (بصمات معادة) يدّعي ملكية مستند أضافه المستخدم في نفس المساحة = ما ينحذف
 {
   await freshUser();

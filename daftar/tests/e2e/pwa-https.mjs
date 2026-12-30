@@ -292,7 +292,11 @@ ok((await db.query('select 1 from documents where id = $1', [qE.docId])).rows.le
 await ai([R({ invoice_no: 'PWA-E', date: '2026-12-05', vendor: 'مورد الجوال', amount: '0.900' })]);
 await page.click('.fab'); await page.setInputFiles('.drop input[data-up]', [fileE]);
 const rowsE = await waitDoc('PWA-E');
-ok(rowsE.length === 1 && rowsE[0].id === qE.docId && rowsE[0].created_by === owner && rowsE[0].img_hash === sha(fileE.buffer), 'the owner re-selects the same original: E saved once with its 5.2 identity');
+// P0.6-06 (5.3.6): بدون إثبات ملكية من الخادم (E ما انرفع أصله باسم أحد) الهوية القديمة ما تنتقل: رفع جديد مرة وحدة، والنسخة القديمة تبقى في الحجر.
+//   (قبل 5.3.6 كان الشرط «بنفس هوية 5.2»)
+const qzE2 = await idbQueue2(page, 'quarantine');
+ok(rowsE.length === 1 && rowsE[0].id !== qE.docId && rowsE[0].created_by === owner && rowsE[0].img_hash === sha(fileE.buffer) && qzE2.some((x) => x.docId === qE.docId && x.hash === sha(fileE.buffer)),
+  'the owner re-selects the same original without server proof: E saved once as a NEW document (old 5.2 identity not moved), the old copy kept in the quarantine');
 
 // 12) لكل فاتورة: سجل واحد، أصل واحد، خصم واحد
 await new Promise((r) => setTimeout(r, 1500));

@@ -35,7 +35,7 @@ const login = async (email) => { await page.waitForSelector('#em'); await page.f
 const logout = async () => { await page.click('[data-nav=more]'); await page.waitForSelector('[data-act=logout]'); await page.click('[data-act=logout]'); await page.waitForSelector('#em', { timeout: 15000 }); };
 const body = () => page.textContent('body');
 // محتوى IndexedDB كما هو (القديمة daftar/queue والجديدة daftar-queue)
-const idbAll = (dbName, store) => page.evaluate(([n, s]) => new Promise((r) => { const q = indexedDB.open(n); q.onupgradeneeded = () => {}; q.onsuccess = () => { try { const t = q.result.transaction(s).objectStore(s).getAll(); t.onsuccess = () => { r(t.result.map((x) => ({ id: x.id, docId: x.docId, uid: x.uid || null, ws: x.ws, name: x.name, hash: x.hash || null }))); q.result.close(); }; } catch { r(null); q.result.close(); } }; q.onerror = () => r(null); }), [dbName, store]);
+const idbAll = (dbName, store) => page.evaluate(([n, s]) => new Promise((r) => { const q = indexedDB.open(n); q.onupgradeneeded = () => {}; q.onsuccess = () => { try { const t = q.result.transaction(s).objectStore(s).getAll(); t.onsuccess = () => { r(t.result.map((x) => ({ id: x.id, docId: x.docId, uid: x.uid || null, ws: x.ws, name: x.name, hash: x.hash || null, reselected: x.reselected || null }))); q.result.close(); }; } catch { r(null); q.result.close(); } }; q.onerror = () => r(null); }), [dbName, store]);
 // نزرع ملف معلق في الطابور القديم مثل ما تسويه 5.2 (بدون صاحب) أو 5.3 (مع صاحب)
 const plant = (item) => page.evaluate((it) => new Promise((r, j) => {
   const q = indexedDB.open('daftar', 1);
@@ -104,10 +104,15 @@ await pick({ ...fLeg });
 const legRows = await waitDocs('doc_no = $1', ['LEG-P04']);
 await sleep(1500);
 const legAll = await docsBy('doc_no = $1', ['LEG-P04']);
-ok(legAll.length === 1 && legAll[0].id === legDoc && legAll[0].created_by === owner && legAll[0].img_hash === sha(fLeg.buffer),
-  `re-selecting the same original recovers it: saved once, with its original identity, as the person who chose it (${legRows.length} / ${legAll.map((r) => (r.id === legDoc ? 'same-id' : 'new-id') + ':' + (r.created_by === owner ? 'owner' : r.created_by)).join(',')})`);
+// P0.6-06 (5.3.6) غيّر المطلوب هنا: «عدم تبنّي docId قديم دون إثبات الملكية … إذا تعذر إثبات الملكية، احتفظ بالنسخة القديمة
+//   بصورة آمنة واطلب إعادة اختيار الأصل كرفع جديد دون نقل الهوية القديمة». هالملف ما له أصل مرفوع في الخادم باسم أحد، فما فيه إثبات:
+//   ينحفظ مرة وحدة باسم اللي اختاره وبنفس البصمة، بمعرّف جديد، والنسخة القديمة تبقى في الحجر معلّمة (ولا تنعد مرة ثانية).
+//   (قبل 5.3.6 كان الشرط «بنفس الهوية القديمة» و«يطلع من الحجر»؛ استرجاع الهوية مع إثبات من الخادم مختبر في queue-versions.mjs)
+ok(legAll.length === 1 && legAll[0].id !== legDoc && legAll[0].created_by === owner && legAll[0].img_hash === sha(fLeg.buffer),
+  `re-selecting the same original without server proof of ownership: saved once, as a NEW document, as the person who chose it, same fingerprint (${legRows.length} / ${legAll.map((r) => (r.id === legDoc ? 'same-id' : 'new-id') + ':' + (r.created_by === owner ? 'owner' : r.created_by)).join(',')})`);
 const qzAfter = await idbAll('daftar-queue', 'quarantine');
-ok(Array.isArray(qzAfter) && qzAfter.length === 0, 'and it leaves the quarantine');
+ok(Array.isArray(qzAfter) && qzAfter.length === 1 && qzAfter[0].docId === legDoc && qzAfter[0].hash === sha(fLeg.buffer) && !!qzAfter[0].reselected
+  && !(await page.$('[data-qz]')), 'the old copy is kept safely in the quarantine (marked as re-selected, no longer counted), its old identity is not moved');
 
 // ---------- 2) طابور 5.3.4 منفصل ----------
 const fNew = await img('NEW-P04', '#e8f0fd');

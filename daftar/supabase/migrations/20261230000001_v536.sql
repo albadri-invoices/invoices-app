@@ -234,3 +234,16 @@ do $$ declare f text; begin
   end loop;
   revoke all on function public.restore_track() from public, anon, authenticated;
 end $$;
+
+-- ============ 2) ملفات الحجر من نسخ قديمة (P06-06) ============
+-- ملف معلق بدون صاحب معروف: هويته القديمة (docId) ما تنتقل إلا إذا الخادم يثبت إن هالمستخدم هو اللي رفع أصله فعلاً
+-- (ملف بنفس المعرّف داخل مجلد المساحة، صاحبه في التخزين = المستخدم، وما فيه مستند بنفس المعرّف في مساحة ثانية). غير كذا = رفع جديد
+create or replace function public.quarantine_owner_ok(p_ws uuid, p_doc uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and public.is_member(p_ws)
+    and exists (select 1 from storage.objects o where o.bucket_id = 'docs' and o.owner = auth.uid()
+                  and o.name like p_ws::text || '/' || p_doc::text || '.%')
+    and not exists (select 1 from public.documents d where d.id = p_doc and (d.workspace_id <> p_ws or d.created_by is distinct from auth.uid()))
+$$;
+revoke all on function public.quarantine_owner_ok(uuid, uuid) from public, anon;
+grant execute on function public.quarantine_owner_ok(uuid, uuid) to authenticated;

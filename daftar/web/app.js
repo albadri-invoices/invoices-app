@@ -178,10 +178,24 @@ const mkIDB = (name, upgrade) => {
   const open = () => dbp || (dbp = new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error('no idb'));
     // الإصدار 1 دائماً: نسخة 5.2 تفتح «daftar» بالإصدار 1، فما نرفعه عشان التراجع يبقى يشتغل
-    const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = () => upgrade(r.result);
-    r.onsuccess = () => { const db = r.result; db.onversionchange = () => { db.close(); dbp = null; }; db.onclose = () => { dbp = null; }; res(db); };
-    r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('idb blocked'));
+    let fixed = false;
+    const go = () => {
+      const r = indexedDB.open(name, 1);
+      r.onupgradeneeded = () => upgrade(r.result);
+      r.onsuccess = () => {
+        const db = r.result;
+        // 5.3.6: قاعدة موجودة بالإصدار 1 بس بدون ولا مخزن (انقطاع وقت الإنشاء): ما فيها بيانات، فنحذفها ونرجع ننشئها
+        //   (بدون كذا الطابور ما يشتغل أبداً والملفات القديمة تبقى عالقة). قاعدة فيها أي مخزن ما نلمسها
+        if (!fixed && db.objectStoreNames.length === 0) {
+          fixed = true; db.close();
+          const d = indexedDB.deleteDatabase(name); d.onsuccess = go; d.onerror = () => rej(d.error); d.onblocked = () => rej(new Error('idb blocked'));
+          return;
+        }
+        db.onversionchange = () => { db.close(); dbp = null; }; db.onclose = () => { dbp = null; }; res(db);
+      };
+      r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('idb blocked'));
+    };
+    go();
   }).catch(e => { dbp = null; throw e; })); // 5.3.5: فشل الفتح ما ينحفظ للأبد، المرة الجاية نحاول من جديد
   // 5.3.5: strict = نرمي الخطأ (حفظ/حذف/قراءة الطابور). بدونه نرجع undefined مثل قبل (الكاش ما يضر لو فشل)
   const tx = async (store, mode, fn, strict) => {
@@ -376,6 +390,9 @@ async function signOutHere(scope, dropQueue) {
   return (signOutBusy = (async () => {
     const uid = S.user && S.user.id, token = S.session && S.session.access_token;
     S.loggingOut = true;
+    // 5.3.6: نشيل الجلسة المحفوظة من الجهاز فوراً وبدون انتظار (لو المستخدم سكّر أو حدّث الصفحة وقت الخروج ما ترجع)،
+    //   بس لو هي جلسة نفس المستخدم. وتحت نعيدها مرة ثانية بعد ما يخلص أي تجديد رمز كان شغال
+    if (uid && storedUid() === uid) { try { sb.auth.stopAutoRefresh && sb.auth.stopAutoRefresh(); const k = sb.auth.storageKey; for (const x of [k, k + '-code-verifier', k + '-user']) localStorage.removeItem(x); } catch (e) {} }
     // 5.3.5: نوقف كل شي محلي فوراً (رقم الجلسة يتغير، التحديثات والطابور يوقفون، والشاشة تنمسح) قبل ما ننتظر الخادم
     await endSession();
     renderLogin();
@@ -1326,8 +1343,9 @@ function bindQueue() {
   const qz = $('[data-act=qzdel]'); if (qz) qz.onclick = async () => {
     if (!confirm(T("نحذف الملفات المعلقة من النسخة القديمة من هالجهاز؟ ما انرفعت لأي مساحة."))) return;
     // 5.3.5: بس ملفات الحجر اللي تخص هالمساحة (أو ما نعرف مساحتها)، مو كل الجهاز
-    for (const it of qzScope((await QDB.all('quarantine')) || [])) await QDB.del('quarantine', it.id);
-    S.qzN = qzScope((await QDB.all('quarantine')) || []).length; render(true);
+    // 5.3.6: بس ملفات الحجر المسجلة لهالمساحة نفسها؛ الملفات اللي ما نعرف مساحتها ما تنحذف جماعياً من أي مساحة
+    for (const it of (await QDB.all('quarantine')) || []) if (S.ws && it.ws === S.ws.id) await QDB.del('quarantine', it.id);
+    S.qzN = qzCount(qzScope((await QDB.all('quarantine')) || [])); render(true);
   };
 }
 function bindUpInputs() {
@@ -1338,21 +1356,29 @@ function bindUpInputs() {
     (async () => {
     // ملف من النسخة القديمة في الحجر: إذا المستخدم اختار نفس الأصل (نفس البصمة) ناخذ هويته عشان ما يتكرر السجل
     // 5.3.5: الحجر بس من نفس المساحة (ما ننقل docId بين المساحات)
-    const qz = qzScope((await QDB.all('quarantine')) || []);
+    const qz = qzScope((await QDB.all('quarantine')) || []).filter(z => !z.reselected);
     if (!opAlive(ctx0)) return;
     for (const f of files) {
       let docId = crypto.randomUUID(), adopted = null;
       if (qz.length) { let h = null; try { h = await sha256(await f.arrayBuffer()); } catch (e) {} adopted = h && qz.find(z => z.hash === h); }
       if (!opAlive(ctx0)) return;
-      if (adopted) docId = adopted.docId || docId;
+      // 5.3.6: نفس البصمة تثبت إن الملف عندك، مو إنك صاحب الهوية القديمة. الهوية تنتقل بس إذا الخادم يثبت إنك رفعت أصلها
+      //   في هالمساحة؛ غير كذا = رفع جديد بمعرّف جديد، ونسخة الحجر تبقى محفوظة (معلّمة إنها انختارت من جديد)
+      let proven = false;
+      if (adopted && adopted.docId && adopted.ws === S.ws.id && navigator.onLine) {
+        try { const { data, error } = await sb.rpc('quarantine_owner_ok', { p_ws: S.ws.id, p_doc: adopted.docId }); proven = !error && data === true; } catch (e) { proven = false; }
+        if (!opAlive(ctx0)) return;
+      }
+      if (adopted && proven) docId = adopted.docId;
       const q = { id: crypto.randomUUID(), docId, ws: S.ws.id, uid: S.user.id, cat: S.upCat || null, file: f, name: f.name || T("صورة"), st: 'wait', msg: navigator.onLine ? T("بالانتظار") : T("بانتظار الإنترنت — بينرفع تلقائياً"), tries: 0, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       S.queue.push(q);
       // 5.3.5: الحفظ على الجهاز لازم ينجح قبل ما نحذف نسخة الحجر. لو فشل (التخزين ممتلي) الملف ينرفع من الذاكرة بس، والحجر يبقى
       let saved = false;
-      try { await QDB.strict.put('items', { id: q.id, docId: q.docId, ws: q.ws, uid: q.uid, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now(), from: adopted ? 'quarantine' : undefined }); saved = !!(await QDB.strict.get('items', q.id)); }
+      try { await QDB.strict.put('items', { id: q.id, docId: q.docId, ws: q.ws, uid: q.uid, cat: q.cat, name: q.name, type: f.type, blob: f, added: Date.now(), from: adopted ? (proven ? 'quarantine' : 'quarantine-new') : undefined }); saved = !!(await QDB.strict.get('items', q.id)); }
       catch (e) { saved = false; }
       if (!saved) { q.unsaved = true; toast(T("ما قدرنا نحفظ نسخة من الملف على الجهاز (التخزين ممتلي؟). خلّ التطبيق مفتوح لين يخلص الرفع"), 6000); }
-      if (adopted && saved) { try { await QDB.strict.del('quarantine', adopted.id); qz.splice(qz.indexOf(adopted), 1); S.qzN = qz.length; } catch (e) {} }
+      if (adopted && saved && proven) { try { await QDB.strict.del('quarantine', adopted.id); qz.splice(qz.indexOf(adopted), 1); S.qzN = qzCount(qz); } catch (e) {} }
+      else if (adopted && saved) { try { await QDB.strict.put('quarantine', Object.assign({}, adopted, { reselected: Date.now() })); adopted.reselected = Date.now(); qz.splice(qz.indexOf(adopted), 1); S.qzN = qzCount(qz); } catch (e) {} }
       if (!opAlive(ctx0)) return;
     }
     if (!opAlive(ctx0)) return;
@@ -1377,7 +1403,7 @@ async function restoreQueue(ws) {
   if (!uid || !S.ws || S.ws.id !== ws || !opAlive(ctx0)) return;
   const done = qDone.get();
   // الحجر: نعرض العدد بس (بدون أسماء أو صور)، ما يرجع لأي مستخدم تلقائياً
-  S.qzN = qzScope(qz).length;
+  S.qzN = qzCount(qzScope(qz));
   let n = 0;
   for (const it of items) {
     // كل ملف معلق لصاحبه بس، وفي مساحته بس
@@ -1405,6 +1431,8 @@ function pruneQueue() {
 }
 // الحجر اللي يخص هالمساحة (أو ما نعرف مساحته)
 const qzScope = qz => qz.filter(z => !z.ws || (S.ws && z.ws === S.ws.id));
+// 5.3.6: العدد المعروض = اللي للحين ما انختار من جديد (اللي انختار انرفع كملف جديد ونسخته القديمة محفوظة بس)
+const qzCount = qz => qz.filter(z => !z.reselected).length;
 // قبل كل خطوة رفع: نفس الجلسة، وصلاحية الرفع موجودة (لو انسحبت الصلاحية بدون ما تنشال العضوية نوقف)
 function opCheck(c) {
   if (!opAlive(c)) throw staleErr();

@@ -871,7 +871,7 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   catch (e) { r6 = String(e.stdout || e.message); }
   fs.writeFileSync(`${OUT}/restore-p06.txt`, r6);
   const c6 = r6.match(/(\d+) passed, (\d+) failed/);
-  ok(c6 && +c6[1] >= 27 && c6[2] === '0', `restore cleanup fails closed, ownership comes from the server ledger, and a verified restore is never cleaned (${c6 ? c6[0] : r6.slice(-300)})`);
+  ok(c6 && +c6[1] >= 29 && c6[2] === '0', `restore cleanup fails closed, ownership comes from the server ledger, and a verified restore is never cleaned (${c6 ? c6[0] : r6.slice(-300)})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');
