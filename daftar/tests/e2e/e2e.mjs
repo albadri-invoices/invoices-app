@@ -865,6 +865,13 @@ const bkp = `${OUT}/${bk.suggestedFilename()}`; await bk.saveAs(bkp);
   fs.writeFileSync(`${OUT}/restore-cleanup-safety.txt`, rc);
   const cm = rc.match(/(\d+) passed, (\d+) failed/);
   ok(cm && +cm[1] >= 17 && cm[2] === '0', `cleanup/resume never touch a finished or partial restore, another user's or workspace's journal, a tampered journal, or data added later (${cm ? cm[0] : rc.slice(-300)})`);
+  // 5.3.6: التنظيف يفشل مغلقاً، الملكية من سجل الخادم، وما فيه تنظيف بعد التحقق
+  let r6 = '';
+  try { r6 = execFileSync('node', ['restore-p06.mjs', bkp], { env: { ...process.env, SUPABASE_URL: BASE.replace(/\/$/, ''), SUPABASE_ANON_KEY: anon, ACCESS_TOKEN: ses.access_token } }).toString(); }
+  catch (e) { r6 = String(e.stdout || e.message); }
+  fs.writeFileSync(`${OUT}/restore-p06.txt`, r6);
+  const c6 = r6.match(/(\d+) passed, (\d+) failed/);
+  ok(c6 && +c6[1] >= 27 && c6[2] === '0', `restore cleanup fails closed, ownership comes from the server ledger, and a verified restore is never cleaned (${c6 ? c6[0] : r6.slice(-300)})`);
 }
 // ---------- 4.3: التجربة، الأسعار، الأسئلة، الخصوصية، CSV ----------
 ok((await db.query("select 1 from workspaces where name = 'عقارات العائلة' and trial_until > now() + interval '13 days' and trial_until < now() + interval '15 days'")).rows.length === 1, 'new account got a 14-day trial');

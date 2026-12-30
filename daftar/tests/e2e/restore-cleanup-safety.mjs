@@ -236,7 +236,7 @@ console.log(`backup: ${WANT.d} docs, ${WANT.f} files`);
 {
   await freshUser();
   const a = await interruptedAt(4);
-  rules = [{ when: (m, u) => m === 'DELETE' && u.startsWith('/rest/v1/documents'), left: 1, act: 'fake', body: '[]' }];
+  rules = [{ when: (m, u) => (m === 'DELETE' && u.startsWith('/rest/v1/documents')) || u.startsWith('/rest/v1/rpc/restore_cleanup'), left: 1, act: 'fake', body: '[]' }]; // 5.3.6: + دالة التنظيف
   const c = await run(['--cleanup', a.r.journal]); const s = await state(a.r.workspace_id); rules = [];
   const c2 = await run(['--cleanup', a.r.journal]); const s2 = await state(a.r.workspace_id);
   ok(c.code !== 0 && s.d > 0 && c.r.leftovers && c.r.leftovers.documents === s.d && c2.code === 0 && s2.d === 0, `10 delete answered 200 but nothing deleted: counted (${c.r.leftovers && c.r.leftovers.documents} = ${s.d}), retry proves empty`);
@@ -245,7 +245,7 @@ console.log(`backup: ${WANT.d} docs, ${WANT.f} files`);
 {
   await freshUser();
   const a = await interruptedAt(4);
-  rules = [{ when: (m, u) => m === 'DELETE' && u.startsWith('/rest/v1/'), left: -1, act: 'drop' }];
+  rules = [{ when: (m, u) => (m === 'DELETE' && u.startsWith('/rest/v1/')) || u.startsWith('/rest/v1/rpc/restore_cleanup'), left: -1, act: 'drop' }]; // 5.3.6: + دالة التنظيف
   const c = await run(['--cleanup', a.r.journal]); const s = await state(a.r.workspace_id); rules = [];
   const c2 = await run(['--cleanup', a.r.journal]); const s2 = await state(a.r.workspace_id);
   ok(c.code !== 0 && s.d > 0 && s.u > 0 && !s.name.includes('فاضية') && c2.code === 0 && s2.u === 0 && s2.d === 0 && s2.f === 0, `11 connection drops during cleanup: not called empty (docs left ${s.d}, units ${s.u}); retry finishes (${JSON.stringify(s2)})`);

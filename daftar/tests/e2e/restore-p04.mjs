@@ -124,7 +124,7 @@ console.log(`backup: ${WANT.d} docs, ${WANT.f} files, ZIP methods ${JSON.stringi
 // 3) رد إنشاء المساحة ضاع: ما تنشأ مساحة ثانية
 {
   await freshUser();
-  rules = [{ when: (m, u) => u.startsWith('/rest/v1/rpc/create_workspace'), left: 1, act: 'lose' }]; down = false;
+  rules = [{ when: (m, u) => u.startsWith('/rest/v1/rpc/create_workspace') || u.startsWith('/rest/v1/rpc/restore_begin'), left: 1, act: 'lose' }]; // 5.3.6: المساحة تنشأ عبر restore_begin down = false;
   const n0 = await wsCount();
   const { code, r } = await run([copy()]); const s = await state(r.workspace_id);
   ok(code === 0 && r.ok && exact(s) && (await wsCount()) === n0 + 1 && (r.reconciled || []).includes('workspace'), `lost response on workspace creation: found by its unique temp name, only one workspace created (+${(await wsCount()) - n0})`);
@@ -180,7 +180,7 @@ const corruptVerify = { when: (m, u) => m === 'GET' && u.startsWith('/storage/v1
 // 8) حذف المستندات يفشل (500 دايماً)
 {
   await freshUser();
-  rules = [corruptVerify, { when: (m, u) => m === 'DELETE' && u.startsWith('/rest/v1/documents'), left: -1, act: 'fake', status: 500, body: '{"message":"boom"}' }];
+  rules = [corruptVerify, { when: (m, u) => (m === 'DELETE' && u.startsWith('/rest/v1/documents')) || u.startsWith('/rest/v1/rpc/restore_cleanup'), left: -1, act: 'fake', status: 500, body: '{"message":"boom"}' }]; // 5.3.6: + دالة التنظيف
   corruptVerify.left = 1; corruptVerify.seen = 0; down = false;
   const f = copy();
   const a = await run([f]); const s1 = await state(a.r.workspace_id);
@@ -193,11 +193,11 @@ const corruptVerify = { when: (m, u) => m === 'GET' && u.startsWith('/storage/v1
 // 9) حذف الوحدات والعقارات يرد 200 بس ما حذف شي
 {
   await freshUser();
-  rules = [corruptVerify, { when: (m, u) => m === 'DELETE' && (u.startsWith('/rest/v1/units') || u.startsWith('/rest/v1/properties')), left: -1, act: 'fake', body: '[]' }];
+  rules = [corruptVerify, { when: (m, u) => (m === 'DELETE' && (u.startsWith('/rest/v1/units') || u.startsWith('/rest/v1/properties'))) || u.startsWith('/rest/v1/rpc/restore_cleanup'), left: -1, act: 'fake', body: '[]' }]; // 5.3.6: + دالة التنظيف
   corruptVerify.left = 1; corruptVerify.seen = 0; down = false;
   const f = copy();
   const a = await run([f]); const s1 = await state(a.r.workspace_id);
-  ok(a.code === 1 && a.r.rolled_back === false && a.r.leftovers && a.r.leftovers.units === WANT.u && a.r.leftovers.properties === WANT.p && a.r.leftovers.documents === 0 && s1.u === WANT.u && !s1.name.includes('فاضية'),
+  ok(a.code === 1 && a.r.rolled_back === false && a.r.leftovers && a.r.leftovers.units === WANT.u && a.r.leftovers.properties === WANT.p && a.r.leftovers.documents === s1.d && s1.d === WANT.d && s1.u === WANT.u && !s1.name.includes('فاضية'),
     `record delete answered 200 with nothing deleted: leftovers counted by the tool itself (${JSON.stringify(a.r.leftovers)}), not called empty`);
   rules = []; down = false;
   const c = await run(['--cleanup', a.r.journal]); const s2 = await state(a.r.workspace_id);
