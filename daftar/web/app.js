@@ -52,6 +52,10 @@ const DEF_CUR = (() => { let saved = null; try { saved = localStorage.getItem('k
   for (const l of navigator.languages || [navigator.language || '']) { const m = /[-_]([A-Z]{2})$/i.exec(l); if (m && REGION_CUR[m[1].toUpperCase()]) return REGION_CUR[m[1].toUpperCase()]; }
   return (window.KAYDLY_LANG || 'ar') === 'ar' ? 'OMR' : 'USD'; })();
 const DEC = c => (c === 'OMR' || c === 'BHD' || c === 'KWD' || c === 'JOD') ? 3 : (c === 'JPY' || c === 'KRW' || c === 'IDR') ? 0 : 2;
+// 5.3.6: مقارنة المبالغ بأصغر وحدة في العملة (بيسة/فلس/هللة/ين) بدل تساهل ثابت 0.011 لكل العملات.
+//   105.010 و105.000 ريال عماني = فرق 10 بيسات = تعارض (كان يختفي). نحول لعدد صحيح عشان أخطاء الكسور العشرية ما تأثر
+const minorU = (v, c) => { const k = Math.pow(10, c ? DEC(c) : 3), x = Math.abs(+v) * k; return Math.sign(+v) * Math.round(x + 1e-9 * Math.max(1, x)); };
+const amtDiff = (a, b, c) => minorU(a, c) !== minorU(b, c);
 const fmtN = (n, cur = DEF_CUR) => (n == null || n === '' || !isFinite(+n)) ? '—'
   : (+n).toLocaleString('en-US', { minimumFractionDigits: DEC(cur), maximumFractionDigits: DEC(cur) });
 const fmtD = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
@@ -141,7 +145,7 @@ const relTime = t => {
   if (h < 48) return T("أمس"); return fmtD(new Date(t).toISOString().slice(0, 10));
 };
 const missingCol = e => e && (e.code === '42703' || e.code === 'PGRST204' || e.code === 'PGRST202' || e.code === '42883' || e.code === '42P01' || e.code === 'PGRST205' || /column|does not exist|schema cache/i.test(e.message || ''));
-const APP_VER = '5.3.5';
+const APP_VER = '5.3.6';
 const isOwner = () => S.role === 'owner';
 const unitName = id => { const u = S.units.find(x => x.id === id); if (!u) return ''; const p = S.props.find(x => x.id === u.property_id); return (p ? p.name + ' – ' : '') + u.name; };
 const docAmount = d => d.kind === 'receipt' ? d.paid_amount : d.amount;
@@ -327,6 +331,9 @@ async function boot() {
       if (S.user) { const expired = !S.loggingOut; endSession(); renderLogin(); if (expired) toast(T("انتهت الجلسة، سجّل دخولك مرة ثانية"), 5000); }
       return;
     }
+    // 5.3.6 (R3): تجديد رمز كان شغال وقت الخروج وخلص بعده: المكتبة ترجّع تحفظ جلسة اللي طلع. ما نعتمدها ونشيلها من الجهاز
+    if (!S.user && ev === 'TOKEN_REFRESHED' && S.outUid && session.user && session.user.id === S.outUid) { dropLocalSession().catch(() => {}); return; }
+    if (ev === 'SIGNED_IN' && session.user) S.outUid = null;
     // مستخدم ثاني دخل على نفس الجهاز: ما نخلي بيانات الأول تبين له
     if (S.user && session.user.id !== S.user.id) {
       endSession(); S.session = session; S.user = session.user; setTimeout(afterLogin, 0); return;
@@ -374,21 +381,45 @@ async function dropLocalSession() {
 // 5.3.6: مين صاحب الجلسة المحفوظة في الجهاز الحين (عشان ما نشيل جلسة مستخدم دخل بعد ما بدأ خروج اللي قبله)
 const storedUid = () => { try { const v = JSON.parse(localStorage.getItem(sb.auth.storageKey) || 'null'); return (v && v.user && v.user.id) || null; } catch (e) { return null; } };
 // 5.3.6: نبلغ الخادم بالخروج برمز الجلسة القديمة نفسها، بدون مكتبة الدخول (المكتبة بعد ما يرد الخادم تمسح «الجلسة الحالية»، ولو
-//   مستخدم ثاني دخل خلال الانتظار كانت تمسح جلسته هو). 401/403/404 = الجلسة أصلاً منتهية في الخادم = نجاح
-async function revokeOnServer(token, scope) {
-  if (!token) return { error: new Error('no token') };
+//   مستخدم ثاني دخل خلال الانتظار كانت تمسح جلسته هو).
+// 5.3.6 (مراجعة مستقلة R2): لو رمز الدخول منتهي (أو قرّب) نجدده أول برمز التجديد (بدون ما نحفظه في الجهاز)، عشان الخادم يلغي فعلاً.
+//   للخروج من هالجهاز: 401/403/404 أو رمز تجديد مرفوض = الجلسة أصلاً منتهية = نجاح.
+//   للخروج من كل الأجهزة: النجاح بس لو الخادم قبل الطلب برمز صالح (قبل: الرمز المنتهي ينرفض 403 وكنا نعتبره نجاح، فتطلع رسالة نجاح كاذبة)
+const jwtExp = (t) => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch (e) { return 0; } };
+async function revokeOnServer(tok, scope) {
+  scope = scope || 'local';
+  const global = scope === 'global';
+  let access = tok && tok.access;
+  if (!access && !(tok && tok.refresh)) return { error: new Error('no token') };
   try {
-    const r = await fetch(`${CFG.SUPABASE_URL}/auth/v1/logout?scope=${encodeURIComponent(scope || 'local')}`, { method: 'POST', headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token } });
-    return r.ok || [401, 403, 404].includes(r.status) ? { error: null } : { error: new Error('HTTP ' + r.status) };
+    if ((!access || jwtExp(access) < Date.now() + 30000) && tok.refresh) {
+      const r = await fetch(`${CFG.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: CFG.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: tok.refresh }) });
+      if (r.ok) { const j = await r.json().catch(() => ({})); if (j.access_token) access = j.access_token; tok.refresh = j.refresh_token || tok.refresh; }
+      else if ([400, 401, 403].includes(r.status)) return global ? { error: new Error('session already ended') } : { error: null };
+      else return { error: new Error('refresh HTTP ' + r.status) };
+    }
+    const r = await fetch(`${CFG.SUPABASE_URL}/auth/v1/logout?scope=${encodeURIComponent(scope)}`, { method: 'POST', headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + access } });
+    if (r.ok) return { error: null };
+    if ([401, 403, 404].includes(r.status)) return global ? { error: new Error('HTTP ' + r.status) } : { error: null };
+    return { error: new Error('HTTP ' + r.status) };
   } catch (e) { return { error: e }; }
 }
 // 5.3.6: الخادم قال الجلسة منتهية: نشيلها من الجهاز بس لو للحين جلسة نفس المستخدم (حدث «خرجت» يرجّع شاشة الدخول)
 function expireLocal(uid) { if (uid && storedUid() === uid) dropLocalSession().catch(() => {}); }
 let signOutBusy = null;
 async function signOutHere(scope, dropQueue) {
-  if (signOutBusy) return signOutBusy;
-  return (signOutBusy = (async () => {
-    const uid = S.user && S.user.id, token = S.session && S.session.access_token;
+  // 5.3.6 (R7): طلب «كل الأجهزة» وقت خروج عادي شغال: بعد ما يخلص نطلب الإلغاء الكامل برمز نفس الجلسة، ما نرجع نتيجة الخروج العادي
+  if (signOutBusy) {
+    const b = signOutBusy;
+    if (scope !== 'global' || b.scope === 'global') return b.p;
+    return b.p.then(async () => { const out = await revokeOnServer(b.tok, 'global'); if (out.error) toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000); return !out.error; });
+  }
+  const tok = { access: S.session && S.session.access_token, refresh: S.session && S.session.refresh_token };
+  signOutBusy = { scope: scope || 'local', tok, p: null };
+  return (signOutBusy.p = (async () => {
+    const uid = S.user && S.user.id;
+    // 5.3.6 (R3): أي «تجديد رمز» يوصل بعد الخروج لنفس المستخدم ما يرجّع جلسته (onAuthStateChange يشيله)
+    S.outUid = uid;
     S.loggingOut = true;
     // 5.3.6: نشيل الجلسة المحفوظة من الجهاز فوراً وبدون انتظار (لو المستخدم سكّر أو حدّث الصفحة وقت الخروج ما ترجع)،
     //   بس لو هي جلسة نفس المستخدم. وتحت نعيدها مرة ثانية بعد ما يخلص أي تجديد رمز كان شغال
@@ -402,7 +433,7 @@ async function signOutHere(scope, dropQueue) {
     try { await Promise.race([sb.auth.getSession(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
     if (!storedUid() || storedUid() === uid) await dropLocalSession();
     S.loggingOut = false;
-    const out = await revokeOnServer(token, scope);
+    const out = await revokeOnServer(tok, scope);
     if (out.error && scope === 'global') toast(T("طلعت من هالجهاز، بس ما قدرنا نطلّعك من الأجهزة الثانية الحين"), 6000);
     // 5.3.5: شاشة الدخول انعرضت فوق قبل الانتظار. ما نرسمها مرة ثانية لو المستخدم بدا يكتب فيها (كان البريد المكتوب ينمسح)
     if (!S.user && !$('#loginForm')) renderLogin();
@@ -777,12 +808,16 @@ function render(keep) {
   const v = VIEWS[S.view] || VIEWS.home;
   // نحفظ اللي كتبه المستخدم لو انعادت الشاشة وهو يكتب (تحديث من الخادم)
   const typed = keep ? $$('#main input[id]:not([type=file]):not([type=checkbox]):not([type=radio])').filter(i => i.value).map(i => [i.id, i.value, document.activeElement === i]) : [];
+  // 5.3.6: الحقل اللي المستخدم واقف فيه يرجع له التركيز حتى لو فاضي (قبل: لو انعادت الشاشة بعد ما ضغط على الحقل وقبل أول حرف،
+  //   التركيز يضيع والحروف اللي يكتبها بعدها ما تنكتب في أي مكان)
+  const ae = document.activeElement, focusId = keep && ae && ae.id && ae.closest && ae.closest('#main') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) ? ae.id : null;
   const lerr = S.loadErr ? `<div class="panel c3d err-banner" role="alert"><strong>${S.cachedAt ? T("البيانات المعروضة من آخر تحديث، والتحديث الجديد فشل") : T("ما قدرنا نحمّل بياناتك — الأرقام هنا مو كاملة")}</strong>
     <div class="meta">${esc(S.loadErr)}</div><button class="btn small" data-act="reload">${T("حاول مرة ثانية")}</button></div>` : '';
   const offb = S.offlineCache ? `<div class="banner warn" data-offcache>${T("بدون اتصال: هذي نسخة محفوظة في الجهاز، وصلاحياتك ما تأكدنا منها من الخادم من")} ${S.cachedAt ? new Date(S.cachedAt).toLocaleDateString() : ''}</div>` : '';
   $('#main').innerHTML = `<section class="view ${keep ? '' : 'enter'}">${lerr}${offb}${v()}</section>`;
   const rl = $('[data-act=reload]'); if (rl) rl.onclick = () => reload();
   for (const [id, val, foc] of typed) { const i = document.getElementById(id); if (i && !i.value) { i.value = val; if (foc) i.focus(); } }
+  if (focusId && document.activeElement !== document.getElementById(focusId)) { const i = document.getElementById(focusId); if (i) i.focus(); }
   bindView();
   if (keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
 }
@@ -1782,9 +1817,9 @@ function parseUblXml(text) {
   if (monExp && monAlt) { const a = txt(monExp, 'TaxInclusiveAmount'), b = txt(monAlt, 'TaxInclusiveAmount'); if (a && b && Math.abs(+a - +b) > 0.0005) why.push(T("فيه مجموعين للفاتورة متعارضين") + `: ${expTag} ${a} / ${altTag} ${b}`); }
   if (noCid.length) why.push(T("مبالغ بدون عملة مكتوبة (currencyID)، اعتبرناها بعملة الفاتورة") + ': ' + noCid.join('، '));
   if (taxSame.length > 1) why.push(T("أكثر من مجموع ضريبة بنفس العملة، أخذنا الأول") + ': ' + taxSame.map(t => t.textContent.trim()).join('، '));
-  if (subN && tax != null && Math.abs(subSum - tax) > 0.011) why.push(T("تفاصيل الضريبة ما تساوي مجموعها") + `: ${subSum.toFixed(3)} / ${tax}`);
+  if (subN && tax != null && amtDiff(subSum, tax, cur)) why.push(T("تفاصيل الضريبة ما تساوي مجموعها") + `: ${subSum.toFixed(3)} / ${tax}`);
   if (ppIds.length > 1) why.push(T("أكثر من دفعة مقدمة، ما اخترنا مرجع واحد") + ': ' + ppIds.join('، ').slice(0, 120));
-  if (pps.length && prepaid != null && pps.every(p => p.amt != null) && Math.abs(ppSum - prepaid) > 0.011) why.push(T("مجموع الدفعات المقدمة ما يساوي المدفوع مقدماً") + `: ${ppSum.toFixed(3)} / ${prepaid}`);
+  if (pps.length && prepaid != null && pps.every(p => p.amt != null) && amtDiff(ppSum, prepaid, cur)) why.push(T("مجموع الدفعات المقدمة ما يساوي المدفوع مقدماً") + `: ${ppSum.toFixed(3)} / ${prepaid}`);
   const credit = root.localName === 'CreditNote' || txt(root, 'InvoiceTypeCode') === '381';
   const debit = root.localName === 'DebitNote' || txt(root, 'InvoiceTypeCode') === '383';
   if (!curRaw) why.push(T("العملة غير مكتوبة، تأكد منها"));
@@ -1794,10 +1829,10 @@ function parseUblXml(text) {
   else if (credit && !billRef) why.push(T("المرتجع ما فيه رقم الفاتورة الأصلية"));
   else if (debit && !billRef) why.push(T("الإشعار المدين ما فيه رقم الفاتورة الأصلية"));
   // تحقق مستقل من الأرقام المكتوبة فقط (ما نخترع رقم ناقص)
-  const off = (a, b) => Math.abs(a - b) > 0.011;
+  const off = (a, b) => amtDiff(a, b, cur);
   if (total != null && net != null && tax != null && off(net + tax, total)) why.push(T("المبلغ قبل الضريبة + الضريبة ما يساوي الإجمالي"));
   if (total != null && prepaid != null && payable != null && off(total - prepaid + rounding, payable)) why.push(T("الإجمالي ناقص المدفوع مقدماً ما يساوي المبلغ المستحق"));
-  if (prepaid != null && total != null && prepaid > total + 0.011) why.push(T("المدفوع مقدماً أكثر من الإجمالي"));
+  if (prepaid != null && total != null && minorU(prepaid, cur) > minorU(total, cur)) why.push(T("المدفوع مقدماً أكثر من الإجمالي"));
   if ([total, net, tax, prepaid, payable].some(v => v != null && v < 0)) why.push(T("فيه مبلغ بالسالب في الملف، راجعه"));
   if (tax != null && total != null && tax > total) why.push(T("الضريبة أكبر من الإجمالي"));
   if (due && !validDate(due)) why.push(T("تاريخ الاستحقاق غير مقروء"));
@@ -2107,7 +2142,13 @@ VIEWS.export = () => {
 // ضريبة المشتريات: فاتورة مشتريات (+)، إشعار دائن من المورد (−). المبيعات ما تدخل هنا
 const vatSign = d => isCredit(d) ? -1 : d.direction === 'out' ? 1 : 0;
 // تاريخ المستند الموحد لكل التقارير (مركز الضريبة، Excel، السداد): تاريخ المستند، وإلا الشهر، وإلا بداية العقد، وإلا تاريخ الإضافة
-const docDay = d => (d.doc_date || d.bill_month || d.start_date || d.orig_created_at || d.created_at || '').slice(0, 10);
+// 5.3.6: نفس قاعدة SQL (report_date): التواريخ المدنية (تاريخ المستند، الشهر، بداية العقد) تنقرا كما هي بدون تحويل منطقة زمنية؛
+//   تاريخ الإضافة (طابع وقت) يتحول ليوم UTC أول، ما ينقص نصه (2026-01-01T01:00:00+04:00 = يوم 2025-12-31 UTC مثل SQL)
+const civilDay = v => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v || '')); return m ? m[1] : ''; };
+const utcDay = v => { if (!v) return ''; const s = String(v); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const t = Date.parse(s.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')); return isNaN(t) ? civilDay(s) : new Date(t).toISOString().slice(0, 10); };
+// ترتيب التصدير الموحد: تاريخ التقرير، وبعدين المعرّف (ثابت بين التشغيلات وما يعتمد على ترتيب التحميل)
+const byDay = (a, b) => docDay(a).localeCompare(docDay(b)) || String(a.id || '').localeCompare(String(b.id || ''));
+const docDay = d => civilDay(d.doc_date) || civilDay(d.bill_month) || civilDay(d.start_date) || utcDay(d.orig_created_at) || utcDay(d.created_at);
 const normRef = s => String(s || '').toUpperCase().replace(/[^0-9A-Z\u0621-\u064A]/g, '');
 // حالة السداد من اللي مكتوب فعلاً فقط، كل رقم لحاله (5.3.4):
 //  - المدفوع مقدماً (paid_amount) والمستحق (balance_due) والتقريب (rounding_amount) كما في الفاتورة. المستحق = الإجمالي + التقريب − المدفوع.
@@ -2199,7 +2240,7 @@ function vatRows(docs, upTo) {
     for (const c of ps.conflicts || []) warn.push(CONFLICT_AR[c]);
     if (vat == null) warn.push(T("ما فيها مبلغ ضريبة"));
     if (vat && !d.vat_no) warn.push(T("ضريبة بدون رقم ضريبي"));
-    if (d.net_amount != null && vat != null && Math.abs(Math.abs(+d.net_amount) + vat - total) > 0.011) warn.push(T("المجموع ما يطابق"));
+    if (d.net_amount != null && vat != null && amtDiff(Math.abs(+d.net_amount) + vat, total, d.currency || DEF_CUR)) warn.push(T("المجموع ما يطابق"));
     if (rate != null && ![0, 5, 10, 15].some(r => Math.abs(rate - r) <= 0.2)) warn.push(T("نسبة غير معتادة"));
     return { d, sg, net, vat, rate, total, paid, left, ps, cur: d.currency || DEF_CUR, warn };
   });
@@ -2207,9 +2248,9 @@ function vatRows(docs, upTo) {
 const vatXlsxRow = r => ({ 'التاريخ': docDay(r.d), 'النوع': SUBTYPE[r.d.doc_subtype] || KIND[r.d.kind], 'المورد': r.d.party || '',
   'الرقم الضريبي': r.d.vat_no || '', 'رقم الفاتورة': r.d.doc_no || '', 'العملة': r.cur, 'قبل الضريبة': r.net == null ? null : r.sg * r.net,
   'النسبة %': r.rate, 'الضريبة': r.vat == null ? null : r.sg * r.vat, 'الإجمالي': r.sg * r.total, 'حالة السداد': r.ps.status === 'credit' ? T("مرتجع") : PAYST[r.ps.status], 'المدفوع المثبت': r.paid, 'المتبقي': r.left, 'إشعارات دائنة مربوطة': r.ps.credit || null, 'إشعارات مدينة مربوطة': r.ps.debit || null, 'صافي الالتزام': r.ps.status === 'credit' ? null : r.ps.net, 'آخر دفعة مثبتة': r.ps.lastPay || '', 'آخر سند غير مؤكد': r.ps.lastDoubt || '',
-  'دفعات غير مؤكدة': r.ps.doubt ? +r.ps.doubt.toFixed(3) : null, 'التقريب': r.ps.rounding ? r.ps.rounding : null,
+  'دفعات غير مؤكدة': r.ps.doubt ? roundCur(r.ps.doubt, r.cur) : null, 'التقريب': r.ps.rounding ? r.ps.rounding : null,
   'مصدر السداد': r.ps.source === 'invoice' ? T("مكتوب في الفاتورة") : r.ps.source === 'balance' ? T("مستنتج من المستحق المكتوب") : r.ps.source === 'receipts' ? T("سندات مربوطة") : r.ps.source ? T("الفاتورة + سندات") : T("غير معروف"),
-  'ضريبة المدفوع (تقديري)': r.ps.status === 'credit' ? null : vatOnPaid(r) == null ? null : +vatOnPaid(r).toFixed(3),
+  'ضريبة المدفوع (تقديري)': r.ps.status === 'credit' ? null : vatOnPaid(r) == null ? null : roundCur(vatOnPaid(r), r.cur),
   'الخدمة': docSvcName(r.d), 'العقار / الوحدة': unitName(r.d.unit_id) || '', 'ملاحظات': r.warn.join('، ') });
 function vatPeriod() {
   const p = S.vat || (S.vat = { mode: 'q', y: today().slice(0, 4), q: Math.floor((+today().slice(5, 7) - 1) / 3) + 1, m: today().slice(0, 7), from: '', to: '', q2: '', cur: '' });
@@ -2292,7 +2333,7 @@ function exportCsv(year) {
   // العملة غير المؤكدة ما تطلع للمحاسب لين تتأكد. المرتجع بالسالب
   const skipped = S.docs.filter(d => inY(d) && !curOk(d)).length;
   const docs = S.docs.filter(d => inY(d) && money(d) != null)
-    .sort((a, b) => docDay(a).localeCompare(docDay(b)));
+    .sort(byDay);
   const rows = [['Date', 'Type', 'Contact', 'Description', 'Reference', 'Category', 'Amount', 'Tax', 'Net', 'Currency', 'Tax Number']]
     .concat(docs.map(d => { const a = money(d); const t = d.vat_amount != null ? (isCredit(d) ? -1 : 1) * Math.abs(+d.vat_amount) : 0; const dec = DEC(d.currency);
       return [docDay(d), isCredit(d) ? 'Credit note' : d.direction === 'in' ? 'Income' : 'Expense', d.party || d.tenant || '', d.description || KIND[d.kind], d.doc_no || d.contract_no || '',
@@ -2305,7 +2346,7 @@ async function exportXlsx(year, btn) {
   btn.disabled = true;
   try {
     const inY = d => year === 'all' || docDay(d).startsWith(year);
-    const docs = S.docs.filter(inY).sort((a, b) => docDay(a).localeCompare(docDay(b)));
+    const docs = S.docs.filter(inY).sort(byDay);
     const n = v => v == null ? null : +v;
     const rows = docs.map(d => ({
       'النوع': KIND[d.kind], 'يُحسب كـ': DIR[d.direction], 'تاريخ التقرير': docDay(d), 'التاريخ': d.doc_date || '', 'الشهر': d.bill_month ? d.bill_month.slice(0, 7) : '',

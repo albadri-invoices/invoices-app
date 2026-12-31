@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق في الجهاز عشان يفتح بسرعة. البيانات نفسها ما تنحفظ هنا.
 // الإصدار لازم يطابق ?v= في index.html (يتأكد منه: node tools/version.mjs check)
-const V = '5.3.5';
+const V = '5.3.6';
 const CACHE = 'kaydly-' + V;
 const SHELL = ['./', 'index.html', `app.css?v=${V}`, `app.js?v=${V}`, `config.js?v=${V}`, `i18n.js?v=${V}`, `faq.js?v=${V}`, 'vendor/supabase-2.99.3.js',
   'vendor/jsqr-1.4.0.js', 'vendor/xlsx-mini-0.18.5.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];

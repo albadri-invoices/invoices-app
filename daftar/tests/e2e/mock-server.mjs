@@ -36,6 +36,8 @@ const bearer = (req) => verify((req.headers.authorization || '').replace(/^Beare
 export const ANON = sign({ role: 'anon', iss: 'supabase', exp: 4102444800 });
 const otps = new Map();
 const refresh = new Map();
+const logouts = [];
+const usedRefresh = new Map();
 const files = new Map();
 const aiQueue = [];
 // 5.3.5: آخر طلبات الذكاء (للاختبار يقرأ نتيجة أداة المساعد كما حسبها الخادم). إضافة فقط، ما تغيّر أي رد
@@ -52,10 +54,12 @@ async function userFor(email) {
 function session(u) {
   const now = Math.floor(Date.now() / 1000);
   const user = { id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: { provider: 'email' }, user_metadata: {}, created_at: u.created_at };
-  const access_token = sign({ sub: u.id, email: u.email, role: 'authenticated', aud: 'authenticated', exp: now + 3600, iat: now });
+  // 5.3.6: حسابات الاختبار اللي تبدأ بـ short- رمزها يعيش 100 ثانية بس (أكثر من هامش المكتبة 90 ثانية) (عشان نختبر رمز منتهي على الجهاز)
+  const ttl = /^short-/.test(String(u.email)) ? 100 : 3600;
+  const access_token = sign({ sub: u.id, email: u.email, role: 'authenticated', aud: 'authenticated', exp: now + ttl, iat: now });
   const refresh_token = crypto.randomBytes(16).toString('hex');
   refresh.set(refresh_token, u);
-  return { access_token, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token, user };
+  return { access_token, token_type: 'bearer', expires_in: ttl, expires_at: now + ttl, refresh_token, user };
 }
 
 const send = (res, code, body, headers = {}) => {
@@ -129,6 +133,7 @@ const server = http.createServer(async (req, res) => {
     // ---- أدوات الاختبار ----
     if (p === '/_test/ai') { aiQueue.push(...JSON.parse(body.toString())); return send(res, 200, { queued: aiQueue.length }); }
     if (p === '/_test/aireqs') return send(res, 200, aiReqs);
+    if (p === '/_test/logouts') { if (req.method === 'POST') logouts.length = 0; return send(res, 200, logouts); }
     if (p === '/_test/state') return send(res, 200, { aiQueue: aiQueue.length, files: [...files.keys()], log: log.slice(-200) });
 
     // ---- Auth ----
@@ -145,8 +150,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') {
       const { refresh_token } = JSON.parse(body.toString() || '{}');
-      const usr = refresh.get(refresh_token);
+      // 5.3.6: مثل GoTrue (refresh_token_reuse_interval = 10 ثواني): نفس رمز التجديد لو انستخدم قبل أقل من 10 ثواني يرجع جلسة
+      const reused = usedRefresh.get(refresh_token);
+      const usr = refresh.get(refresh_token) || (reused && Date.now() - reused.at < 10000 ? reused.u : null);
       if (!usr) return send(res, 400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token' });
+      if (refresh.has(refresh_token)) usedRefresh.set(refresh_token, { u: usr, at: Date.now() });
       refresh.delete(refresh_token);
       return send(res, 200, session(usr));
     }
@@ -156,7 +164,15 @@ const server = http.createServer(async (req, res) => {
       const x = r.rows[0];
       return send(res, 200, { id: x.id, aud: 'authenticated', role: 'authenticated', email: x.email, app_metadata: {}, user_metadata: {}, created_at: x.created_at });
     }
-    if (p === '/auth/v1/logout') return send(res, 204, null);
+    // 5.3.6: مثل GoTrue: رمز منتهي أو غير صالح = 403 (قبل: 204 لأي طلب، فما كان يبين لو التطبيق يرسل رمز منتهي)،
+    //   والخروج من كل الأجهزة يلغي كل رموز التجديد للمستخدم. كل محاولة تنسجل في /_test/logouts
+    if (p === '/auth/v1/logout') {
+      const c = bearer(req), scope = u.searchParams.get('scope') || 'local';
+      logouts.push({ scope, valid: !!c, sub: c ? c.sub : null, at: Date.now() });
+      if (!c) return send(res, 403, { code: 403, error_code: 'bad_jwt', msg: 'invalid JWT: token is expired' });
+      if (scope === 'global') { for (const [k, v] of [...refresh]) if (v && v.id === c.sub) refresh.delete(k); for (const [k, v] of [...usedRefresh]) if (v.u && v.u.id === c.sub) usedRefresh.delete(k); }
+      return send(res, 204, null);
+    }
 
     // ---- REST ----
     if (p.startsWith('/rest/v1/')) { req.url = req.url.replace('/rest/v1', ''); return await proxy(req, res, PGRST, body); }
