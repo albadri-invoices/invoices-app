@@ -111,7 +111,7 @@ Deno.test("مفتاح الملف يوصل لعداد القراءات (عدم ا
   // 5.3.6 (R6): المفتاح ينحسب في الخادم من بصمة البيانات اللي وصلت (SHA-256)، مفتاح العميل ما ينعتمد.
   //   قبل: كان الاختبار يتأكد إن مفتاح العميل يوصل كما هو (هذا بالضبط الثغرة). الحين: نفس البيانات = نفس المفتاح دائماً،
   //   وأي مفتاح من العميل (صحيح أو غلط) ما يغير شي
-  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("QUJD"))), (x) => x.toString(16).padStart(2, "0")).join("");
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ABC"))), (x) => x.toString(16).padStart(2, "0")).join("");
   await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "img|" + "a".repeat(64) }), d);
   assertEquals(got, "img|" + h);
   await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "bad" }), d);

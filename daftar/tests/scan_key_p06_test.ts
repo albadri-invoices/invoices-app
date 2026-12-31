@@ -22,9 +22,13 @@ Deno.test("نفس الصورة مرتين (إعادة محاولة): نفس ال
   assertEquals(a, b);
   assertEquals(a, c);
 });
-Deno.test("المفتاح بصيغة img|<64 hex> وهو SHA-256 للبيانات اللي وصلت", async () => {
+Deno.test("المفتاح بصيغة img|<64 hex> وهو SHA-256 لبايتات الملف اللي وصل (نفس img_hash في التطبيق)", async () => {
   const [a] = await keysFor([{ data: "QUJD" }]);
-  // sha256("QUJD")
-  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("QUJD"))), (x) => x.toString(16).padStart(2, "0")).join("");
+  // sha256 لبايتات الملف: base64 "QUJD" = "ABC"
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ABC"))), (x) => x.toString(16).padStart(2, "0")).join("");
   assertEquals(a, "img|" + h);
+});
+Deno.test("base64 تالف بعد أول 200 حرف: 413 بدون خصم قراءة", async () => {
+  const got = await keysFor([{ data: "QUJD".repeat(60) + "!!!!" }]);
+  assertEquals(got.length, 0);
 });

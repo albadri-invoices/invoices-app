@@ -24,8 +24,12 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-async function sha256Hex(s: string): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+// بصمة الملف نفسه (بايتات base64 بعد فكها)، نفس بصمة التطبيق (img_hash) وواتساب، فنفس الملف = نفس المفتاح من أي طريق
+async function sha256Hex(b64: string): Promise<string> {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const d = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -62,7 +66,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // 5.3.6 (مراجعة مستقلة): مفتاح عدم الخصم مرتين ينحسب في الخادم من بصمة الملف اللي وصل فعلاً (SHA-256)،
   //   مو من مفتاح يرسله العميل: مفتاح واحد مع صور مختلفة كان يخلي كل القراءات بعد الأولى مجانية.
   //   نفس الملف المحفوظ في الطابور يرجع بنفس البايتات، فإعادة المحاولة ما تنخصم مرتين
-  const key = "img|" + await sha256Hex(data);
+  // base64 تالف في أي مكان (مو بس أول 200 حرف) = طلب مرفوض قبل الخصم
+  let key: string;
+  try { key = "img|" + await sha256Hex(data); } catch { return json({ error: "الملف كبير جداً أو غير صالح" }, 413); }
   const t0 = now();
   const q = await deps.consumeScan(auth, ws, key);
   if (q.error) return json({ error: q.error }, q.status);

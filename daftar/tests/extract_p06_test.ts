@@ -16,3 +16,8 @@ for (const [sym, code] of [["USD", "USD"], ["US$", "USD"], ["ر.ع", "OMR"], ["�
     assertEquals(d.currency_confirmed !== false, true);
   });
 }
+import { num } from "../supabase/functions/extract/lib.ts";
+// 5.3.6 (مراجعة مستقلة): أشكال كتابة الأرقام في الفواتير
+for (const [txt, want] of [["1.234,50", 1234.5], ["1,234.50", 1234.5], ["1,234", 1234], ["12,50", 12.5], ["1.234.567", 1234567], ["١٢٣٫٤٥٠", 123.45], ["7.250", 7.25], ["OMR 1 234.500", 1234.5], ["-30.000", -30]] as const) {
+  Deno.test(`الرقم «${txt}» = ${want}`, () => assertEquals(num(txt), want));
+}

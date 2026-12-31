@@ -54,7 +54,7 @@ Deno.serve((req) =>
           // فاتورة / إشعار / سند يسدد مستند مربوط / سند مستقل (سند الإيجار المربوط بعقد = دخل مستقل)
           linked_kind: d.linked_id ? (kindOf.get(d.linked_id) || "hidden") : null,
           role: d.kind === "receipt" ? (d.linked_id && kindOf.get(d.linked_id) !== "lease" ? "payment" : "receipt")
-            : d.kind === "invoice" ? (d.doc_subtype === "credit_note" ? "credit_note" : d.doc_subtype === "debit_note" ? "debit_note" : "invoice") : "other", vat_amount: d.vat_amount == null || d.currency_confirmed === false ? null : sg * Math.abs(+d.vat_amount),
+            : d.kind === "invoice" ? (d.doc_subtype === "credit_note" ? "credit_note" : d.doc_subtype === "debit_note" ? "debit_note" : "invoice") : "other", vat_amount: d.vat_amount == null || d.currency_confirmed === false ? null : (credit ? -1 : 1) * Math.abs(+d.vat_amount),
         };
       });
       const unitNames = [...units.values()].map((x) => (props.get(x.property_id) ? props.get(x.property_id) + " – " : "") + x.name);

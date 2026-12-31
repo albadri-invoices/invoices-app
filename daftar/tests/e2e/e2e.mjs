@@ -765,6 +765,7 @@ await page.waitForFunction(() => !document.body.textContent.includes('ضمان �
 const dis = await db.query('select 1 from public.alert_dismissals where doc_id = $1', [wd]);
 ok(dis.rows.length === 1, 'alert dismissed and remembered');
 
+const skBefore = new Set((await db.query('select key from public.scan_keys where workspace_id = $1', [W1])).rows.map((r) => r.key));
 await ctx.setOffline(true);
 await page.evaluate(() => window.dispatchEvent(new Event('offline')));
 await page.click('.fab');
@@ -778,8 +779,11 @@ await page.waitForFunction(() => document.body.textContent.includes('نكمل ر
 for (let i = 0; i < 40; i++) { const r = await db.query("select 1 from public.documents where doc_no = 'OFF-1'"); if (r.rows.length) break; await page.waitForTimeout(500); }
 const off = await db.query("select id, img_hash from public.documents where doc_no = 'OFF-1'");
 ok(off.rows.length === 1, 'queued offline file survived reload and was saved');
-const sk = await db.query('select 1 from public.scan_keys where key = $1', ['img|' + (off.rows[0] || {}).img_hash]);
-ok(sk.rows.length === 1, 'scan recorded with idempotency key');
+// 5.3.6 (R6): المفتاح صار ينحسب في الخادم من بصمة الصورة اللي وصلته (التطبيق يرسل نسخة مصغّرة)، مو من مفتاح العميل
+//   (img|بصمة الأصل). قبل: الشرط كان «المفتاح = img|img_hash» وهذا بالضبط اللي يخلي العميل يتحكم بالمفتاح.
+//   الحين: الرفع بعد الرجوع للإنترنت سجّل مفتاح واحد بالضبط لهالمساحة، بصيغة img|<64 hex>، وما هو مفتاح العميل
+const skNew = (await db.query('select key from public.scan_keys where workspace_id = $1', [W1])).rows.map((r) => r.key).filter((k) => !skBefore.has(k));
+ok(skNew.length === 1 && /^img\|[0-9a-f]{64}$/.test(skNew[0]) && skNew[0] !== 'img|' + (off.rows[0] || {}).img_hash, 'scan recorded once with a server-side idempotency key (' + skNew.length + ')');
 
 await page.click('[data-nav=more]');
 await page.waitForFunction(() => document.body.textContent.includes('مستند ·') || /\d+ مستند/.test(document.querySelector('[data-ws]')?.textContent || ''), null, { timeout: 10000 });

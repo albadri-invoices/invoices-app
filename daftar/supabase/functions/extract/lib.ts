@@ -122,7 +122,16 @@ export function str(v: unknown, n = 120): string | null {
 
 export function num(v: unknown, dec = 3): number | null {
   if (typeof v === "number") return isFinite(v) ? round(v, dec) : null;
-  const t = latin(v).replace(/٫/g, ".").replace(/[,٬\s]/g, "").replace(/[^0-9.\-]/g, "");
+  // 5.3.6 (مراجعة مستقلة): الفاصل العشري يتحدد من مكانه: «1.234,50» = 1234.50 (قبل: كانت تنقرا 1.235)،
+  //   «1,234.50» و«1,234» = آلاف، «12,50» = 12.50، و«1.234.567» = آلاف
+  let t = latin(v).replace(/٫/g, ".").replace(/٬/g, ",").replace(/\s/g, "").replace(/[^0-9.,\-]/g, "");
+  const dots = (t.match(/\./g) || []).length, commas = (t.match(/,/g) || []).length;
+  if (dots && commas) {
+    const dec = t.lastIndexOf(",") > t.lastIndexOf(".") ? "," : ".";
+    t = t.replace(dec === "," ? /\./g : /,/g, "").replace(",", ".");
+  } else if (commas) {
+    t = commas === 1 && /,\d{1,2}$/.test(t) ? t.replace(",", ".") : t.replace(/,/g, "");
+  } else if (dots > 1) t = t.replace(/\./g, "");
   if (!t) return null;
   const n = parseFloat(t);
   return isFinite(n) ? round(n, dec) : null;
