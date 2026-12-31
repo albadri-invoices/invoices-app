@@ -33,7 +33,11 @@ Deno.serve((req) =>
     },
     async seen(id) {
       const { error } = await admin.from("wa_seen").insert({ msg_id: String(id).slice(0, 200) });
-      return !!error; // تكرار المفتاح = انعالجت قبل
+      // 5.3.6 (مراجعة مستقلة): بس تكرار المفتاح (23505) = انعالجت قبل. أي خطأ ثاني في القاعدة ما نعتبره «مكرر»
+      //   (قبل: الرسالة تنرمى بصمت)؛ نرمي الخطأ فينسجل «fail» في السجل
+      if (!error) return false;
+      if ((error as { code?: string }).code === "23505") return true;
+      throw error;
     },
     async claim(phone, code) {
       const { data } = await admin.rpc("wa_claim", { p_phone: phone, p_code: code });

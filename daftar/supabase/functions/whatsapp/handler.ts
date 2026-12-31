@@ -70,7 +70,8 @@ export async function processMessage(m: WaMsg, d: Deps) {
     const row: Record<string, unknown> = { ...doc, img_hash: hash, source: "ai", extracted: { via: "whatsapp" } };
     // النص المكتوب مع الصورة (مثل اسم الخدمة: «صيانة») ينحفظ كملاحظة، وقاعدة البيانات تصنّف المستند حسبه
     const caption = String(media.caption || "").trim().slice(0, 500);
-    if (caption) row.note = caption;
+    // 5.3.6 (مراجعة مستقلة): ما نمسح ملاحظة القراءة (مثل المتأخرات في فاتورة الخدمة)، نضيف النص بعدها
+    if (caption) row.note = row.note ? String(row.note) + " · " + caption : caption;
     delete row.needs_review;
     const s = await d.save(l, row, f.bytes, type);
     if (s.error) return d.reply(phone, "⚠️ ما انحفظ: " + s.error);
