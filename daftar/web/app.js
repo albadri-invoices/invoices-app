@@ -1134,7 +1134,7 @@ VIEWS.docs = () => {
   ${bind(() => {
     bindRows();
     const qi = $('#q'); let t;
-    qi.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.f.q = qi.value; const pos = qi.selectionStart; render(true); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); }, 250); };
+    qi.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.f.q = qi.value; const pos = qi.selectionStart; render(true); const n = $('#q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); }; // 5.3.6: لو المستخدم انتقل لشاشة ثانية خلال ربع ثانية، ما فيه خانة بحث
     $$('[data-kind]').forEach(b => b.onclick = () => { S.f.kind = b.dataset.kind; render(true); });
     $('[data-act=review]').onclick = () => { S.f.review = !S.f.review; render(true); };
     const ux = $('[data-act=unitx]'); if (ux) ux.onclick = () => { S.f.unit = ''; render(true); };

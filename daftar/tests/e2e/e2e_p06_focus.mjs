@@ -29,5 +29,11 @@ ok(v2 === '91234567', `partly typed text survives a re-render and typing continu
 // 3) ما نسرق التركيز: لو المستخدم مو في أي حقل، إعادة الرسم ما تحط التركيز في حقل
 await openMore(); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await settle();
 ok(await page.evaluate(() => !document.activeElement || document.activeElement === document.body || !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)), 'no field steals focus when the user was not in one');
+// 4) 5.3.6 (لقيناها في قياس الأداء): كتابة في البحث ثم الانتقال لشاشة ثانية قبل ربع ثانية = ما فيه خطأ في الصفحة
+//   (قبل: «Cannot read properties of null (reading 'focus')» لأن خانة البحث راحت)
+const perr = []; page.on('pageerror', (e) => perr.push(e.message));
+await page.click('[data-nav=docs]'); await page.waitForSelector('#q');
+await page.fill('#q', 'بحث'); await page.click('[data-nav=home]'); await page.waitForTimeout(700);
+ok(perr.length === 0 && !!(await page.$('.hero')), `search then leaving the screen within 250ms: no page error (${JSON.stringify(perr)})`);
 await browser.close();
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

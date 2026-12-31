@@ -84,7 +84,7 @@ for (const N of SIZES) {
       if (kind === 'warm') { await page.goto(BASE); await page.waitForSelector('.hero', { timeout: 240000 }); await page.waitForLoadState('networkidle', { timeout: 240000 }); await page.waitForTimeout(500); }
       const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
       if (kind === 'warm') await page.evaluate(() => { window.__lt = []; });
-      const r = await measure(page, cdp); r.page_errors = errors.length;
+      const r = await measure(page, cdp); r.page_errors = errors.length; r.page_error_messages = [...new Set(errors.map((m) => m.slice(0, 160)))].slice(0, 3);
       runs[kind].push(r);
       console.log(`${N} ${kind} #${i + 1} ${JSON.stringify(r)}`);
       await ctx.close();
