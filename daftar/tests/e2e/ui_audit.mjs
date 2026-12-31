@@ -22,16 +22,17 @@ const BROWSERS = [];
 const SKIP = new Set(['logout', 'signoutall', 'delacc', 'qclear', 'qzdel', 'install']);
 
 const browser = await chromium.launch();
-const EMAIL = 'ui5@test.om';
+const EMAIL = process.env.UI_EMAIL || `ui5-${Date.now().toString(36)}@test.om`; // 5.3.6: حساب جديد كل تشغيل (كان ثابت فيفشل لو انشغل الفحص مرتين على نفس القاعدة)
 
+const WSNAME = 'مساحة فحص الواجهة ' + EMAIL.slice(4, 10); // 5.3.6: اسم مساحة لكل تشغيل
 async function setup() {
   const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar' });
   const page = await ctx.newPage();
   await page.goto(BASE);
   await page.waitForSelector('#em'); await page.fill('#em', EMAIL); await page.click('button[type=submit]'); await page.fill('#code', '123456');
-  await page.waitForSelector('#wsn'); await page.fill('#wsn', 'مساحة فحص الواجهة'); await page.click('#ob button[type=submit]');
+  await page.waitForSelector('#wsn'); await page.fill('#wsn', WSNAME); await page.click('#ob button[type=submit]');
   await page.waitForSelector('.svc-grid'); await page.click('#svf button[type=submit]'); await page.waitForSelector('.hero');
-  const WS = (await db.query("select id from workspaces where name = 'مساحة فحص الواجهة'")).rows[0].id;
+  const WS = (await db.query("select id from workspaces where name = $1", [WSNAME])).rows[0].id;
   const UID = (await db.query('select id from auth.users where email = $1', [EMAIL])).rows[0].id;
   await db.query("update workspaces set services = array['invoices','utilities','rentals','receipts','warranties'] where id = $1", [WS]);
   await db.query('insert into platform_admins (user_id) values ($1) on conflict do nothing', [UID]);
@@ -55,7 +56,8 @@ async function enter(page, view) {
     let b = page.locator(`[data-nav=${v}]:visible`).first();
     if (!(await b.count())) { await page.locator('[data-nav=more]:visible').first().click(); await sleep(400); b = page.locator(`[data-nav=${v}]:visible`).first(); }
     if (!(await b.count())) return false;
-    await b.click(); await sleep(600); return true;
+    try { await b.click({ timeout: 10000 }); } catch (e) { return false; } // 5.3.6: زر ما ينضغط = الشاشة ما تفتح وتنسجل FAIL، بدل ما يوقف الفحص كله
+    await sleep(600); return true;
   };
   if (view === 'prop' || view === 'unit') {
     if (!(await nav('props'))) return false;
