@@ -470,4 +470,8 @@ html:not([lang=ar]):not([lang=fa]):not([lang=ur]):not([lang=en]):not([lang=fr]):
   .nav button>span:not(.badge){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
   .nav .fab{width:46px;height:46px;margin-top:-22px;border-radius:16px}
   .nav .fab svg{width:24px;height:24px}
+  .h-sec{flex-wrap:wrap}
+  .cards,.plans{grid-template-columns:1fr}
+  .addcat{flex-wrap:wrap}
+  main bdi{overflow-wrap:anywhere}
 }
