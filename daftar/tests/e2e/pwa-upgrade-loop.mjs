@@ -30,11 +30,11 @@ execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days
 const TLS = { key: fs.readFileSync(path.join(certDir, 'k.pem')), cert: fs.readFileSync(path.join(certDir, 'c.pem')) };
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const API = /^\/(rest|auth|storage|functions|anthropic|_test|realtime)\//;
-let webDir = DIRS['5.3.5'], mode = 'same-origin', apiCount = 0;
+let webDir = DIRS['5.3.5'], mode = 'same-origin', apiCount = 0, nudgeCount = 0;
 const APP = 'https://localhost:8443', APIHOST = 'https://localhost:8444';
 const proxy = async (req, res, p) => {
   const chunks = []; for await (const c of req) chunks.push(c);
-  const h = { ...req.headers }; delete h.host; delete h['accept-encoding'];
+  const h = { ...req.headers }; for (const k of ['host', 'accept-encoding', 'connection', 'upgrade', 'keep-alive', 'transfer-encoding']) delete h[k];
   const r = await fetch(UP + req.url, { method: req.method, headers: h, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual' });
   let body = Buffer.from(await r.arrayBuffer());
   if (p === '/config.js') body = Buffer.from(body.toString('utf8').replaceAll(UP, mode === 'same-origin' ? APP : APIHOST));
@@ -44,8 +44,9 @@ const proxy = async (req, res, p) => {
 const app = https.createServer(TLS, async (req, res) => {
   try {
     const p = decodeURIComponent(req.url.split('?')[0]);
-    if (API.test(p)) { apiCount++; return proxy(req, res, p); }
-    if (p === '/config.js') return proxy(req, res, p);
+    if (p === '/sw-nudge.html') nudgeCount++;
+    if (API.test(p)) { apiCount++; return await proxy(req, res, p); }
+    if (p === '/config.js') return await proxy(req, res, p);
     const fp = path.join(webDir, p === '/' ? 'index.html' : p);
     if (!fp.startsWith(webDir) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'content-type': MIME[path.extname(fp)] || 'application/octet-stream', 'cache-control': ['/', '/index.html', '/sw.js'].includes(p) ? 'no-cache' : 'max-age=0' });
@@ -64,13 +65,13 @@ const swState = (p) => p.evaluate(async () => {
 }).catch((e) => ({ error: e.message.slice(0, 80) }));
 const goto = async (p) => { for (let i = 0; i < 3; i++) { try { await p.goto(APP + '/', { waitUntil: 'domcontentloaded', timeout: 20000 }); return; } catch (e) { if (i === 2) throw e; } } };
 
-async function attempt(from, m, n) {
+async function attempt(from, m, n, busy = false) {
   mode = m; webDir = DIRS[from];
   const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'ar', ignoreHTTPSErrors: true });
-  const rec = { from, to: VER, mode: m, n, ok: false, ms: null, states: [], oldReady: false, apiDuringWait: 0, afterReload: null, error: '' };
+  const rec = { from, to: VER, mode: m, n, busy, provoke: !!process.env.PROVOKE, ok: false, ms: null, states: [], oldReady: false, apiDuringWait: 0, afterReload: null, error: '' };
   try {
     let page = await ctx.newPage(); await goto(page);
-    const email = `loop-${m}@test.om`;
+    const email = `loop-${m}-${from}-${n}${busy ? '-busy' : ''}-${Date.now()}@test.om`;
     await page.waitForSelector('#em', { timeout: 20000 }); await page.fill('#em', email); await page.click('button[type=submit]'); await page.fill('#code', '123456');
     await page.waitForSelector('.hero, #wsn', { timeout: 20000 });
     if (await page.$('#wsn')) { await page.fill('#wsn', 'حلقة ' + m); await page.click('#ob button[type=submit]'); await page.waitForSelector('.svc-grid'); await page.click('#svf button[type=submit]'); await page.waitForSelector('.hero'); }
@@ -81,21 +82,35 @@ async function attempt(from, m, n) {
     await page.close();
     // نشر الإصدار الحالي، والمستخدم يفتح التطبيق (التطبيق نفسه يطلب فحص التحديث)
     webDir = DIRNOW;
-    page = await ctx.newPage(); const t0 = Date.now(); const a0 = apiCount;
+    page = await ctx.newPage(); const t0 = Date.now(); const a0 = apiCount, g0 = nudgeCount;
+    // كل فتح للصفحة بعد أول فتح = إعادة فتح من التطبيق نفسه (5.3.6: لما تبقى النسخة الجديدة منتظرة)
+    const navs = []; page.on('framenavigated', (f) => { if (f === page.mainFrame()) navs.push(Date.now() - t0); });
     await goto(page);
+    // PROVOKE=1: نعيد ظروف السبب عمداً: طلبات صغيرة من الصفحة لنفس الموقع كل 20ms في أول 3 ثواني، فيوصل طلب للعامل القديم
+    //   في نفس لحظة إيقافه (هذا اللي يصير طبيعياً أحياناً مع طلبات التطبيق نفسه)
+    if (process.env.PROVOKE) page.evaluate(() => { let i = 0; const t = setInterval(() => { fetch('manifest.webmanifest?p=' + (i++)).catch(() => {}); if (i > 150) clearInterval(t); }, 20); }).catch(() => {});
+    if (busy) {
+      // «عملية جارية»: المستخدم يكتب سؤال في المساعد وما أرسله. التطبيق ما لازم يعيد فتح الصفحة ويضيع اللي كتبه
+      await page.waitForSelector('.askcard', { timeout: 20000 }); await page.click('.askcard'); await page.waitForSelector('#askq');
+      await page.fill('#askq', 'سؤال ما انرسل للحين'); await page.focus('#askq');
+      const n0 = navs.length; let waited = false;
+      for (let t = 0; t < 8000; t += 500) { const s = await swState(page); if (s.waiting) waited = true; await sleep(500); }
+      rec.busy = { waitingSeen: waited, reloadsWhileOpen: navs.length - n0, textKept: (await page.inputValue('#askq').catch(() => '')) === 'سؤال ما انرسل للحين' };
+      await page.fill('#askq', ''); await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    }
     for (let t = 0; t < 30000; t += 500) {
       const s = await swState(page);
       if (rec.states.length === 0 || JSON.stringify(s) !== JSON.stringify(rec.states[rec.states.length - 1].s)) rec.states.push({ t: Date.now() - t0, s });
       if (s.caches && s.caches.length === 1 && s.caches[0] === 'kaydly-' + VER) { rec.ok = true; rec.ms = Date.now() - t0; break; }
       await sleep(500);
     }
-    rec.apiDuringWait = apiCount - a0;
+    rec.apiDuringWait = apiCount - a0; rec.nudges = nudgeCount - g0; rec.waitingSeen = rec.states.some((x) => x.s && x.s.waiting); rec.appReloads = Math.max(0, navs.length - 1);
     if (!rec.ok) { await goto(page); await sleep(3000); const s = await swState(page); rec.afterReload = s; }
   } catch (e) { rec.error = e.message.split('\n')[0].slice(0, 200); }
   await ctx.close();
   fs.appendFileSync(OUT + '/pwa-attempts.jsonl', JSON.stringify(rec) + '\n');
   const last = rec.states.length ? rec.states[rec.states.length - 1].s : {};
-  console.log(`${rec.ok ? 'ok  ' : 'FAIL'} ${from} -> ${VER} [${m}] #${n}: ${rec.ok ? rec.ms + 'ms' : 'no switch in 30s; last ' + JSON.stringify(last)} api=${rec.apiDuringWait}${rec.error ? ' err=' + rec.error : ''}`);
+  console.log(`${rec.ok ? 'ok  ' : 'FAIL'} ${from} -> ${VER} [${m}${busy ? ' busy' : ''}] #${n}: ${rec.ok ? rec.ms + 'ms' : 'no switch in 30s; last ' + JSON.stringify(last)} api=${rec.apiDuringWait} appReloads=${rec.appReloads} waitingSeen=${rec.waitingSeen} nudges=${rec.nudges}${rec.busy ? ' busy=' + JSON.stringify(rec.busy) : ''}${rec.error ? ' err=' + rec.error : ''}`);
   return rec;
 }
 
@@ -104,12 +119,17 @@ const plan = (process.env.PLAN || '5.3.5:10,5.3.4:3,5.3.3:3,5.2.0:3').split(',')
 const modes = (process.env.MODES || 'same-origin,cross-origin').split(',');
 const all = [];
 for (const m of modes) for (const [from, times] of plan) for (let i = 1; i <= +times; i++) all.push(await attempt(from, m, i));
-const rows = [['From', 'To', 'Mode', 'Attempt', 'Old version ready', 'Switched in 30s', 'Time ms', 'API requests while waiting', 'Last SW state', 'After one reload', 'Error']]
-  .concat(all.map((r) => [r.from, r.to, r.mode, r.n, r.oldReady, r.ok, r.ms ?? '', r.apiDuringWait, JSON.stringify(r.states.length ? r.states[r.states.length - 1].s : {}), r.afterReload ? JSON.stringify(r.afterReload.caches) : '', r.error]));
+// عملية جارية وقت التحديث (نافذة الرفع مفتوحة)، 5.3.5 ← الحالي
+for (const m of modes) for (let i = 1; i <= +(process.env.BUSY ?? 4); i++) all.push(await attempt('5.3.5', m, i, true));
+const rows = [['From', 'To', 'Mode', 'Attempt', 'Old version ready', 'Switched in 30s', 'Time ms', 'API requests while waiting', 'Last SW state', 'After one reload', 'Reloads by the app', 'Waiting state seen', 'Nudge page requests', 'Provoked', 'Busy check', 'Error']]
+  .concat(all.map((r) => [r.from, r.to, r.mode, r.n, r.oldReady, r.ok, r.ms ?? '', r.apiDuringWait, JSON.stringify(r.states.length ? r.states[r.states.length - 1].s : {}), r.afterReload ? JSON.stringify(r.afterReload.caches) : '', r.appReloads, r.waitingSeen, r.nudges, r.provoke, r.busy ? JSON.stringify(r.busy) : '', r.error]));
 fs.writeFileSync(OUT + '/pwa-attempts.csv', '\ufeff' + rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n'));
 const sum = {};
-for (const r of all) { const k = `${r.from}->${r.to} ${r.mode}`; sum[k] = sum[k] || { ok: 0, fail: 0, ms: [] }; if (r.ok) { sum[k].ok++; sum[k].ms.push(r.ms); } else sum[k].fail++; }
+for (const r of all) { const k = `${r.from}->${r.to} ${r.mode}${r.busy ? ' busy' : ''}`; sum[k] = sum[k] || { ok: 0, fail: 0, ms: [] }; if (r.ok) { sum[k].ok++; sum[k].ms.push(r.ms); } else sum[k].fail++; }
 for (const [k, v] of Object.entries(sum)) { v.ms.sort((a, b) => a - b); console.log(`SUMMARY ${k}: ${v.ok}/${v.ok + v.fail} switched; median ${v.ms[Math.floor(v.ms.length / 2)] ?? '-'}ms max ${v.ms[v.ms.length - 1] ?? '-'}ms`); }
 await browser.close(); app.close(); api.close();
-console.log('PWA_LOOP_DONE');
-process.exit(0);
+const bad = all.filter((r) => !r.ok || (r.busy && (r.busy.reloadsWhileOpen > 0 || !r.busy.textKept))).length;
+const busyHit = all.filter((r) => r.busy && r.busy.waitingSeen).length;
+console.log(`BUSY: ${all.filter((r) => r.busy).length} attempts, waiting state seen while unsent text was in the box in ${busyHit}, reloads while typing: ${all.filter((r) => r.busy).reduce((a, r) => a + (r.busy.reloadsWhileOpen || 0), 0)}`);
+console.log(bad ? `PWA_LOOP_FAILED ${bad}` : 'PWA_LOOP_PASSED');
+process.exit(bad ? 1 : 0);

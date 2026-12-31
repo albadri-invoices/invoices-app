@@ -302,13 +302,31 @@ function closeSheet() { const el = $('#sheet'); if (el) { el.remove(); if (el._o
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 /* ================= البداية والدخول ================= */
+// 5.3.6 (P0.6-13، سبب N12): النسخة الجديدة تتثبت وتطلب skipWaiting، بس Chrome أحياناً يرجّع يشغّل عامل الخدمة القديم
+//   لطلب وصل من الصفحة في نفس لحظة إيقافه، فتبقى الجديدة «waiting» لين تنفتح صفحة من جديد (انقاس: تبقى أكثر من 90 ثانية).
+//   وإعادة فتح الصفحة نفسها في هاللحظة ممكن تعلق (انقاس في Chromium: الطلب ما يرجع لدقيقتين). فما نعيد فتح الصفحة:
+//   نفتح صفحة صغيرة فاضية (sw-nudge.html، بدون أي سكربت) داخل إطار مخفي. فتحها يخلي المتصفح يكمل تبديل النسخة،
+//   والصفحة اللي يشتغل عليها المستخدم ما تتغير ولا يضيع منها شي (الصفحة الحالية أصلاً من الشبكة بالنسخة الجديدة).
+//   مرة كل 20 ثانية بالكثير، وبس إذا فيه نسخة منتظرة أكثر من 3 ثواني
+function swWatch(r) {
+  let since = 0, last = 0;
+  setInterval(() => {
+    if (!r.waiting || !navigator.serviceWorker.controller) { since = 0; return; }
+    if (!since) since = Date.now();
+    if (Date.now() - since < 3000 || Date.now() - last < 20000) return;
+    last = Date.now();
+    const f = document.createElement('iframe');
+    f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.src = 'sw-nudge.html?t=' + last;
+    document.body.appendChild(f); setTimeout(() => f.remove(), 15000);
+  }, 1000);
+}
 async function boot() {
   const sv = location.hash.match(/^#(upload|ask)$/);
   if (sv) { S.startView = sv[1]; history.replaceState(null, '', location.pathname); }
   const j = location.hash.match(/join=([a-f0-9]{32})/i);
   if (j) { lsSet('join', j[1]); history.replaceState(null, '', location.pathname); }
   if (!sb) return renderSetup();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(r => { S.swReg = r; r.update().catch(() => {}); }).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(r => { S.swReg = r; r.update().catch(() => {}); swWatch(r); }).catch(() => {});
   window.addEventListener('online', () => { S.online = true; if (S.swReg) S.swReg.update().catch(() => {}); renderTop(); reload(); if (myQ().some(q => q.st === 'wait')) runQueue(); });
   window.addEventListener('offline', () => { S.online = false; renderTop(); });
   // رابط الدخول من البريد: يدعم الشكلين (#access_token أو ?code / ?token_hash)
