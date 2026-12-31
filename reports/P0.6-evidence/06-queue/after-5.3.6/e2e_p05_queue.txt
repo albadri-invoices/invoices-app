@@ -1,0 +1,21 @@
+ok   owner with two workspaces
+ok   1a QuotaExceededError while saving into the new queue: the old copy is NOT deleted (still there: true)
+ok   1b after storage frees up: uploaded once, same docId, as its owner, one read charged (1 docs, +1 reads)
+ok   2 new queue database fails to open: old copy kept, later uploaded once (1)
+ok   3 reading the old queue fails: nothing deleted, later uploaded once (1)
+ok   4 verifying the new copy fails: old copy kept until verified, uploaded once (1)
+ok   5 source delete fails: uploaded once, charged once across reloads, old copy removed later (1 docs, +1 reads)
+ok   6 page closed mid-migration (after save, before source delete): no loss, uploaded once (1)
+ok   7/8 two tabs migrating at once, then three more reloads: one document only (1)
+ok   9a same original chosen in ANOTHER workspace: saved there with a new id, the quarantined item (workspace A) is kept (1, same id: false)
+ok   10 "delete old pending files" removes only this workspace's quarantined files, not the whole device (A gone: true, B kept: true)
+ok   11a switching workspace hides the previous workspace's pending file names/thumbnails (in A: true, in B: false)
+ok   11b thumbnails of the previous workspace are released (object URLs made 1, freed 1)
+ok   12 a late assistant answer after switching workspace is ignored (no chat change, no read counted on the new workspace)
+ok   13 sign-out clears the screen immediately while the server call hangs (138 ms)
+ok   14 server refuses the workspace list (403/42501): saved workspaces are NOT opened as if offline
+ok   15 membership check failed (network) while documents loaded: offline-validity time is NOT refreshed (10d)
+ok   16 membership refused by the server: the pending queue is not restored and nothing is uploaded (uploads 0, shown false)
+ok   no page errors: 
+
+19 passed, 0 failed

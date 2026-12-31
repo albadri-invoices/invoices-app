@@ -1,0 +1,4 @@
+objects docs_delete DELETE ((bucket_id = 'docs'::text) AND storage_doc_ok(name, owner) AND (has_perm(path_ws(name), 'delete'::text) OR ((owner = auth.uid()) AND storage_doc_unused(name)))) 
+objects docs_read SELECT ((bucket_id = 'docs'::text) AND storage_doc_ok(name, owner)) 
+objects docs_update UPDATE ((bucket_id = 'docs'::text) AND can_edit(path_ws(name)) AND storage_doc_ok(name, owner)) ((bucket_id = 'docs'::text) AND can_edit(path_ws(name)) AND storage_doc_ok(name, owner))
+objects docs_write INSERT  ((bucket_id = 'docs'::text) AND can_edit(path_ws(name)) AND storage_doc_ok(name, auth.uid()))

@@ -1,0 +1,153 @@
+psql:supabase/migrations/20261209000001_init.sql:4: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:supabase/migrations/20261213000001_v42.sql:118: NOTICE:  policy "cat_select" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:120: NOTICE:  policy "cat_insert" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:122: NOTICE:  policy "cat_update" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:124: NOTICE:  policy "cat_delete" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:200: NOTICE:  trigger "documents_zcategory" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:222: NOTICE:  policy "act_select" for relation "public.activity" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:256: NOTICE:  trigger "documents_activity" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:267: NOTICE:  trigger "properties_activity" for relation "public.properties" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:269: NOTICE:  trigger "units_activity" for relation "public.units" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:306: NOTICE:  policy "wa_select_owner" for relation "public.wa_links" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:308: NOTICE:  policy "wa_delete_owner" for relation "public.wa_links" does not exist, skipping
+ok - قاعدة 5.2 جاهزة
+ok - بيانات 5.2: 2924 مستند
+ok - بصمة قبل التحديث: بيانات d8af79e0fa9bd85256ea21fe7965ff6c · مفاتيح 945f47e7070d8a16acb58fdd95b2991f
+ok - الصلاحيات بعد 5.2: صاحب المساحة يشوف 1462/1462 ويقدر يضيف، والمساحة الثانية تشوف 0
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: documents
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
+ok - نسخة احتياطية قبل التحديث (1.5M) وقتها 2026-12-31T07:43:30.338465Z
+psql:supabase/migrations/20261226000001_v53.sql:25: NOTICE:  constraint "documents_pay_role_check" of relation "documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:485: NOTICE:  policy "cc_select" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:488: NOTICE:  policy "cc_insert" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:559: NOTICE:  trigger "documents_zzredact" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:651: NOTICE:  trigger "currency_checks_before" for relation "public.currency_checks" does not exist, skipping
+NOTICE:  table "snap_534" does not exist, skipping
+NOTICE:  table "keys_534" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+ok - ترقية 5.3.4 ← 5.3.5: 480 مستند تغيّر فيه نص الربط القديم بس (يكشف مستأجر/عقد لموظف خدمة ثانية) إلى نص عام، والأصل محفوظ (480 سطر في v535_link_backup)؛ ولا مستند انحذف أو انضاف
+ok - ترقية 5.3.4 ← 5.3.5: كل الأعمدة (المبلغ، المدفوع، المتبقي، التقريب، الصافي، الضريبة، العملة وتأكيدها، المراجعة وأسبابها، دور الدفع، المرجع المسبق، تاريخ الإنشاء الأصلي، الربط ونصوصه، التصنيف، الملف وبصمته) ومفاتيح التكرار بدون أي تغيير
+ok - التحديث ما غيّر ولا مستند (نفس البصمة)
+ok - تقرير إعادة بناء المفاتيح سجّل التعارضين المتعمدين بدون ما يوقف التحديث: removed_keys inv0:200 ; removed_keys inv:1204 ; inv2_keys 1202
+ok - مفاتيح 5.3 انبنت (1202 مفتاح)
+ok - جدول الإيجار نفسه قبل وبعد (بيانات بنفس العملة وبدون إلغاء)
+ok - الصلاحيات بعد تطبيق 5.3: صاحب المساحة يشوف 1462/1462 ويقدر يضيف، والمساحة الثانية تشوف 0
+ok - انكتبت بيانات 5.3: فاتورتين NEW-500 من موردين مختلفين (مقبولة في 5.3)، مرتجع، وعملة غير مؤكدة
+NOTICE:  schema "mt" already exists, skipping
+NOTICE:  table "snap_c1" does not exist, skipping
+NOTICE:  table "keys_c1" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:6: NOTICE:  trigger "documents_relink" for relation "public.documents" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:7: NOTICE:  trigger "documents_subtype" for relation "public.documents" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:15: NOTICE:  function public.dup_amount_prev(uuid,uuid,pg_catalog.numeric,date,timestamptz,text) does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:18: NOTICE:  function public.documents_relink() does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:19: NOTICE:  function public.documents_subtype() does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:235: NOTICE:  policy "v53_limited_52_read" for relation "public.v53_limited_52" does not exist, skipping
+ok - التراجع اشتغل بدور مالك الجداول بدون superuser (postgres)، و DISABLE TRIGGER USER مسموح للمالك
+ok - التراجع ما حذف ولا غيّر أي مبلغ أو حقل (2928، منها 4 انكتبت في 5.3)
+ok - تقارير 5.2 محمية: المرتجع والعملة غير المؤكدة معلّمة «تحتاج مراجعة» بسبب واضح، وطالعة من دفتر 5.2، والمستندات القديمة ما تأثرت (limited_52: credit_note ; limited_52: unconfirmed_currency ; limited_52_total)
+ok - مفاتيح التكرار للمستندات القديمة رجعت مثل 5.2 بالضبط
+ok - التعارض موثق في v53_rollback_report: فاتورة «مورد الجنوب» محفوظة بدون مفتاح 5.2 (keys_52_rebuilt=1407 ; conflicts=1 ; documents_total=2928 ; limited_52: credit_note=reviewed=false ; limited_52: unconfirmed_currency=reviewed=false ; limited_52_total=2)
+ok - تقرير التراجع مقفول عن المستخدمين
+ok - سلوك 5.2 رجع (نفس الرقم والمبلغ من مورد ثاني ينرفض مثل قبل)
+ok - بعد التراجع: موظف الكهرباء يرفع صورة مكررة لفاتورة محجوبة عنه → رفض «مكرر» برسالة عامة، بدون رقمها (MT-SECRET-77) ولا مبلغها ولا معرّفها (DETAIL)
+ok - المالك (يشوف المستند) يوصله رد 5.2 الكامل مثل قبل (التطبيق يفتح المستند الموجود من DETAIL)
+ok - قائمة «تقارير 5.2 محدودة»: الموظف المحدود ما يشوف سطور مستندات محجوبة عنه (0)، والمالك يشوفها (2)
+ok - الصلاحيات بعد التراجع: صاحب المساحة يشوف 1466/1466 ويقدر يضيف، والمساحة الثانية تشوف 0
+ok - دفتر 5.2 بعد التراجع 1 يشتغل بصلاحية المستخدم: المالك 1424 (من غير المحدود: NEW-CN,NEW-UNC)، الموظف المحدود 480 (كهرباء وماء بس)، المساحة الثانية 0
+ok - تقارير 5.2 اللي يقراها تطبيقه (التنبيهات، جدول الإيجار، ملخص المساحات، المستندات) تشتغل للمالك والموظف بعد التراجع 1
+ok - التقارير الإدارية (v53_rollback_report و v53_key_report) مقفولة عن المالك والموظف والمساحة الثانية، وقائمة المحدود يشوفها عضو المساحة بس
+ok - حالة المشغلات رجعت مثل ما كانت: documents_activity موقف مثل قبل، والباقي شغال (documents_activity=D,documents_after=O,documents_before=O,documents_keys=O,documents_zcategory=O,documents_zzredact=O)
+ok - تعديل الفاتورة المتعارضة على 5.2 ينرفض «مكرر» وما يتغير فيها شي (موثق في التقرير)
+ok - المستخدم راجع مستند معلّم وهو على 5.2 (NEW-UNC)
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "net_amount" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "balance_due" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "due_date" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "doc_subtype" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "currency_confirmed" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "rounding_amount" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "prepaid_ref" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "pay_role" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "orig_created_at" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:101: NOTICE:  relation "v53_key_report" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:483: NOTICE:  relation "currency_checks" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:531: NOTICE:  column "cycle" of relation "v53_rollback_report" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:595: NOTICE:  relation "documents_image_path_idx" already exists, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:62: NOTICE:  relation "v535_link_backup" already exists, skipping
+ok - دورة 5.3.5 ← 5.2 ← 5.3.5 (1): كل الأعمدة المالية والربط والملف ومفاتيح التكرار مطابقة، والفرق الوحيد مراجعة NEW-UNC اللي سويناها على 5.2
+ok - إعادة الترقية شالت علامة 5.2 ورجّعت البيانات بنفس البصمة، ومراجعة المستخدم على 5.2 انحفظت
+ok - بعد إعادة الترقية الفاتورة المتعارضة تنعدل عادي (5.3 يفرّق بين الموردين)
+ok - إعادة الترقية: البيانات نفسها، والفاتورتين لهم مفاتيح 5.3 بدون تعارض، والعملة غير المؤكدة باقية
+ok - الصلاحيات بعد إعادة الترقية: صاحب المساحة يشوف 1466/1466 ويقدر يضيف، والمساحة الثانية تشوف 0
+ok - بعد إعادة الترقية المشغل الموقف باقي موقف
+NOTICE:  schema "mt" already exists, skipping
+NOTICE:  table "snap_c2" does not exist, skipping
+NOTICE:  table "keys_c2" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:6: NOTICE:  trigger "documents_relink" for relation "public.documents" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:7: NOTICE:  trigger "documents_subtype" for relation "public.documents" does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:15: NOTICE:  function public.dup_amount_prev(uuid,uuid,pg_catalog.numeric,date,timestamptz,text) does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:18: NOTICE:  function public.documents_relink() does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:19: NOTICE:  function public.documents_subtype() does not exist, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:155: NOTICE:  relation "v53_rollback_report" already exists, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:157: NOTICE:  column "cycle" of relation "v53_rollback_report" already exists, skipping
+psql:supabase/rollback/20261226000001_v53_down.sql:231: NOTICE:  relation "v53_limited_52" already exists, skipping
+ok - دفتر 5.2 بعد التراجع 2 يشتغل بصلاحية المستخدم: المالك 1425 (من غير المحدود: NEW-CN)، الموظف المحدود 480 (كهرباء وماء بس)، المساحة الثانية 0
+ok - تقارير 5.2 اللي يقراها تطبيقه (التنبيهات، جدول الإيجار، ملخص المساحات، المستندات) تشتغل للمالك والموظف بعد التراجع 2
+ok - التقارير الإدارية (v53_rollback_report و v53_key_report) مقفولة عن المالك والموظف والمساحة الثانية، وقائمة المحدود يشوفها عضو المساحة بس
+ok - الدورة 2: المرتجع بس محدود، والفاتورة اللي تأكدت عملتها بين الدورتين رجعت لدفتر 5.2 بدون علامة
+ok - تقرير منفصل لكل دورة — الدورة 1: conflicts=1 ; documents_total=2928 ; keys_52_rebuilt=1407 ; limited_52_total=2 — الدورة 2: conflicts=1 ; documents_total=2928 ; keys_52_rebuilt=1407 ; limited_52_total=1
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "net_amount" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "balance_due" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "due_date" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "doc_subtype" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "currency_confirmed" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "rounding_amount" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "prepaid_ref" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "pay_role" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:19: NOTICE:  column "orig_created_at" of relation "documents" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:101: NOTICE:  relation "v53_key_report" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:483: NOTICE:  relation "currency_checks" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:531: NOTICE:  column "cycle" of relation "v53_rollback_report" already exists, skipping
+psql:supabase/migrations/20261226000001_v53.sql:595: NOTICE:  relation "documents_image_path_idx" already exists, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:62: NOTICE:  relation "v535_link_backup" already exists, skipping
+  فروق الدورة 2 (متوقعة من تعديلات بين الدورتين): لا شي
+ok - إعادة الترقية الثانية: كل حقل في كل مستند (الروابط، الأصول، العملة، المراجعة وأسبابها) ومفاتيح التكرار بنفس البصمة قبل الدورة 2 بالضبط
+ok - الاسترجاع المرفوض ما كتب ولا سطر: المستند المحذوف ما رجع، والعضو والعقار والأصل المتغيّر بعد النسخة باقين على الأحدث (القاعدة مو نظيفة (5 مستند أحدث من النسخة، 3011 سطر في activity، 3685 سطر في doc_keys، 2927 سطر في documents، 3 سطر في members، 2 سطر في properties، 2 سطر في rate_hits، 80 سطر في units، 480 سطر في v535_link_backup، 2 سطر في workspaces). ما نسترجع نسخة 2026-12-31 07:43:30.338465+00 فوق بيانات موجودة؛ استرجع في قاعدة جديدة نظيفة وانقل يدوياً اللي تحتاجه.
+CONTEXT:  PL/pgSQL function inline_code_block line 28 at RAISE)
+ok - نسخة بترويسة pg_dump صحيحة بس فيها أمر نظام وحذف جدول: انرفضت قبل أي تنفيذ (DUMP_REJECTED سطر 26: أمر مو مسموح في نسخة بيانات: "\\! touch /tmp/claude-0/pwned-15357" | سطر 27: أمر مو مسموح في نسخة بيانات: "DROP TABLE public.units;")
+ok - النسخة المقصوصة والنسخة اللي بصمتها ما تطابق ملف البصمة: انرفضت بدون كتابة
+ok - الحارس يفحص كل جداول التطبيق: سطر واحد في جدول الخدمات يرفض الاسترجاع (القاعدة مو نظيفة (1 سطر في categories). ما نسترجع نسخة 2026-12-31 07:43:30.338465+00 فوق بيانات موجودة؛ استرجع في قاعدة جديدة نظيفة وانقل يدوياً اللي تحتاجه.
+CONTEXT:  PL/pgSQL function inline_code_block line 28 at RAISE)
+ok - الاسترجاع بدور مالك الجداول بدون superuser: ينرفض بسبب واضح وبدون كتابة (ما ندّعي إنه يشتغل على Supabase المستضاف)
+ok - فشل في نص الاسترجاع (مستند مكرر بعد ما انكتبت المساحات والعقارات والوحدات): المعاملة كلها انلغت، صفر سطور (duplicate key value violates unique constraint )
+ok - وقت الاسترجاع الجداول مقفولة: كتابة من جلسة ثانية انمنعت (ERROR:  canceling statement due to lock timeout
+LINE 1: update public.workspaces set name = name
+               ^)
+ok - استرجاع نسخة 5.2 في قاعدة نظيفة: 2924 مستند ومفاتيحها بنفس البصمة
+psql:supabase/migrations/20261226000001_v53.sql:25: NOTICE:  constraint "documents_pay_role_check" of relation "documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:485: NOTICE:  policy "cc_select" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:488: NOTICE:  policy "cc_insert" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:559: NOTICE:  trigger "documents_zzredact" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:651: NOTICE:  trigger "currency_checks_before" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+ok - ترقية النسخة المسترجعة: 1202 مفتاح inv2 (نفس الترقية الأولى) والتعارضين نفسهم موثقين
+ok - عزل المساحات سليم في القاعدة المسترجعة
+NOTICE:  drop cascades to 6 other objects
+DETAIL:  drop cascades to table mt.snap_534
+drop cascades to table mt.keys_534
+drop cascades to table mt.snap_c1
+drop cascades to table mt.keys_c1
+drop cascades to table mt.snap_c2
+drop cascades to table mt.keys_c2
+MIGRATION_TEST_PASSED

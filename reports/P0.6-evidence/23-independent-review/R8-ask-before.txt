@@ -1,0 +1,49 @@
+running 3 tests from ./ask_p06_test.ts
+بدون فلتر اتجاه: دخل 180 ومصروف 70 ما ينجمعون في رقم واحد ... FAILED (78ms)
+مستند معلوماتي (none) ما يدخل المجموع ... FAILED (633µs)
+فلتر مصروف: المجموع للمصاريف بس، والمجموعات ما تخلط ... ok (184µs)
+
+ ERRORS 
+
+بدون فلتر اتجاه: دخل 180 ومصروف 70 ما ينجمعون في رقم واحد => ./ask_p06_test.ts:6:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   {
+-     OMR: 250,
+-   }
++   {}
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p06_test.ts:8:3
+
+مستند معلوماتي (none) ما يدخل المجموع => ./ask_p06_test.ts:12:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+    {
+-     OMR: 570,
++     OMR: 70,
+    }
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/ask_p06_test.ts:14:3
+
+ FAILURES 
+
+بدون فلتر اتجاه: دخل 180 ومصروف 70 ما ينجمعون في رقم واحد => ./ask_p06_test.ts:6:6
+مستند معلوماتي (none) ما يدخل المجموع => ./ask_p06_test.ts:12:6
+
+FAILED | 1 passed | 2 failed (79ms)
+
+error: Test failed

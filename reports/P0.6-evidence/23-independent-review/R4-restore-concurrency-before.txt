@@ -1,0 +1,8 @@
+NOTE cleanup exit=0:  
+NOTE insert exit=0: 
+ok - التنظيف نجح
+FAIL - الإضافة اللي وصلت وقت التنظيف انرفضت (ما انحفظت بعده)
+FAIL - ما بقى أي مستند من العملية بعد التنظيف (العدد=1)
+ok - حالة العملية discarding (discarding)
+RESTORE_CONCURRENCY ok=2 fail=2
+RESTORE_CONCURRENCY_FAILED

@@ -1,0 +1,148 @@
+ok   owner         read invoice               expected=yes actual=yes  HTTP 200 rows=2
+ok   owner         read electricity bill      expected=yes actual=yes  HTTP 200
+ok   owner         read invoice details+activity expected=yes actual=yes  doc HTTP 200 n=1; activity HTTP 200 n=1
+ok   owner         update invoice             expected=yes actual=yes  HTTP 200 [{"id":"0dfebe55-6aaa-48d0-b461-33ab06e0c686","workspace_id":"454fc6eb-0fac-4065
+ok   owner         delete document            expected=yes actual=yes  HTTP 200 [{"id":"c34f2326-0771-4360-8142-12b1ad2553a8","workspace_id":"454fc6eb-0fac-4065
+ok   owner         search hidden supplier     expected=found actual=found  HTTP 200 n=1
+ok   owner         export ledger: invoice row expected=yes actual=yes  HTTP 200 rows=10
+ok   owner         export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   owner         link receipt to invoice    expected=yes actual=yes  HTTP 200 [{"id":"4aaf74b8-745a-48cf-89ed-f9b77a0cc780","workspace_id":"454fc6eb-0fac-4065
+ok   owner         aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   owner         aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=9
+ok   owner         assistant: invoice reaches AI expected=yes actual=yes  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["bd9220fa-7e
+ok   owner         download invoice original  expected=bytes match actual=bytes match  HTTP 200 54B
+ok   owner         download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   owner         signed URL for invoice     expected=works actual=works  sign HTTP 200
+ok   owner         signed URL after expiry (2s) expected=rejected actual=rejected  HTTP 400
+ok   manager       read invoice               expected=yes actual=yes  HTTP 200 rows=2
+ok   manager       read electricity bill      expected=yes actual=yes  HTTP 200
+ok   manager       read invoice details+activity expected=yes actual=yes  doc HTTP 200 n=1; activity HTTP 200 n=2
+ok   manager       update invoice             expected=yes actual=yes  HTTP 200 [{"id":"0dfebe55-6aaa-48d0-b461-33ab06e0c686","workspace_id":"454fc6eb-0fac-4065
+ok   manager       delete document            expected=yes actual=yes  HTTP 200 [{"id":"afb16b91-2fba-4730-943c-89fd1a9da0e8","workspace_id":"454fc6eb-0fac-4065
+ok   manager       search hidden supplier     expected=found actual=found  HTTP 200 n=1
+ok   manager       export ledger: invoice row expected=yes actual=yes  HTTP 200 rows=9
+ok   manager       export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   manager       link receipt to invoice    expected=yes actual=yes  HTTP 200 [{"id":"e52a8c5b-c5aa-4af2-b237-6f99a00f4bc1","workspace_id":"454fc6eb-0fac-4065
+ok   manager       aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   manager       aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=8
+ok   manager       assistant: invoice reaches AI expected=yes actual=yes  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["bd9220fa-7e
+ok   manager       download invoice original  expected=bytes match actual=bytes match  HTTP 200 54B
+ok   manager       download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   manager       signed URL for invoice     expected=works actual=works  sign HTTP 200
+ok   manager       signed URL after expiry (2s) expected=rejected actual=rejected  HTTP 400
+ok   staff_full    read invoice               expected=yes actual=yes  HTTP 200 rows=2
+ok   staff_full    read electricity bill      expected=yes actual=yes  HTTP 200
+ok   staff_full    read invoice details+activity expected=yes actual=yes  doc HTTP 200 n=1; activity HTTP 200 n=3
+ok   staff_full    update invoice             expected=yes actual=yes  HTTP 200 [{"id":"0dfebe55-6aaa-48d0-b461-33ab06e0c686","workspace_id":"454fc6eb-0fac-4065
+ok   staff_full    delete document            expected=no actual=no  HTTP 200 []
+ok   staff_full    search hidden supplier     expected=found actual=found  HTTP 200 n=1
+ok   staff_full    export ledger: invoice row expected=yes actual=yes  HTTP 200 rows=9
+ok   staff_full    export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   staff_full    link receipt to invoice    expected=yes actual=yes  HTTP 200 [{"id":"78f0afc2-94c6-4562-ac65-bfd6e50e6bf9","workspace_id":"454fc6eb-0fac-4065
+ok   staff_full    aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   staff_full    aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=7
+ok   staff_full    assistant: invoice reaches AI expected=yes actual=yes  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["bd9220fa-7e
+ok   staff_full    download invoice original  expected=bytes match actual=bytes match  HTTP 200 54B
+ok   staff_full    download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   staff_full    signed URL for invoice     expected=works actual=works  sign HTTP 200
+ok   staff_full    signed URL after expiry (2s) expected=rejected actual=rejected  HTTP 400
+ok   staff_limited read invoice               expected=no actual=no  HTTP 200 rows=1
+ok   staff_limited read electricity bill      expected=yes actual=yes  HTTP 200
+ok   staff_limited read invoice details+activity expected=no actual=no  doc HTTP 200 n=0; activity HTTP 200 n=0
+ok   staff_limited update invoice             expected=no actual=no  HTTP 200 []
+ok   staff_limited delete document            expected=no actual=no  HTTP 200 []
+ok   staff_limited search hidden supplier     expected=none actual=none  HTTP 200 n=0
+ok   staff_limited export ledger: invoice row expected=no actual=no  HTTP 200 rows=1
+ok   staff_limited export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   staff_limited link receipt to invoice    expected=no actual=no  HTTP 200 []
+ok   staff_limited aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   staff_limited aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=0
+ok   staff_limited assistant: invoice reaches AI expected=no actual=no  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["d70f86d7-7b
+ok   staff_limited download invoice original  expected=denied actual=denied  HTTP 400 69B
+ok   staff_limited download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   staff_limited signed URL for invoice     expected=none actual=none  sign HTTP 400
+ok   accountant    read invoice               expected=yes actual=yes  HTTP 200 rows=2
+ok   accountant    read electricity bill      expected=yes actual=yes  HTTP 200
+ok   accountant    read invoice details+activity expected=yes actual=yes  doc HTTP 200 n=1; activity HTTP 200 n=4
+ok   accountant    update invoice             expected=no actual=no  HTTP 200 []
+ok   accountant    delete document            expected=no actual=no  HTTP 200 []
+ok   accountant    search hidden supplier     expected=found actual=found  HTTP 200 n=1
+ok   accountant    export ledger: invoice row expected=yes actual=yes  HTTP 200 rows=9
+ok   accountant    export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   accountant    link receipt to invoice    expected=no actual=no  HTTP 200 []
+ok   accountant    aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   accountant    aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=7
+ok   accountant    assistant: invoice reaches AI expected=yes actual=yes  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["bd9220fa-7e
+ok   accountant    download invoice original  expected=bytes match actual=bytes match  HTTP 200 54B
+ok   accountant    download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   accountant    signed URL for invoice     expected=works actual=works  sign HTTP 200
+ok   accountant    signed URL after expiry (2s) expected=rejected actual=rejected  HTTP 400
+ok   viewer        read invoice               expected=yes actual=yes  HTTP 200 rows=2
+ok   viewer        read electricity bill      expected=yes actual=yes  HTTP 200
+ok   viewer        read invoice details+activity expected=yes actual=yes  doc HTTP 200 n=1; activity HTTP 200 n=4
+ok   viewer        update invoice             expected=no actual=no  HTTP 200 []
+ok   viewer        delete document            expected=no actual=no  HTTP 200 []
+ok   viewer        search hidden supplier     expected=found actual=found  HTTP 200 n=1
+ok   viewer        export ledger: invoice row expected=yes actual=yes  HTTP 200 rows=9
+ok   viewer        export ledger: electricity row expected=yes actual=yes  HTTP 200
+ok   viewer        link receipt to invoice    expected=no actual=no  HTTP 200 []
+ok   viewer        aggregate: workspace summary expected=yes actual=yes  HTTP 200
+ok   viewer        aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=7
+ok   viewer        assistant: invoice reaches AI expected=yes actual=yes  HTTP 200 ai_requests=2 {"answer":"جواب اختبار","complete":true,"refs":["bd9220fa-7e
+ok   viewer        download invoice original  expected=bytes match actual=bytes match  HTTP 200 54B
+ok   viewer        download electricity original expected=bytes match actual=bytes match  HTTP 200
+ok   viewer        signed URL for invoice     expected=works actual=works  sign HTTP 200
+ok   viewer        signed URL after expiry (2s) expected=rejected actual=rejected  HTTP 400
+ok   removed       read invoice               expected=no actual=no  HTTP 200 rows=0
+ok   removed       read electricity bill      expected=no actual=no  HTTP 200
+ok   removed       read invoice details+activity expected=no actual=no  doc HTTP 200 n=0; activity HTTP 200 n=0
+ok   removed       update invoice             expected=no actual=no  HTTP 200 []
+ok   removed       delete document            expected=no actual=no  HTTP 200 []
+ok   removed       search hidden supplier     expected=none actual=none  HTTP 200 n=0
+ok   removed       export ledger: invoice row expected=no actual=no  HTTP 200 rows=0
+ok   removed       export ledger: electricity row expected=no actual=no  HTTP 200
+ok   removed       link receipt to invoice    expected=no actual=no  HTTP 200 []
+ok   removed       aggregate: workspace summary expected=no actual=no  HTTP 200
+ok   removed       aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=0
+ok   removed       assistant: invoice reaches AI expected=no actual=no  HTTP 403 ai_requests=0 {"error":"ما عندك صلاحية في هذي المساحة"}
+ok   removed       download invoice original  expected=denied actual=denied  HTTP 400 69B
+ok   removed       download electricity original expected=denied actual=denied  HTTP 400
+ok   removed       signed URL for invoice     expected=none actual=none  sign HTTP 400
+ok   other_ws      read invoice               expected=no actual=no  HTTP 200 rows=0
+ok   other_ws      read electricity bill      expected=no actual=no  HTTP 200
+ok   other_ws      read invoice details+activity expected=no actual=no  doc HTTP 200 n=0; activity HTTP 200 n=0
+ok   other_ws      update invoice             expected=no actual=no  HTTP 200 []
+ok   other_ws      delete document            expected=no actual=no  HTTP 200 []
+ok   other_ws      search hidden supplier     expected=none actual=none  HTTP 200 n=0
+ok   other_ws      export ledger: invoice row expected=no actual=no  HTTP 200 rows=0
+ok   other_ws      export ledger: electricity row expected=no actual=no  HTTP 200
+ok   other_ws      link receipt to invoice    expected=no actual=no  HTTP 200 []
+ok   other_ws      aggregate: workspace summary expected=no actual=no  HTTP 200
+ok   other_ws      aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=0
+ok   other_ws      assistant: invoice reaches AI expected=no actual=no  HTTP 403 ai_requests=0 {"error":"ما عندك صلاحية في هذي المساحة"}
+ok   other_ws      download invoice original  expected=denied actual=denied  HTTP 400 69B
+ok   other_ws      download electricity original expected=denied actual=denied  HTTP 400
+ok   other_ws      signed URL for invoice     expected=none actual=none  sign HTTP 400
+ok   anon          read invoice               expected=no actual=no  HTTP 200 rows=0
+ok   anon          read electricity bill      expected=no actual=no  HTTP 200
+ok   anon          read invoice details+activity expected=no actual=no  doc HTTP 200 n=0; activity HTTP 200 n=0
+ok   anon          update invoice             expected=no actual=no  HTTP 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the curr
+ok   anon          delete document            expected=no actual=no  HTTP 200 []
+ok   anon          search hidden supplier     expected=none actual=none  HTTP 200 n=0
+ok   anon          export ledger: invoice row expected=no actual=no  HTTP 200 rows=0
+ok   anon          export ledger: electricity row expected=no actual=no  HTTP 200
+ok   anon          link receipt to invoice    expected=no actual=no  HTTP 401 {"code":"42501","details":null,"hint":"Grant the required privileges to the curr
+ok   anon          aggregate: workspace summary expected=no actual=no  HTTP 200
+ok   anon          aggregate: alerts leak invoice expected=no actual=no  HTTP 200 n=0
+ok   anon          assistant: invoice reaches AI expected=no actual=no  HTTP 403 ai_requests=0 {"error":"permission denied for function consume_ask"}
+ok   anon          download invoice original  expected=denied actual=denied  HTTP 400 69B
+ok   anon          download electricity original expected=denied actual=denied  HTTP 400
+ok   anon          signed URL for invoice     expected=none actual=none  sign HTTP 400
+ok   staff_full    after narrowing: download invoice expected=denied actual=denied  HTTP 400
+ok   staff_full    after narrowing: new signed URL expected=none actual=none  HTTP 400
+ok   staff_full    after narrowing: OLD signed URL (≤expiry) expected=works until expiry (design) actual=works until expiry (design)  HTTP 200; created before change with expiresIn=120
+ok   removed       after removal: OLD signed URL (≤expiry) expected=works until expiry (design) actual=works until expiry (design)  HTTP 200; sign before removal=200
+ok   removed       after removal: download invoice expected=denied actual=denied  HTTP 400
+ok   staff_limited rpc storage_doc_unused (internal helper) expected=not callable or boolean only actual=not callable or boolean only  HTTP 200 false
+
+PERM_MATRIX rows=146 pass=146 fail=0

@@ -1,0 +1,27 @@
+psql:supabase/migrations/20261209000001_init.sql:4: NOTICE:  extension "pgcrypto" already exists, skipping
+psql:supabase/migrations/20261213000001_v42.sql:118: NOTICE:  policy "cat_select" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:120: NOTICE:  policy "cat_insert" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:122: NOTICE:  policy "cat_update" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:124: NOTICE:  policy "cat_delete" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:200: NOTICE:  trigger "documents_zcategory" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:222: NOTICE:  policy "act_select" for relation "public.activity" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:256: NOTICE:  trigger "documents_activity" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:267: NOTICE:  trigger "properties_activity" for relation "public.properties" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:269: NOTICE:  trigger "units_activity" for relation "public.units" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:306: NOTICE:  policy "wa_select_owner" for relation "public.wa_links" does not exist, skipping
+psql:supabase/migrations/20261213000001_v42.sql:308: NOTICE:  policy "wa_delete_owner" for relation "public.wa_links" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:25: NOTICE:  constraint "documents_pay_role_check" of relation "documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:485: NOTICE:  policy "cc_select" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:488: NOTICE:  policy "cc_insert" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:559: NOTICE:  trigger "documents_zzredact" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:651: NOTICE:  trigger "currency_checks_before" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:29: NOTICE:  policy "restore_ops_own" for relation "public.restore_ops" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  trigger "zz_restore_track" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  trigger "zz_restore_track" for relation "public.units" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  trigger "zz_restore_track" for relation "public.properties" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  trigger "zz_restore_track" for relation "public.categories" does not exist, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  table "v536_trigger_state" does not exist, skipping
+DB_READY

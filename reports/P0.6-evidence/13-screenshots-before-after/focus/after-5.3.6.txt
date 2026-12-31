@@ -1,0 +1,4 @@
+ok   empty focused field keeps focus across a server re-render; typed text lands in it ("91234567")
+ok   partly typed text survives a re-render and typing continues ("91234567")
+ok   no field steals focus when the user was not in one
+3 passed, 0 failed

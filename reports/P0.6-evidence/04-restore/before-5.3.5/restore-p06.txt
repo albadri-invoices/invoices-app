@@ -1,0 +1,28 @@
+backup: 69 docs, 33 files
+FAIL P06-01 500 during cleanup reads: zero rows deleted (docs 3->0, units 3->0, props 2->0, cats 2->0, files 3->0), exit 1, not called empty
+FAIL P06-01 401 during cleanup reads: zero rows deleted (docs 3->0, units 3->0, props 2->0, cats 2->0, files 3->0), exit 1, not called empty
+FAIL P06-01 403 during cleanup reads: zero rows deleted (docs 3->0, units 3->0, props 2->0, cats 2->0, files 3->0), exit 1, not called empty
+FAIL P06-01 timeout/drop during cleanup reads: zero rows deleted (docs 3->0, units 3->0, props 2->0, cats 2->0, files 3->0), exit 1, not called empty
+FAIL P06-01 server failure in the middle of cleanup: all-or-nothing (docs 3->0, units 3->3, files 3->0, exit 1)
+ok   P06-01 after the failure is gone, cleanup finishes and proves empty ({"name":"❌ استرجاع فشل ce5bd75e (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   P06-01 foreign document on a restored unit: unit kept (1) and the link intact (true), exit 1
+ok   P06-01 (setup) the foreign receipt is really linked before cleanup (true)
+FAIL P06-01 foreign receipt linked to a restored document: document kept (0), link intact (false)
+FAIL P06-01 file shared with a document that is not the restore's: file kept (false)
+FAIL P06-01 document inserted concurrently with cleanup on a restored unit: unit kept (0), link intact (false), exit 1
+FAIL P06-02 rebuilt journal claiming a user-created document in the same workspace: not deleted (0)
+FAIL P06-02 journal whose restore id has no server record: refused, zero writes (exit 0, writes 6)
+FAIL P06-02 server ownership ledger exists (restore_ops / restore_items): NOT PRESENT in this version
+FAIL P06-03 rename fails (500) after verified: DELETE count 0, data exact true, exit 4, data_kept undefined
+ok   P06-03 (500) resume after the failed rename finishes with the final name (exit 0, name عقارات العائلة (مسترجعة))
+ok   P06-03 (500) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+FAIL P06-03 rename fails (403) after verified: DELETE count 5, data exact false, exit 1, data_kept undefined
+FAIL P06-03 (403) resume after the failed rename finishes with the final name (exit 5, name ⏳ استرجاع جارٍ daea080e — عقارات العائلة (مسترجعة))
+FAIL P06-03 (403) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+FAIL P06-03 rename fails (400) after verified: DELETE count 5, data exact false, exit 1, data_kept undefined
+FAIL P06-03 (400) resume after the failed rename finishes with the final name (exit 5, name ⏳ استرجاع جارٍ 9c91b853 — عقارات العائلة (مسترجعة))
+FAIL P06-03 (400) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+ok   P06-03 rename applied but reply lost then outage: DELETE count 0, data exact, resume exit 0
+ok   P06-03 marking verified on the server fails: DELETE count 0, data exact true (exit 4)
+
+7 passed, 18 failed

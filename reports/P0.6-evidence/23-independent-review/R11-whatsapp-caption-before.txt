@@ -1,0 +1,23 @@
+running 1 test from ./whatsapp_p06_test.ts
+فاتورة كهرباء فيها متأخرات + نص مع الصورة: الملاحظة فيها الاثنين ...
+------- output -------
+{"fn":"whatsapp","at":"2026-12-31T03:48:21.604Z","ev":"saved","ws":"w","kind":"electricity"}
+----- output end -----
+فاتورة كهرباء فيها متأخرات + نص مع الصورة: الملاحظة فيها الاثنين ... FAILED (76ms)
+
+ ERRORS 
+
+فاتورة كهرباء فيها متأخرات + نص مع الصورة: الملاحظة فيها الاثنين => ./whatsapp_p06_test.ts:29:6
+error: AssertionError: ملاحظة المتأخرات انمسحت: بيت الخوض
+    throw new AssertionError(msg);
+          ^
+    at assert (https://jsr.io/@std/assert/1.0.8/assert.ts:21:11)
+    at file:///home/user/invoices-app/daftar/tests/whatsapp_p06_test.ts:35:3
+
+ FAILURES 
+
+فاتورة كهرباء فيها متأخرات + نص مع الصورة: الملاحظة فيها الاثنين => ./whatsapp_p06_test.ts:29:6
+
+FAILED | 0 passed | 1 failed (81ms)
+
+error: Test failed

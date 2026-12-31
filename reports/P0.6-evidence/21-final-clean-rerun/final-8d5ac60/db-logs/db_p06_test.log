@@ -1,0 +1,48 @@
+psql:tests/db_p06_test.sql:42: NOTICE:  ok - restore_begin: عملية جارية ومساحة مؤقتة جديدة
+psql:tests/db_p06_test.sql:43: NOTICE:  ok - restore_begin لنفس المستخدم ونفس الرقم: نفس المساحة (إعادة المحاولة آمنة)
+psql:tests/db_p06_test.sql:51: NOTICE:  ok - سطر برقم العملية بس مو من خطتها = مرفوض (42501)
+psql:tests/db_p06_test.sql:54: NOTICE:  ok - رقم عملية غير صالح في الترويسة = مرفوض (22023)
+psql:tests/db_p06_test.sql:57: NOTICE:  ok - خطة فيها معرّف مستند موجود من قبل = مرفوضة (23505)
+psql:tests/db_p06_test.sql:60: NOTICE:  ok - خطة فيها معرّف «%» (مو UUID) = مرفوضة (22023)
+psql:tests/db_p06_test.sql:62: NOTICE:  ok - restore_counts: يعد بس اللي أنشأته العملية (مستند ووحدة)
+psql:tests/db_p06_test.sql:65: NOTICE:  ok - مستخدم ثاني ما يشوف عملية غيره
+psql:tests/db_p06_test.sql:66: NOTICE:  ok - مستخدم ثاني: restore_counts مرفوض
+psql:tests/db_p06_test.sql:67: NOTICE:  ok - مستخدم ثاني: restore_cleanup مرفوض
+psql:tests/db_p06_test.sql:68: NOTICE:  ok - مستخدم ثاني: restore_mark_verified مرفوض
+psql:tests/db_p06_test.sql:69: NOTICE:  ok - مستخدم ثاني: restore_begin بنفس الرقم مرفوض
+psql:tests/db_p06_test.sql:70: NOTICE:  ok - جدول عناصر الاسترجاع مقفول عن المستخدمين
+psql:tests/db_p06_test.sql:75: NOTICE:  ok - restore_cleanup: حذف مستند العملية ووحدتها وعقارها
+psql:tests/db_p06_test.sql:76: NOTICE:  ok - restore_cleanup: مستند المستخدم (بدون رقم العملية) باقي
+psql:tests/db_p06_test.sql:77: NOTICE:  ok - بعد التنظيف: الحالة discarding
+psql:tests/db_p06_test.sql:78: NOTICE:  ok - عملية انلغت ما تتأكد بعدين (55000)
+psql:tests/db_p06_test.sql:85: NOTICE:  ok - restore_mark_verified: ينجح ويتكرر بأمان
+psql:tests/db_p06_test.sql:86: NOTICE:  ok - بعد التأكيد: التنظيف ممنوع (55000)
+psql:tests/db_p06_test.sql:87: NOTICE:  ok - بعد التأكيد: البيانات باقية
+psql:tests/db_p06_test.sql:90: NOTICE:  ok - restore_finish: الحالة finished والمساحة باسمها النهائي
+psql:tests/db_p06_test.sql:91: NOTICE:  ok - تسمية «ملغاة» ممنوعة لعملية خلصت
+psql:tests/db_p06_test.sql:101: NOTICE:  ok - الحجر: صاحب الأصل المرفوع في نفس المساحة يثبت ملكيته
+psql:tests/db_p06_test.sql:102: NOTICE:  ok - الحجر: أصل رفعه مستخدم ثاني = ما يثبت
+psql:tests/db_p06_test.sql:103: NOTICE:  ok - الحجر: ما فيه أصل في التخزين = ما يثبت
+psql:tests/db_p06_test.sql:104: NOTICE:  ok - الحجر: نفس المعرّف في مساحة ثانية = ما يثبت
+psql:tests/db_p06_test.sql:106: NOTICE:  ok - الحجر: عضو ثاني ما يقدر يدّعي أصل المالك
+psql:tests/db_p06_test.sql:108: NOTICE:  ok - الحجر: الدالة مقفولة عن الزائر (anon)
+psql:tests/db_p06_test.sql:127: NOTICE:  ok - متأخرات برقم العقد القديم (الوحدة مختارة): تنربط بالعقد القديم، مو الجديد
+psql:tests/db_p06_test.sql:128: NOTICE:  ok - العقد الجديد ما انخصم منه شي من متأخرات القديم
+psql:tests/db_p06_test.sql:132: NOTICE:  ok - رقم عقد غير موجود: ما ينربط بعقد الوحدة الحالي، يطلب مراجعة
+psql:tests/db_p06_test.sql:135: NOTICE:  ok - عقد ثاني بنفس الرقم مرفوض: PT409 | عقد الإيجار رقم NEW-2 موجود من قبل
+psql:tests/db_p06_test.sql:139: NOTICE:  ok - عملة السند تختلف عن عملة العقد: ما ينحسب
+psql:tests/db_p06_test.sql:143: NOTICE:  ok - دفعة جزئية 60: أبريل = 60
+psql:tests/db_p06_test.sql:147: NOTICE:  ok - دفعة 240 بعد 60: أبريل 120، مايو 120، يونيو 60، يوليو 0
+psql:tests/db_p06_test.sql:150: NOTICE:  ok - تعديل السند من 60 إلى 30: الموزع 270
+psql:tests/db_p06_test.sql:152: NOTICE:  ok - حذف السند: الموزع 240
+psql:tests/db_p06_test.sql:158: NOTICE:  ok - دفع زائد 500 على عقد 200: الموزع 200 بس (ما فيه توزيع زائد)
+psql:tests/db_p06_test.sql:161: NOTICE:  ok - سند مكرر بنفس الرقم: مرفوض (PT409 | السند رقم RC-1 موجود من قبل)
+psql:tests/db_p06_test.sql:164: NOTICE:  ok - تغيير الوحدة لوحدة ما فيها العقد المكتوب في السند: ينفك ويطلب مراجعة
+psql:tests/db_p06_test.sql:167: NOTICE:  ok - تغيير العقد يدوياً: اختيار المستخدم يبقى
+psql:tests/db_p06_test.sql:173: NOTICE:  ok - عقدين متداخلين وسند بدون رقم عقد: ما نختار، مراجعة
+psql:tests/db_p06_test.sql:176: NOTICE:  ok - تعديل لاحق للسند (المبلغ والمراجعة) بعد اختيار العقد يدوياً: الاختيار يبقى
+psql:tests/db_p06_test.sql:179: NOTICE:  ok - تصحيح الوحدة يدوياً (رقم العقد انقرا غلط): ينربط بعقد الوحدة المختارة
+psql:tests/db_p06_test.sql:181: NOTICE:  ok - تعديل لاحق بعد تصحيح الوحدة يدوياً: الربط بعقد الوحدة يبقى
+psql:tests/db_p06_test.sql:183: NOTICE:  ok - تعديل العقد المربوط: السند المصحح يدوياً يبقى مربوط
+P06_TOTAL 46
+P06_PASSED

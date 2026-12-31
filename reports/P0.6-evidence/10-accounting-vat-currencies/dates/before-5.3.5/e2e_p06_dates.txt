@@ -1,0 +1,9 @@
+NOTE SQL report_date: DT-SAME-B=2026-05-05 DT-SAME-A=2026-05-05 DT-LEAP=2024-02-29 DT-MONTH-01=2026-01-01 DT-ISSUE-1231=2025-12-31 DT-RESTORED=2024-02-29 DT-REC-NODATE=2026-02-28 DT-ADD-0400+04=2026-01-01 DT-ADD-0100+04=2025-12-31
+ok   SQL reference: added-at days are UTC days (01:00+04 → 2025-12-31, 04:00+04 → 2026-01-01), restored keeps its original added-at date
+FAIL Asia/Muscat: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (xlsx order 2024: DT-LEAP DT-RESTORED ≠ DT-RESTORED DT-LEAP | csv order 2024: DT-LEAP DT-RESTORED | xlsx order 2025: DT-ISSUE-1231 DT-ADD-0100+04 ≠ DT-ADD-0100+04 DT-ISSUE-1231 | csv order 2025: DT-ISSUE-1231 DT-ADD-0100+04)
+FAIL Asia/Muscat, server timestamps as +04:00: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (xlsx order 2024: DT-LEAP DT-RESTORED ≠ DT-RESTORED DT-LEAP | csv order 2024: DT-LEAP DT-RESTORED | xlsx DT-ADD-0100+04=2026-01-01≠2025-12-31 | xlsx DT-REC-NODATE=2026-03-01≠2026-02-28)
+FAIL UTC: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (xlsx order 2024: DT-LEAP DT-RESTORED ≠ DT-RESTORED DT-LEAP | csv order 2024: DT-LEAP DT-RESTORED | xlsx order 2025: DT-ISSUE-1231 DT-ADD-0100+04 ≠ DT-ADD-0100+04 DT-ISSUE-1231 | csv order 2025: DT-ISSUE-1231 DT-ADD-0100+04)
+FAIL UTC, server timestamps as +04:00: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (xlsx order 2024: DT-LEAP DT-RESTORED ≠ DT-RESTORED DT-LEAP | csv order 2024: DT-LEAP DT-RESTORED | xlsx DT-ADD-0100+04=2026-01-01≠2025-12-31 | xlsx DT-REC-NODATE=2026-03-01≠2026-02-28)
+ok   no page errors: 
+
+2 passed, 4 failed

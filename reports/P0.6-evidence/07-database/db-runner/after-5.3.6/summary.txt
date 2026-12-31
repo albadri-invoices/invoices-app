@@ -1,0 +1,25 @@
+ok   1-missing-rent_reference: exit=1 (expected nonzero)
+     FAIL rent_reference (mandatory file missing: tests/rent_reference.sql) DB_TESTS_RESULT PASS=4 FAIL=1 SKIP=1 BLOCKED=0 ASSERT_OK=320 ASSERT_FAIL_LINES=0 EXPECTED_SUITES=5 RAN=4 LOGS=/tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/1-logs 
+ok   2-fail-line-plus-marker: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   3-intentional-sql-failure: exit=1 (expected nonzero)
+     FAIL db_intentional_fail (ok=1 fail_lines=1 error_lines=1 marker_count=0 exit=3 REASONS: psql_exit=3 fail_lines=1 error_lines=1 marker_count=0 marker_not_last) DB_TESTS_RESULT PASS=5 FAIL=1 SKIP=0 BLOCKED=0 ASSERT_OK=329 ASSERT_FAIL_LINES=1 EXPECTED_SUITES=6 RAN=6 LOGS=/tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/3-logs 
+ok   4-psql-nonzero-exit: exit=1 (expected nonzero)
+     FAIL rent_reference (ok=8 fail_lines=0 error_lines=0 marker_count=1 exit=3 REASONS: psql_exit=3) DB_TESTS_RESULT PASS=4 FAIL=1 SKIP=0 BLOCKED=0 ASSERT_OK=328 ASSERT_FAIL_LINES=0 EXPECTED_SUITES=5 RAN=5 LOGS=/tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/4-logs 
+ok   5-incomplete-suite: exit=1 (expected nonzero)
+     FAIL rent_reference (ok=2 fail_lines=0 error_lines=0 marker_count=0 exit=0 REASONS: marker_count=0 marker_not_last ok=2<expected=8) DB_TESTS_RESULT PASS=4 FAIL=1 SKIP=0 BLOCKED=0 ASSERT_OK=322 ASSERT_FAIL_LINES=0 EXPECTED_SUITES=5 RAN=5 LOGS=/tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/5-logs 
+ok   x1-empty-log: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   x2-marker-not-last: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   x3-fewer-asserts-than-expected: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   x4-error-line-before-marker: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   x5-marker-twice: exit=1 (expected nonzero)
+     JUDGE FAIL 
+ok   x6-setup-failure: exit=2 (expected nonzero)
+     BLOCKED reset-db (see /tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/x6-logs/reset.log) DB_TESTS_RESULT PASS=0 FAIL=0 SKIP=0 BLOCKED=1 EXPECTED_SUITES=5 RAN=0 
+ok   6-clean-pass: exit=0 (expected zero)
+     DB_TESTS_RESULT PASS=5 FAIL=0 SKIP=0 BLOCKED=0 ASSERT_OK=328 ASSERT_FAIL_LINES=0 EXPECTED_SUITES=5 RAN=5 LOGS=/tmp/claude-0/s/873934335712/scratchpad/p06/selftest-after/6-logs 
+RUNNER_SELFTEST passed=12 failed=0

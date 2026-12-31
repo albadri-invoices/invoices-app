@@ -1,0 +1,82 @@
+[
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 46x22",
+  "sel": "button[data-nav=\"export\"]",
+  "dev": "mobile",
+  "label": "التقارير"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 45x30",
+  "sel": "button[data-vm=\"m\"]",
+  "dev": "mobile",
+  "label": "شهر"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 64x30",
+  "sel": "button[data-vm=\"q\"]",
+  "dev": "mobile",
+  "label": "ربع سنة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 45x30",
+  "sel": "button[data-vm=\"y\"]",
+  "dev": "mobile",
+  "label": "سنة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 44x30",
+  "sel": "button[data-vm=\"c\"]",
+  "dev": "mobile",
+  "label": "فترة"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 59x22",
+  "sel": "button[data-nav=\"export\"]",
+  "dev": "mobile",
+  "label": "Reports"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 62x30",
+  "sel": "button[data-vm=\"m\"]",
+  "dev": "mobile",
+  "label": "Month"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 71x30",
+  "sel": "button[data-vm=\"q\"]",
+  "dev": "mobile",
+  "label": "Quarter"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 51x30",
+  "sel": "button[data-vm=\"y\"]",
+  "dev": "mobile",
+  "label": "Year"
+ },
+ {
+  "sev": "LOW",
+  "v": "vat",
+  "msg": "منطقة لمس صغيرة 63x30",
+  "sel": "button[data-vm=\"c\"]",
+  "dev": "mobile",
+  "label": "Period"
+ }
+]

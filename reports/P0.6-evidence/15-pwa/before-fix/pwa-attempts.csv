@@ -1,0 +1,5 @@
+﻿"From","To","Mode","Attempt","Old version ready","Switched in 30s","Time ms","API requests while waiting","Last SW state","After one reload","Reloads by the app","Busy check","Error"
+"5.3.5","5.3.6","cross-origin","1","true","false","","32","{""installing"":null,""waiting"":""sw.js:installed"",""active"":""sw.js:activated"",""controller"":true,""caches"":[""kaydly-5.3.5"",""kaydly-5.3.6""]}","[""kaydly-5.3.6""]","0","",""
+"5.3.5","5.3.6","cross-origin","2","true","false","","34","{""installing"":null,""waiting"":""sw.js:installed"",""active"":""sw.js:activated"",""controller"":true,""caches"":[""kaydly-5.3.5"",""kaydly-5.3.6""]}","[""kaydly-5.3.6""]","0","",""
+"5.3.5","5.3.6","cross-origin","3","true","true","1552","30","{""installing"":null,""waiting"":null,""active"":""sw.js:activated"",""controller"":true,""caches"":[""kaydly-5.3.6""]}","","0","",""
+"5.3.5","5.3.6","cross-origin","4","true","false","","34","{""installing"":null,""waiting"":""sw.js:installed"",""active"":""sw.js:activated"",""controller"":true,""caches"":[""kaydly-5.3.5"",""kaydly-5.3.6""]}","[""kaydly-5.3.6""]","0","",""

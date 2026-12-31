@@ -1,0 +1,11 @@
+ok   the access token on the device is expired before the tap
+NOTE a logouts=[{"s":"global","v":true}] success=true
+ok   A: the success message only appears if the server received a VALID global logout
+ok   A: with an expired token the app renews it itself and the global logout really happens
+NOTE b logouts=[]
+ok   B: expired token and renewal failing: NO false "signed out of all devices" message
+ok   B: the failure message is shown instead
+ok   no page errors ()
+
+6 passed, 0 failed
+exit=0

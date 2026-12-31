@@ -1,0 +1,90 @@
+running 4 tests from ./scan_key_p06_test.ts
+نفس مفتاح العميل مع صورتين مختلفتين: مفتاحين مختلفين (كل قراءة تنحسب) ...
+------- output -------
+{"fn":"extract","at":"2026-12-31T04:03:52.540Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+{"fn":"extract","at":"2026-12-31T04:03:52.542Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+----- output end -----
+نفس مفتاح العميل مع صورتين مختلفتين: مفتاحين مختلفين (كل قراءة تنحسب) ... FAILED (10ms)
+نفس الصورة مرتين (إعادة محاولة): نفس المفتاح، حتى لو مفتاح العميل مختلف أو ناقص ...
+------- output -------
+{"fn":"extract","at":"2026-12-31T04:03:52.543Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+{"fn":"extract","at":"2026-12-31T04:03:52.543Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+{"fn":"extract","at":"2026-12-31T04:03:52.544Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+----- output end -----
+نفس الصورة مرتين (إعادة محاولة): نفس المفتاح، حتى لو مفتاح العميل مختلف أو ناقص ... FAILED (17ms)
+المفتاح بصيغة img|<64 hex> وهو SHA-256 لبايتات الملف اللي وصل (نفس img_hash في التطبيق) ...
+------- output -------
+{"fn":"extract","at":"2026-12-31T04:03:52.560Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":0,"review":1}
+----- output end -----
+المفتاح بصيغة img|<64 hex> وهو SHA-256 لبايتات الملف اللي وصل (نفس img_hash في التطبيق) ... FAILED (1ms)
+base64 تالف بعد أول 200 حرف: 413 بدون خصم قراءة ...
+------- output -------
+{"fn":"extract","at":"2026-12-31T04:03:52.562Z","ev":"ok","ws":"11111111-1111-1111-1111-111111111111","model":"strong","kind":"invoice","ms":1,"review":1}
+----- output end -----
+base64 تالف بعد أول 200 حرف: 413 بدون خصم قراءة ... FAILED (724µs)
+
+ ERRORS 
+
+نفس مفتاح العميل مع صورتين مختلفتين: مفتاحين مختلفين (كل قراءة تنحسب) => ./scan_key_p06_test.ts:14:6
+error: AssertionError: Expected actual: img|0000000000000000000000000000000000000000000000000000000000000000 not to be: img|0000000000000000000000000000000000000000000000000000000000000000.
+  throw new AssertionError(
+        ^
+    at assertNotEquals (https://jsr.io/@std/assert/1.0.8/not_equals.ts:33:9)
+    at file:///home/user/invoices-app/daftar/tests/scan_key_p06_test.ts:17:3
+
+نفس الصورة مرتين (إعادة محاولة): نفس المفتاح، حتى لو مفتاح العميل مختلف أو ناقص => ./scan_key_p06_test.ts:20:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   img|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
++   img|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/scan_key_p06_test.ts:22:3
+
+المفتاح بصيغة img|<64 hex> وهو SHA-256 لبايتات الملف اللي وصل (نفس img_hash في التطبيق) => ./scan_key_p06_test.ts:25:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   null
++   "img|b5d4045c3f466fa91fe2cc6abe79232a1a57cdf104f7a26e716e0a1e2789df78"
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/scan_key_p06_test.ts:29:3
+
+base64 تالف بعد أول 200 حرف: 413 بدون خصم قراءة => ./scan_key_p06_test.ts:31:6
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   1
++   0
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/scan_key_p06_test.ts:33:3
+
+ FAILURES 
+
+نفس مفتاح العميل مع صورتين مختلفتين: مفتاحين مختلفين (كل قراءة تنحسب) => ./scan_key_p06_test.ts:14:6
+نفس الصورة مرتين (إعادة محاولة): نفس المفتاح، حتى لو مفتاح العميل مختلف أو ناقص => ./scan_key_p06_test.ts:20:6
+المفتاح بصيغة img|<64 hex> وهو SHA-256 لبايتات الملف اللي وصل (نفس img_hash في التطبيق) => ./scan_key_p06_test.ts:25:6
+base64 تالف بعد أول 200 حرف: 413 بدون خصم قراءة => ./scan_key_p06_test.ts:31:6
+
+FAILED | 0 passed | 4 failed (27ms)
+
+error: Test failed

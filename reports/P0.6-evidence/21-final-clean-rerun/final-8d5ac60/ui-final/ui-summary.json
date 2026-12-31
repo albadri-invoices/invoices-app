@@ -1,0 +1,35 @@
+{
+ "note": "Status = الحالة الخام بدون أي تحويل. Classification = تفسير منفصل.",
+ "vat_second_run_rows": 50,
+ "controls_total": 621,
+ "controls_by_status": {
+  "FAIL": 225,
+  "PASS": 362,
+  "SKIP": 12,
+  "WARN": 22
+ },
+ "controls_by_classification": {
+  "": 374,
+  "ENV-REALTIME": 225,
+  "EXPECTED-NO-CHANGE": 22
+ },
+ "elements_total": 961,
+ "elements_by_status": {
+  "FAIL": 225,
+  "PASS": 702,
+  "SKIP": 12,
+  "WARN": 22
+ },
+ "elements_by_classification": {
+  "": 714,
+  "ENV-REALTIME": 225,
+  "EXPECTED-NO-CHANGE": 22
+ },
+ "responsive_total": 306,
+ "responsive_by_status": {
+  "PASS": 306
+ },
+ "app_fail": [],
+ "unexplained_warn": [],
+ "responsive_fail": []
+}

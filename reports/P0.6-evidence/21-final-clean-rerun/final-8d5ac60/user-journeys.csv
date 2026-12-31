@@ -1,0 +1,32 @@
+﻿Journey,Name,Role,Step,Check (as printed by the test),Step Status,Evidence file,Journey Status
+1,التسجيل وإنشاء مساحة,مالك جديد,1,ok   login by email code reached onboarding,PASS,e2e.txt,PASS
+1,التسجيل وإنشاء مساحة,مالك جديد,2,ok   custom services added at signup,PASS,e2e.txt,PASS
+1,التسجيل وإنشاء مساحة,مالك جديد,3,ok   new trials are 14 days,PASS,e2e.txt,PASS
+1,التسجيل وإنشاء مساحة,مالك جديد,4,ok   الدخول / الرمز / 000000 (غلط): ما دخل: غير صحيح أو انتهت صلاحيته,PASS,forms-validation.txt,PASS
+2,رفع فاتورة وقراءتها ومراجعتها,مالك,1,"ok   UBL XML e-invoice read correctly: {""id"":""6b0059a5-2532-4122-81c0-f1bd6f7fbab8"",""source"":""xml"",""amount"":""230.000"",""vat_amount"":""30.000"",""vat_no"":""310122393500003"",""doc_no"":""INV",PASS,e2e.txt,PASS
+2,رفع فاتورة وقراءتها ومراجعتها,مالك,2,ok   document photo stored and shown via signed URL,PASS,e2e.txt,PASS
+2,رفع فاتورة وقراءتها ومراجعتها,مالك,3,"ok   unreadable file: failed clearly, no record created",PASS,e2e.txt,PASS
+2,رفع فاتورة وقراءتها ومراجعتها,مالك,4,ok   duplicate image cost no AI read (AI calls 1),PASS,e2e.txt,PASS
+3,منع التكرار وانقطاع الاتصال,مالك,1,ok   both duplicates rejected (got 2),PASS,e2e.txt,PASS
+3,منع التكرار وانقطاع الاتصال,مالك,2,"ok   same file twice at once: one record, one duplicate, no extra file",PASS,e2e.txt,PASS
+3,منع التكرار وانقطاع الاتصال,مالك,3,"ok   connection cut after commit: verified by id, no duplicate record, no second AI read",PASS,e2e.txt,PASS
+4,فاتورة كهرباء تنربط بالوحدة,مالك,1,ok   electricity bill auto-linked to unit by account number,PASS,e2e.txt,PASS
+5,عقار ووحدة وعقد وسندات وتأخير,مالك,1,ok   five installments late (got 5),PASS,e2e.txt,PASS
+5,عقار ووحدة وعقد وسندات وتأخير,مالك,2,ok   property card shows net income,PASS,e2e.txt,PASS
+5,عقار ووحدة وعقد وسندات وتأخير,مالك,3,psql:tests/rent_reference.sql:36: NOTICE:  ok - الموزع = المدفوع = 100 (ولا يتكرر),PASS,rent-reference.txt,PASS
+6,الضريبة والدفعات,مالك,1,ok   VAT center lists each invoice,PASS,e2e.txt,PASS
+6,الضريبة والدفعات,مالك,2,ok   VAT on payments counts only invoices with a known payment (105 invoice: 5×40/105 = 1.905),PASS,e2e.txt,PASS
+6,الضريبة والدفعات,مالك,3,ok   VAT center: net VAT 4 (5 − 1),PASS,e2e.txt,PASS
+7,تصدير للمحاسب (Excel وCSV),مالك,1,ok   Excel monthly summary keeps OMR and USD in separate rows,PASS,e2e.txt,PASS
+7,تصدير للمحاسب (Excel وCSV),مالك,2,"ok   Excel 2025 uses the same cut-off: January payment not counted ({""s"":""السداد غير معروف""})",PASS,e2e.txt,PASS
+7,تصدير للمحاسب (Excel وCSV),مالك,3,CSV_INJECTION pass=9 fail=0,PASS,csv-injection.txt,PASS
+8,دعوة موظف بصلاحيات محدودة,مالك + موظف,1,ok   invited user joined the workspace,PASS,e2e.txt,PASS
+8,دعوة موظف بصلاحيات محدودة,مالك + موظف,2,ok   employee sees only allowed services,PASS,e2e.txt,PASS
+8,دعوة موظف بصلاحيات محدودة,مالك + موظف,3,"ok   stranger gets own empty onboarding, not the family workspace",PASS,e2e.txt,PASS
+9,نسخة احتياطية واسترجاع,مالك,1,ok   backup contains every photo (33/33),PASS,e2e.txt,PASS
+9,نسخة احتياطية واسترجاع,مالك,2,ok   every field of every document compared after restore (3036 values),PASS,e2e.txt,PASS
+9,نسخة احتياطية واسترجاع,مالك,3,"ok   restore survives lost responses and outages, resumes without duplicates, and reports leftovers honestly (16 passed, 0 failed)",PASS,e2e.txt,PASS
+10,تغيير اللغة والخروج وتبديل المستخدم,مستخدمين اثنين على نفس الجهاز,1,"ok   login screen fully English:  Bills CenterBills Management Center Your invoices and rental contracts in one place, orga",PASS,e2e.txt,PASS
+10,تغيير اللغة والخروج وتبديل المستخدم,مستخدمين اثنين على نفس الجهاز,2,ok   Chinese loads from link ?lang=zh,PASS,e2e.txt,PASS
+10,تغيير اللغة والخروج وتبديل المستخدم,مستخدمين اثنين على نفس الجهاز,3,I18N_FALLBACK pass=4 fail=0,PASS,i18n-fallback.txt,PASS
+10,تغيير اللغة والخروج وتبديل المستخدم,مستخدمين اثنين على نفس الجهاز,4,"24 passed, 0 failed",PASS,e2e-session.txt,PASS

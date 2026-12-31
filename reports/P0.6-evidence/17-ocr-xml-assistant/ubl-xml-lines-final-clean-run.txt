@@ -1,0 +1,21 @@
+e2e.txt:ok   UBL XML e-invoice read correctly: {"id":"cdd3ccdd-9fff-4c8d-9a5b-c766ecda2829","source":"xml","amount":"230.000","vat_amount":"30.000","vat_no":"310122393500003","doc_no":"INV-XML-7781","doc_date":"2026-12-01","currency":"SAR","party":"شركة الصيانة المتقدمة","image_path":"e4cdc93e-8f0c-414b-bf1f-7af3bf0885c0/cdd3ccdd-9fff-4c8d-9a5b-c766ecda2829.xml"}
+e2e.txt:ok   XML e-invoice used no AI read
+e2e.txt:ok   original XML file stored next to the document
+e2e.txt:ok   non-invoice XML rejected with a clear reason
+e2e.txt:ok   credit note entered as -21 is stored once as 21 (no double sign flip), not income, linked to its invoice
+e2e.txt:ok   XML without currency: not silently defaulted (unconfirmed + review)
+e2e.txt:ok   XML with unsupported currency XYZ: unconfirmed + review
+e2e.txt:ok   XML tax in another currency is not taken as the invoice VAT
+e2e.txt:ok   XML PrepaidAmount=0 / PayableAmount=105 stored as written
+e2e.txt:ok   XML fully prepaid 105 stored as written
+e2e.txt:ok   XML CreditNote: credit note, reduces expenses
+e2e.txt:ok   XML type 383: debit note
+e2e.txt:ok   XML totals checked independently (105 − 40 ≠ 60 → review)
+e2e.txt:ok   XML without TaxInclusiveAmount: total stays empty (not the 65 due), review with 100+5 hint
+e2e.txt:ok   XML total in USD on a SAR invoice: not taken, review
+e2e.txt:ok   XML credit note: original invoice number read from BillingReference and linked
+e2e.txt:ok   UBL DebitNote: totals read from RequestedMonetaryTotal (11.500), linked to its original (["11.500","debit_note"])
+e2e.txt:ok   XML without any monetary total: no amount invented, review
+e2e.txt:ok   public about page shows pricing and FAQ
+e2e.txt:ok   Urdu public page is RTL
+e2e.txt:ok   Spanish public page has no Arabic left

@@ -1,0 +1,13 @@
+currency_checks.currency_checks_before=O
+documents.documents_activity=R
+documents.documents_after=O
+documents.documents_before=O
+documents.documents_keys=D
+documents.documents_v53=O
+documents.documents_v53_after=D
+documents.documents_zcategory=A
+documents.documents_zzredact=O
+members.members_guard=O
+properties.properties_activity=O
+units.units_activity=O
+units.units_after=O

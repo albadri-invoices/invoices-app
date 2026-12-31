@@ -1,0 +1,6 @@
+elements 84 {"FAIL":19,"PASS":65} browsers [{"name":"firefox","status":"NOT TESTED","reason":"browserType.launch: Executable doesn't exist at /opt/pw-browsers/firefox-1543/firefox/firefox"},{"name":"webkit","status":"NOT TESTED","reason":"browserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_run.sh"}]
+controls 50 {"FAIL":19,"PASS":31}
+responsive 34 {"PASS":34}
+page errors 60 console: WebSocket connection to 'ws://127.0.0.1:8090/realtime/v1/websocket?apikey=[LOCAL-TEST-KEY-REDACTED]
+issues 10
+UI_AUDIT_DONE

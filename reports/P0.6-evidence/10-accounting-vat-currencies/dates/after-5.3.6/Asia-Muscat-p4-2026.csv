@@ -1,0 +1,5 @@
+﻿Date,Type,Contact,Description,Reference,Category,Amount,Tax,Net,Currency,Tax Number
+2026-01-01,Expense,,كهرباء,DT-MONTH-01,الكهرباء والماء,7.000,0.000,7.000,OMR,
+2026-01-01,Expense,,فاتورة,DT-ADD-0400+04,الفواتير والمشتريات,10.000,0.000,10.000,OMR,
+2026-05-05,Expense,,فاتورة,DT-SAME-A,الفواتير والمشتريات,10.000,0.000,10.000,OMR,
+2026-05-05,Expense,,فاتورة,DT-SAME-B,الفواتير والمشتريات,10.000,0.000,10.000,OMR,

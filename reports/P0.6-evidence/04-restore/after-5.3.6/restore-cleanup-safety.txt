@@ -1,0 +1,20 @@
+backup: 69 docs, 33 files
+ok   1 cleanup of a SUCCESSFUL restore is refused with zero write requests, data fingerprint unchanged (exit 5, writes 0 )
+ok   2a cleanup of a finished PARTIAL restore refused, zero writes (exit 5, writes 0)
+ok   2b resume of a finished partial restore stays partial=true, exit 3, twice, zero writes (exits 3/3, partial true/true, ok false)
+ok   3 another user's journal: cleanup refused before any request that writes (exit 5, writes 0 )
+ok   4 journal pointed at ANOTHER (finished) workspace, hashes rebuilt: refused, zero writes, that workspace untouched (exit 5, writes 0)
+ok   5 corrupted journal: cleanup and resume both refused, zero writes (exits 5/5, writes 0/0)
+ok   6a edited journal (plan changed, hashes not rebuilt): refused, zero writes (exit 5, writes 0)
+ok   6b edited journal with rebuilt hashes pointing at a document of another workspace: that document is never deleted (exists 1, other workspace fingerprint unchanged)
+ok   7 journal of a FAILED restore: cleanup allowed, repeatable, proven empty (exits 0/0, {"name":"❌ استرجاع فشل 930e35c9 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   8a document added after a successful restore: cleanup refused, zero writes, new document kept (1)
+ok   8b document the user added to an interrupted restore's workspace survives cleanup; only the restore's own rows/files go; not called empty («❌ استرجاع فشل 7272fb25 — فيها بيانات انضافت بعد الاسترجاع (ما انحذفت)», exit 1)
+ok   9 file delete fails: 4 files reported left (true 4), not empty; retry cleans and proves empty
+ok   10 delete answered 200 but nothing deleted: counted (4 = 4), retry proves empty
+ok   11 connection drops during cleanup: not called empty (docs left 4, units 3); retry finishes ({"name":"❌ استرجاع فشل e36e8db2 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   12 write succeeded, reply lost, then outage (3 docs on server): cleanup removes all including the lost-reply one ({"name":"❌ استرجاع فشل 0db2ef86 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   13 resume three times: finishes once, later resumes write nothing, fingerprint identical (exits 0/0/0)
+ok   14 fingerprint of a resumed-and-finished workspace before = after a (refused) cleanup (writes 0)
+
+17 passed, 0 failed

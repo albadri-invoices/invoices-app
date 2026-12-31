@@ -1,0 +1,12 @@
+ok   two users with marked documents (A has two workspaces)
+ok   A logged in and sees A data
+FAIL slow logout of A while B logs in: B's session survives A's late logout reply (stored null, after reload null), no expiry toast, no A data
+FAIL failed logout of B (500, late) while A logs in: A's session is not removed (stored null), A data after reload
+ok   A→B→A: each user sees only their own documents (true,true)
+ok   late assistant answer for A after A→B switch is not shown to B (asked true)
+ok   rapid workspace switch A2→A1: the late A2 reply does not replace A1 (switch control found: true)
+ok   two tabs: logging out in one returns the other to the login screen without A data (true/true)
+FAIL global logout failing on the server: no false success message, the failure is shown (button true)
+ok   no page errors ()
+
+7 passed, 3 failed

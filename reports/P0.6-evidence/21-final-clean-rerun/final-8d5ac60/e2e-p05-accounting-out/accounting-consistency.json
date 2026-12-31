@@ -1,0 +1,1494 @@
+{
+ "cases": [
+  {
+   "case": "A 105 + linked receipt 40",
+   "year": "2026",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 40,
+    "left": 65,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 40,
+    "left": 65,
+    "doubt": null,
+    "net": 65
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "B + rounding 0.100",
+   "year": "2012",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 40,
+    "left": 65.1,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 40,
+    "left": 65.1,
+    "doubt": null,
+    "net": 65.1
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "C + standalone receipt 20",
+   "year": "2013",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 60,
+    "left": 45.1,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 60,
+    "left": 45.1,
+    "doubt": null,
+    "net": 45.1
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "D receipt with the prepaid ref (40)",
+   "year": "2014",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 40,
+    "left": 65,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 40,
+    "left": 65,
+    "doubt": null,
+    "net": 65
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "E same-ref receipt 60 vs written 40",
+   "year": "2015",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 40,
+    "left": 65,
+    "doubt": 20
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 40,
+    "left": 65,
+    "doubt": 20,
+    "net": 65
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "F credit note 10",
+   "year": "2016",
+   "expected": {
+    "expense": 95,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 95,
+    "income": 0
+   },
+   "excel": {
+    "expense": 95,
+    "income": 0,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": 95
+   },
+   "csv": {
+    "expense": 95,
+    "income": 0,
+    "rows": 2
+   },
+   "ask": {
+    "expense": 95,
+    "income": null
+   }
+  },
+  {
+   "case": "G debit note 10",
+   "year": "2017",
+   "expected": {
+    "expense": 115,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 115,
+    "income": 0
+   },
+   "excel": {
+    "expense": 115,
+    "income": 0,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": 115
+   },
+   "csv": {
+    "expense": 115,
+    "income": 0,
+    "rows": 2
+   },
+   "ask": {
+    "expense": 115,
+    "income": null
+   }
+  },
+  {
+   "case": "H overpayment 120",
+   "year": "2018",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 120,
+    "left": -15,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 120,
+    "left": -15,
+    "doubt": null,
+    "net": -15
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "I zero amounts",
+   "year": "2019",
+   "expected": {
+    "expense": 0,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 0,
+    "income": 0
+   },
+   "excel": {
+    "expense": 0,
+    "income": 0,
+    "paid": 0,
+    "left": 0,
+    "doubt": null,
+    "net": 0
+   },
+   "csv": {
+    "expense": 0,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 0,
+    "income": null
+   }
+  },
+  {
+   "case": "J three receipts 30+30+45",
+   "year": "2020",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 105,
+    "left": 0,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 105,
+    "left": 0,
+    "doubt": null,
+    "net": 0
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "K income invoice + linked receipt (direction in)",
+   "year": "2021",
+   "expected": {
+    "expense": 0,
+    "income": 105,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 0,
+    "income": 105
+   },
+   "excel": {
+    "expense": 0,
+    "income": 105,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": null
+   },
+   "csv": {
+    "expense": 0,
+    "income": 105,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 0,
+    "income": 105
+   }
+  },
+  {
+   "case": "L USD receipt on an OMR invoice",
+   "year": "2022",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": null
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "M undated linked receipt",
+   "year": "2023",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": null
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "N no paid amount, no receipt",
+   "year": "2024",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": null
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "O paid inferred from written balance 65",
+   "year": "2025",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 40,
+    "left": 65,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 40,
+    "left": 65,
+    "doubt": null,
+    "net": 65
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  },
+  {
+   "case": "P rent receipt linked to an owner lease",
+   "year": "2010",
+   "expected": {
+    "expense": 0,
+    "income": 300,
+    "paid": null,
+    "left": null,
+    "doubt": null
+   },
+   "sql": {
+    "expense": 0,
+    "income": 300
+   },
+   "excel": {
+    "expense": 0,
+    "income": 300,
+    "paid": null,
+    "left": null,
+    "doubt": null,
+    "net": null
+   },
+   "csv": {
+    "expense": 0,
+    "income": 300,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 0,
+    "income": 300
+   }
+  },
+  {
+   "case": "R suspected duplicate receipt, before review",
+   "year": "2008",
+   "expected": {
+    "expense": 105,
+    "income": null,
+    "paid": 0,
+    "left": 105,
+    "doubt": 40
+   },
+   "sql": {
+    "expense": 105,
+    "income": 0
+   },
+   "excel": {
+    "expense": 105,
+    "income": 0,
+    "paid": 0,
+    "left": 105,
+    "doubt": 40,
+    "net": 105
+   },
+   "csv": {
+    "expense": 105,
+    "income": 0,
+    "rows": 1
+   },
+   "ask": {
+    "expense": 105,
+    "income": null
+   }
+  }
+ ],
+ "sql_reference": [
+  {
+   "y": 2008,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2009,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2010,
+   "c": "OMR",
+   "dir": "in",
+   "v": 300
+  },
+  {
+   "y": 2010,
+   "c": "OMR",
+   "dir": "out",
+   "v": null
+  },
+  {
+   "y": 2012,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2013,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2014,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2015,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2016,
+   "c": "OMR",
+   "dir": "out",
+   "v": 95
+  },
+  {
+   "y": 2017,
+   "c": "OMR",
+   "dir": "out",
+   "v": 115
+  },
+  {
+   "y": 2018,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2019,
+   "c": "OMR",
+   "dir": "out",
+   "v": 0
+  },
+  {
+   "y": 2020,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2021,
+   "c": "OMR",
+   "dir": "in",
+   "v": 105
+  },
+  {
+   "y": 2022,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2023,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2024,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2025,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  },
+  {
+   "y": 2026,
+   "c": "OMR",
+   "dir": "out",
+   "v": 105
+  }
+ ],
+ "links": [
+  {
+   "doc_no": "A-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "B-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "C-R20",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "C-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "H-R120",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "I-R0",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "J-R30a",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "J-R30b",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "J-R45",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "K-R40",
+   "direction": "in",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "L-R40USD",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "M-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "P-RENT",
+   "direction": "in",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "PP-D",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "PP-E",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "Q-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [],
+   "reviewed": false
+  },
+  {
+   "doc_no": "R-R40",
+   "direction": "out",
+   "linked": true,
+   "link_issue": null,
+   "review_reasons": [
+    "قد يكون مكرر: نفس المبلغ والجهة"
+   ],
+   "reviewed": false
+  }
+ ],
+ "results": [
+  {
+   "ok": true,
+   "msg": "A 105 + linked receipt 40: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "A 105 + linked receipt 40",
+    "year": "2026",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 40,
+     "left": 65,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 40,
+     "left": 65,
+     "doubt": null,
+     "net": 65
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "A 105 + linked receipt 40: paid 40, balance 65 (Excel: 40 / 65 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "B + rounding 0.100: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "B + rounding 0.100",
+    "year": "2012",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 40,
+     "left": 65.1,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 40,
+     "left": 65.1,
+     "doubt": null,
+     "net": 65.1
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "B + rounding 0.100: paid 40, balance 65.1 (Excel: 40 / 65.1 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "C + standalone receipt 20: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "C + standalone receipt 20",
+    "year": "2013",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 60,
+     "left": 45.1,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 60,
+     "left": 45.1,
+     "doubt": null,
+     "net": 45.1
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "C + standalone receipt 20: paid 60, balance 45.1 (Excel: 60 / 45.1 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "D receipt with the prepaid ref (40): expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "D receipt with the prepaid ref (40)",
+    "year": "2014",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 40,
+     "left": 65,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 40,
+     "left": 65,
+     "doubt": null,
+     "net": 65
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "D receipt with the prepaid ref (40): paid 40, balance 65 (Excel: 40 / 65 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "E same-ref receipt 60 vs written 40: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "E same-ref receipt 60 vs written 40",
+    "year": "2015",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 40,
+     "left": 65,
+     "doubt": 20
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 40,
+     "left": 65,
+     "doubt": 20,
+     "net": 65
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "E same-ref receipt 60 vs written 40: paid 40, balance 65, unconfirmed 20 (Excel: 40 / 65 / 20)"
+  },
+  {
+   "ok": true,
+   "msg": "F credit note 10: expense 95 everywhere (SQL 95 / Excel 95 / CSV 95 / assistant 95)",
+   "data": {
+    "case": "F credit note 10",
+    "year": "2016",
+    "expected": {
+     "expense": 95,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 95,
+     "income": 0
+    },
+    "excel": {
+     "expense": 95,
+     "income": 0,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": 95
+    },
+    "csv": {
+     "expense": 95,
+     "income": 0,
+     "rows": 2
+    },
+    "ask": {
+     "expense": 95,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "G debit note 10: expense 115 everywhere (SQL 115 / Excel 115 / CSV 115 / assistant 115)",
+   "data": {
+    "case": "G debit note 10",
+    "year": "2017",
+    "expected": {
+     "expense": 115,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 115,
+     "income": 0
+    },
+    "excel": {
+     "expense": 115,
+     "income": 0,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": 115
+    },
+    "csv": {
+     "expense": 115,
+     "income": 0,
+     "rows": 2
+    },
+    "ask": {
+     "expense": 115,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "H overpayment 120: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "H overpayment 120",
+    "year": "2018",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 120,
+     "left": -15,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 120,
+     "left": -15,
+     "doubt": null,
+     "net": -15
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "H overpayment 120: paid 120, balance -15 (Excel: 120 / -15 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "I zero amounts: expense 0 everywhere (SQL 0 / Excel 0 / CSV 0 / assistant 0)",
+   "data": {
+    "case": "I zero amounts",
+    "year": "2019",
+    "expected": {
+     "expense": 0,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 0,
+     "income": 0
+    },
+    "excel": {
+     "expense": 0,
+     "income": 0,
+     "paid": 0,
+     "left": 0,
+     "doubt": null,
+     "net": 0
+    },
+    "csv": {
+     "expense": 0,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 0,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "J three receipts 30+30+45: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "J three receipts 30+30+45",
+    "year": "2020",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 105,
+     "left": 0,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 105,
+     "left": 0,
+     "doubt": null,
+     "net": 0
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "J three receipts 30+30+45: paid 105, balance 0 (Excel: 105 / 0 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "K income invoice + linked receipt (direction in): expense 0 everywhere (SQL 0 / Excel 0 / CSV 0 / assistant 0)",
+   "data": {
+    "case": "K income invoice + linked receipt (direction in)",
+    "year": "2021",
+    "expected": {
+     "expense": 0,
+     "income": 105,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 0,
+     "income": 105
+    },
+    "excel": {
+     "expense": 0,
+     "income": 105,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": null
+    },
+    "csv": {
+     "expense": 0,
+     "income": 105,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 0,
+     "income": 105
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "K income invoice + linked receipt (direction in): income 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)"
+  },
+  {
+   "ok": true,
+   "msg": "L USD receipt on an OMR invoice: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "L USD receipt on an OMR invoice",
+    "year": "2022",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": null
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "M undated linked receipt: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "M undated linked receipt",
+    "year": "2023",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": null
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "N no paid amount, no receipt: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "N no paid amount, no receipt",
+    "year": "2024",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": null
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "O paid inferred from written balance 65: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "O paid inferred from written balance 65",
+    "year": "2025",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 40,
+     "left": 65,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 40,
+     "left": 65,
+     "doubt": null,
+     "net": 65
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "O paid inferred from written balance 65: paid 40, balance 65 (Excel: 40 / 65 / null)"
+  },
+  {
+   "ok": true,
+   "msg": "P rent receipt linked to an owner lease: expense 0 everywhere (SQL 0 / Excel 0 / CSV 0 / assistant 0)",
+   "data": {
+    "case": "P rent receipt linked to an owner lease",
+    "year": "2010",
+    "expected": {
+     "expense": 0,
+     "income": 300,
+     "paid": null,
+     "left": null,
+     "doubt": null
+    },
+    "sql": {
+     "expense": 0,
+     "income": 300
+    },
+    "excel": {
+     "expense": 0,
+     "income": 300,
+     "paid": null,
+     "left": null,
+     "doubt": null,
+     "net": null
+    },
+    "csv": {
+     "expense": 0,
+     "income": 300,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 0,
+     "income": 300
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "P rent receipt linked to an owner lease: income 300 everywhere (SQL 300 / Excel 300 / CSV 300 / assistant 300)"
+  },
+  {
+   "ok": true,
+   "msg": "R suspected duplicate receipt, before review: expense 105 everywhere (SQL 105 / Excel 105 / CSV 105 / assistant 105)",
+   "data": {
+    "case": "R suspected duplicate receipt, before review",
+    "year": "2008",
+    "expected": {
+     "expense": 105,
+     "income": null,
+     "paid": 0,
+     "left": 105,
+     "doubt": 40
+    },
+    "sql": {
+     "expense": 105,
+     "income": 0
+    },
+    "excel": {
+     "expense": 105,
+     "income": 0,
+     "paid": 0,
+     "left": 105,
+     "doubt": 40,
+     "net": 105
+    },
+    "csv": {
+     "expense": 105,
+     "income": 0,
+     "rows": 1
+    },
+    "ask": {
+     "expense": 105,
+     "income": null
+    }
+   }
+  },
+  {
+   "ok": true,
+   "msg": "R suspected duplicate receipt, before review: paid 0, balance 105, unconfirmed 40 (Excel: 0 / 105 / 40)"
+  },
+  {
+   "ok": true,
+   "msg": "L currencies stay separate: OMR 105, USD 0 (receipt linked: true, reason: null)"
+  },
+  {
+   "ok": true,
+   "msg": "M the undated payment does not add to the year it falls back to (2026 stays 105)"
+  },
+  {
+   "ok": true,
+   "msg": "home: this month's expenses show 105.000, not 145.000"
+  },
+  {
+   "ok": true,
+   "msg": "property file: expenses 105.000, not 145.000 ( 0.000الدخل 105.000المصاريف -105.000الصافي)"
+  },
+  {
+   "ok": true,
+   "msg": "R after review: expense still 105, paid 40, balance 65 (Excel 105 / CSV 105 / assistant 105 / paid 40 / left 65)"
+  },
+  {
+   "ok": true,
+   "msg": "Excel documents sheet lists the linked receipt and marks it \"not in totals: payment\" (لا، دفعة لمستند مربوط)"
+  },
+  {
+   "ok": true,
+   "msg": "Q receipt linked to a document hidden from this staff member: not counted as an expense anywhere (Excel 0 / CSV 0 / assistant 0; receipt listed: true)"
+  },
+  {
+   "ok": true,
+   "msg": "no page errors: "
+  }
+ ]
+}

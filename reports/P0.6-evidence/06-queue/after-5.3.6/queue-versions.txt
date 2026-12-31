@@ -1,0 +1,32 @@
+NOTE 5.2: 959dd3929259602dfb979a862bb08adf1b2a9609 app.js sha256:56c0acc916725146
+NOTE 5.3.3: 12f9064cc274cf4dca329e0a0822a80f713649cf app.js sha256:469ef7cd86427caf
+NOTE 5.3.4: 803d059caf8dfb834c70a56aeed85d2d754d4a0b app.js sha256:c84971bd3f0c6e44
+NOTE 5.3.5: 789c8f10c41d26284458139b0cfe69f84fd2cb46 app.js sha256:07034665a8c2150d
+NOTE 5.3.6: working tree app.js sha256:3dac630ac44df604
+ok   5.2: the real 5.2 app stored the offline file in its own queue (daftar/queue; owner recorded: no)
+ok   5.2→5.3.6, another member logs in first: nothing uploaded under them (0), the file is kept on the device (true) and moved out of the old store (true), its name is not shown
+NOTE 5.2 device after other user: {"old":[],"items":[],"qz":["c2ca7dcd"],"rec":"c2ca7dcd"}
+ok   5.2→5.3.6: the ownerless 5.2 file is quarantined, not uploaded under anyone, kept with its fingerprint
+ok   5.2→5.3.6: re-selecting the same original WITHOUT server proof of ownership uploads it once as a NEW document (new id true), the old copy kept and marked
+ok   5.2→5.3.6→5.3.5→5.3.6: still exactly one document (1/1), nothing re-queued, the quarantined original still kept (true)
+ok   5.3.3: the real 5.3.3 app stored the offline file in its own queue (daftar/queue; owner recorded: yes)
+ok   5.3.3→5.3.6, another member logs in first: nothing uploaded under them (0), the file is kept on the device (true) and moved out of the old store (true), its name is not shown
+NOTE 5.3.3 device after other user: {"old":[],"items":[["a2536b1a",true]],"qz":[],"rec":"a2536b1a"}
+ok   5.3.3→5.3.6: the owner's pending file is uploaded once, as the owner, with its identity (1)
+ok   5.3.3→5.3.6→5.3.5→5.3.6: still exactly one document (1/1), nothing re-queued, the quarantined original still kept (true)
+ok   5.3.4: the real 5.3.4 app stored the offline file in its own queue (daftar-queue; owner recorded: yes)
+ok   5.3.4→5.3.6, another member logs in first: nothing uploaded under them (0), the file is kept on the device (true) and moved out of the old store (true), its name is not shown
+NOTE 5.3.4 device after other user: {"old":[],"items":[["36d0f8b9",true]],"qz":[],"rec":"36d0f8b9"}
+ok   5.3.4→5.3.6: the owner's pending file is uploaded once, as the owner, with its identity (1)
+ok   5.3.4→5.3.6→5.3.5→5.3.6: still exactly one document (1/1), nothing re-queued, the quarantined original still kept (true)
+ok   5.3.5: the real 5.3.5 app stored the offline file in its own queue (daftar-queue; owner recorded: yes)
+ok   5.3.5→5.3.6, another member logs in first: nothing uploaded under them (0), the file is kept on the device (true) and moved out of the old store (true), its name is not shown
+NOTE 5.3.5 device after other user: {"old":[],"items":[["290d5fa3",true]],"qz":[],"rec":"290d5fa3"}
+ok   5.3.5→5.3.6: the owner's pending file is uploaded once, as the owner, with its identity (1)
+ok   5.3.5→5.3.6→5.3.5→5.3.6: still exactly one document (1/1), nothing re-queued, the quarantined original still kept (true)
+ok   an empty queue database left behind (no stores) is rebuilt: the 5.3.3 pending file moves over and uploads once (1)
+ok   server proves the owner uploaded the original: re-selecting it keeps the old identity, once (1, same id true)
+ok   another member cannot claim the owner's original (false)
+ok   no page errors ()
+
+21 passed, 0 failed

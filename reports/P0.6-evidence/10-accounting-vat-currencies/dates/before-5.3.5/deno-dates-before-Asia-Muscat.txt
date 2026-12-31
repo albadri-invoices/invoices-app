@@ -1,0 +1,20 @@
+Uncaught error from ./tests/dates_p06_test.ts FAILED
+running 0 tests from ./tests/dates_p06_test.ts
+
+ ERRORS 
+
+./tests/dates_p06_test.ts (uncaught error)
+error: SyntaxError: The requested module '../supabase/functions/ask/lib.ts' does not provide an export named 'reportDay'
+import { reportDay, utcDay } from "../supabase/functions/ask/lib.ts";
+         ^
+    at <anonymous> (file:///tmp/claude-0/s/873934335712/scratchpad/b535/daftar/tests/dates_p06_test.ts:3:10)
+This error was not caught from a test and caused the test runner to fail on the referenced module.
+It most likely originated from a dangling promise, event/timeout handler or top-level code.
+
+ FAILURES 
+
+./tests/dates_p06_test.ts (uncaught error)
+
+FAILED | 0 passed | 1 failed (3ms)
+
+error: Test failed

@@ -1,0 +1,41 @@
+start Thu Dec 31 07:41:45 UTC 2026
+db-tests exit=0 07:42:03
+db-intentional-failure exit=1 07:42:12
+runner-selftest exit=0 07:43:05
+rent-concurrency exit=0 07:43:19
+restore-concurrency exit=0 07:43:21
+migration-test exit=0 07:43:49
+migration-p06 exit=0 07:44:25
+deno-tests exit=0 07:44:26
+ui-finalize-selftest exit=0 07:44:26
+version-check exit=0 07:44:26
+i18n-coverage exit=0 07:44:26
+csv-injection exit=0 07:44:26
+e2e exit=0 07:58:41
+e2e-p04 exit=0 07:59:49
+e2e-session exit=0 08:01:05
+e2e-p05-queue exit=0 08:02:26
+e2e-p05-accounting exit=0 08:03:37
+e2e-p06-session exit=0 08:04:30
+e2e-p06-logout exit=0 08:08:39
+e2e-p06-accounting exit=0 08:09:08
+e2e-p06-dates exit=0 08:09:49
+e2e-p06-focus exit=0 08:10:06
+queue-versions exit=0 08:11:52
+pwa-https exit=0 08:12:49
+pwa-upgrade-loop exit=0 08:16:07
+pwa-upgrade-loop-provoked exit=0 08:18:56
+currency-reference exit=0 08:19:06
+i18n-fallback exit=0 08:19:17
+forms-validation exit=0 08:19:50
+touch-targets exit=0 08:20:06
+load10k exit=0 08:20:56
+perf-scale exit=0 08:23:35
+perf-p06 exit=0 08:33:18
+ui-audit exit=0 09:07:59
+ui-audit-vat exit=0 09:12:42
+ui-finalize exit=0 09:12:42
+perm-matrix exit=0 09:13:14
+journeys exit=0 09:13:14
+end Thu Dec 31 09:13:14 UTC 2026
+RERUN_ALL_DONE

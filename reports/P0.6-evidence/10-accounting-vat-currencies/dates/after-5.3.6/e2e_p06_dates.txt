@@ -1,0 +1,9 @@
+NOTE SQL report_date: DT-ADD-0100+04=2025-12-31 DT-ADD-0400+04=2026-01-01 DT-ISSUE-1231=2025-12-31 DT-MONTH-01=2026-01-01 DT-LEAP=2024-02-29 DT-RESTORED=2024-02-29 DT-REC-NODATE=2026-02-28 DT-SAME-A=2026-05-05 DT-SAME-B=2026-05-05
+ok   SQL reference: added-at days are UTC days (01:00+04 → 2025-12-31, 04:00+04 → 2026-01-01), restored keeps its original added-at date
+ok   Asia/Muscat: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (all match)
+ok   Asia/Muscat, server timestamps as +04:00: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (all match)
+ok   UTC: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (all match)
+ok   UTC, server timestamps as +04:00: every document is in exactly one year's export, with SQL's report date, in the same order in Excel and CSV (all match)
+ok   no page errors: 
+
+6 passed, 0 failed

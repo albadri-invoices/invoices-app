@@ -1,0 +1,26 @@
+﻿المتطلب,الوصف,الحالة,الدليل المختصر,المجلد
+P06-01,سجل الاسترجاع على الخادم,PASS,restore-p06 27/27 (قبل 7/18),04-restore/
+P06-02,تنظيف آمن بعد الفشل,PASS,restore-cleanup-safety 17/17,04-restore/
+P06-03,ممنوع التنظيف بعد استرجاع متحقق منه,PASS,restore-p06 27/27,04-restore/
+P06-04,الجلسات والخروج,PASS,e2e_p06_session 10/10 (قبل 7/3)، e2e_p06_logout 6/6,05-sessions/
+P06-05,موثوقية مشغل اختبارات القاعدة,PASS,runner-selftest 13/13، الفشل المتعمد ينكشف,07-database/
+P06-06,عزل ملفات الحجر والطابور,PASS,queue-versions 21/21 (قبل 18/3)، e2e_p04_session 24/24,06-queue/
+P06-07,المحاسبة والعملات,PASS,e2e_p06_accounting 66/66، e2e_p05_accounting 36/36، currency-reference 25/25,10-accounting-vat-currencies/
+P06-08,التواريخ,PASS,e2e_p06_dates 6/6، dates_p06_test 13/13,10-accounting-vat-currencies/
+P06-09,الإيجار مع عقود متتالية,PASS,db_p06 46/46، تزامن الإيجار 5/5,11-rent/
+P06-10,حالات المشغلات والترقية والرجوع,PASS,migration-test 52/52، migration-p06 44/44,08-migrations-rollback/
+P06-11,مصفوفة RLS والتخزين (تنزيل فعلي),PASS,perm-matrix 146/146,09-rls-storage/
+P06-12,فحص الواجهة الكامل,PASS,تجاوب 306/306، فشل تطبيق غير مفسر 0، 225 FAIL خام = ENV-REALTIME,12-ui-audit/
+P06-13,السبب الجذري لتحديث PWA,PASS,74/74 (46 عادي + 28 مستفز)، 0 إعادة فتح وقت الكتابة,15-pwa/
+P06-14,الأداء 100 لين 20 ألف,مُقاس — N9 مفتوح فوق 10 آلاف,perf_p06 5 أحجام × 5 تكرار بارد ودافي,16-performance/
+P06-15,نسخة 5.3.6، إعادة كل شي على نسخة نظيفة، مقارنة مع P0.5,PASS,21-final-clean-rerun/exit-codes.txt,21-final-clean-rerun/
+مراجعة الكود,مراجعة الخلفية والكود,تمت,مراجعتين مستقلتين، 13 ملاحظة انصلحت,20-code-review/ و23-independent-review/
+OCR / XML / المساعد,مراجعة واختبار,PASS (بردود وهمية),87 اختبار Deno + 21 فحص XML في المتصفح,17-ocr-xml-assistant/
+واتساب,خادم وهمي,PASS (وهمي),10/10,18-whatsapp/
+استرجاع الكوارث A,استرجاع ZIP من التطبيق,PASS محلياً,e2e 180/180,22-disaster-recovery/
+استرجاع الكوارث B,استرجاع القاعدة محلياً بالحارس,PASS محلياً,migration-test 52/52,22-disaster-recovery/
+استرجاع الكوارث C,على Supabase المستضاف,NOT TESTED HOSTED,ممنوع,22-disaster-recovery/C-hosted-disaster-recovery.md
+Composio,فحص عن طريق Composio,NOT APPLICABLE,0 اتصالات مربوطة,14-composio-mcp/
+Firefox / WebKit,متصفحات ثانية,NOT TESTED,مو مثبتة,untested-and-blocked.md
+النظام العائلي,ما ينلمس,PASS,git diff فاضي,20-code-review/family-system-untouched.txt
+مراجعة مستقلة,مراجعين مستقلين,تمت,23-independent-review/,23-independent-review/

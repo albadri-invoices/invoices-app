@@ -1,0 +1,26 @@
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:62: NOTICE:  relation "v535_link_backup" already exists, skipping
+  فروق الدورة 2 (متوقعة من تعديلات بين الدورتين): لا شي
+ok - إعادة الترقية الثانية: كل حقل في كل مستند (الروابط، الأصول، العملة، المراجعة وأسبابها) ومفاتيح التكرار بنفس البصمة قبل الدورة 2 بالضبط
+ok - الاسترجاع المرفوض ما كتب ولا سطر: المستند المحذوف ما رجع، والعضو والعقار والأصل المتغيّر بعد النسخة باقين على الأحدث (القاعدة مو نظيفة (5 مستند أحدث من النسخة، 3011 سطر في activity، 3685 سطر في doc_keys، 2927 سطر في documents، 3 سطر في members، 2 سطر في properties، 2 سطر في rate_hits، 80 سطر في units، 480 سطر في v535_link_backup، 2 سطر في workspaces). ما نسترجع نسخة 2026-12-31 06:04:18.123177+00 فوق بيانات موجودة؛ استرجع في قاعدة جديدة نظيفة وانقل يدوياً اللي تحتاجه.
+CONTEXT:  PL/pgSQL function inline_code_block line 28 at RAISE)
+ok - نسخة بترويسة pg_dump صحيحة بس فيها أمر نظام وحذف جدول: انرفضت قبل أي تنفيذ (DUMP_REJECTED سطر 26: أمر مو مسموح في نسخة بيانات: "\\! touch /tmp/claude-0/pwned-17796" | سطر 27: أمر مو مسموح في نسخة بيانات: "DROP TABLE public.units;")
+ok - النسخة المقصوصة والنسخة اللي بصمتها ما تطابق ملف البصمة: انرفضت بدون كتابة
+ok - الحارس يفحص كل جداول التطبيق: سطر واحد في جدول الخدمات يرفض الاسترجاع (القاعدة مو نظيفة (1 سطر في categories). ما نسترجع نسخة 2026-12-31 06:04:18.123177+00 فوق بيانات موجودة؛ استرجع في قاعدة جديدة نظيفة وانقل يدوياً اللي تحتاجه.
+CONTEXT:  PL/pgSQL function inline_code_block line 28 at RAISE)
+ok - الاسترجاع بدور مالك الجداول بدون superuser: ينرفض بسبب واضح وبدون كتابة (ما ندّعي إنه يشتغل على Supabase المستضاف)
+ok - فشل في نص الاسترجاع (مستند مكرر بعد ما انكتبت المساحات والعقارات والوحدات): المعاملة كلها انلغت، صفر سطور (duplicate key value violates unique constraint )
+ok - وقت الاسترجاع الجداول مقفولة: كتابة من جلسة ثانية انمنعت (ERROR:  canceling statement due to lock timeout
+LINE 1: update public.workspaces set name = name
+               ^)
+ok - استرجاع نسخة 5.2 في قاعدة نظيفة: 2924 مستند ومفاتيحها بنفس البصمة
+psql:supabase/migrations/20261226000001_v53.sql:25: NOTICE:  constraint "documents_pay_role_check" of relation "documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:297: NOTICE:  trigger "documents_v53" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:313: NOTICE:  trigger "documents_v53_after" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:485: NOTICE:  policy "cc_select" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:488: NOTICE:  policy "cc_insert" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:559: NOTICE:  trigger "documents_zzredact" for relation "public.documents" does not exist, skipping
+psql:supabase/migrations/20261226000001_v53.sql:651: NOTICE:  trigger "currency_checks_before" for relation "public.currency_checks" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  schema "pg_temp" does not exist, skipping
+ok - ترقية النسخة المسترجعة: 1202 مفتاح inv2 (نفس الترقية الأولى) والتعارضين نفسهم موثقين
+ok - عزل المساحات سليم في القاعدة المسترجعة

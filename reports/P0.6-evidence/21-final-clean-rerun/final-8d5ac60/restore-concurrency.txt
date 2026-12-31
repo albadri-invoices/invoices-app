@@ -1,0 +1,8 @@
+NOTE cleanup exit=0:  
+NOTE insert exit=3: ERROR:  السطر مو من خطة عملية استرجاع جارية لهالمستخدم والمساحة CONTEXT:  PL/pgSQL function public.restore_track() line 9 at RAISE 
+ok - التنظيف نجح
+ok - الإضافة اللي وصلت وقت التنظيف انرفضت (ما انحفظت بعده)
+ok - ما بقى أي مستند من العملية بعد التنظيف (العدد=0)
+ok - حالة العملية discarding (discarding)
+RESTORE_CONCURRENCY ok=4 fail=0
+RESTORE_CONCURRENCY_PASSED

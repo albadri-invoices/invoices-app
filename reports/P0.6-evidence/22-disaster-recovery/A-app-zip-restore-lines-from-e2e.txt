@@ -1,0 +1,13 @@
+ok   document edited during backup (same count): no mixed backup is produced, user asked to retry
+ok   an original file replaced at the same path during backup: no backup produced, user asked to retry
+ok   a property renamed during backup: no backup produced, user asked to retry
+ok   full backup ZIP with table (69 docs)
+ok   backup contains every photo (33/33)
+ok   backup restored into an empty workspace: 69 docs, 33 files verified by SHA-256
+ok   restored receipts are linked like the original (9/9)
+ok   every field of every document compared after restore (3036 values)
+ok   restore keeps the real created_at for a receipt without a date (reports still date it 2026-01-03), workspace gets its final name only after verification
+ok   tampered/partial backups rejected before any write (48 passed, 0 failed)
+ok   restore survives lost responses and outages, resumes without duplicates, and reports leftovers honestly (16 passed, 0 failed)
+ok   cleanup/resume never touch a finished or partial restore, another user's or workspace's journal, a tampered journal, or data added later (17 passed, 0 failed)
+ok   restore cleanup fails closed, ownership comes from the server ledger, and a verified restore is never cleaned (29 passed, 0 failed)

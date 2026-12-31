@@ -1,0 +1,24 @@
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:55: NOTICE:  FAIL - متأخرات برقم العقد القديم (الوحدة مختارة): تنربط بالعقد القديم، مو الجديد
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:56: NOTICE:  FAIL - العقد الجديد ما انخصم منه شي من متأخرات القديم
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:60: NOTICE:  FAIL - رقم عقد غير موجود: ما ينربط بعقد الوحدة الحالي، يطلب مراجعة
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:63: NOTICE:  ok - عقد ثاني بنفس الرقم مرفوض: PT409 | عقد الإيجار رقم NEW-2 موجود من قبل
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:67: NOTICE:  ok - عملة السند تختلف عن عملة العقد: ما ينحسب
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:71: NOTICE:  FAIL - دفعة جزئية 60: أبريل = 60
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:75: NOTICE:  FAIL - دفعة 240 بعد 60: أبريل 120، مايو 120، يونيو 60، يوليو 0
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:78: NOTICE:  FAIL - تعديل السند من 60 إلى 30: الموزع 270
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:80: NOTICE:  FAIL - حذف السند: الموزع 240
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:86: NOTICE:  ok - دفع زائد 500 على عقد 200: الموزع 200 بس (ما فيه توزيع زائد)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:89: NOTICE:  ok - سند مكرر بنفس الرقم: مرفوض (PT409 | السند رقم RC-1 موجود من قبل)
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:92: NOTICE:  ok - تغيير الوحدة لوحدة ما فيها العقد المكتوب في السند: ينفك ويطلب مراجعة
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:95: NOTICE:  ok - تغيير العقد يدوياً: اختيار المستخدم يبقى
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:101: NOTICE:  ok - عقدين متداخلين وسند بدون رقم عقد: ما نختار، مراجعة
+P06_TOTAL 14
+P06_FAILED
+متأخرات برقم العقد القديم (الوحدة مختارة): تنربط بالعقد القديم، مو الجديد
+العقد الجديد ما انخصم منه شي من متأخرات القديم
+رقم عقد غير موجود: ما ينربط بعقد الوحدة الحالي، يطلب مراجعة
+دفعة جزئية 60: أبريل = 60
+دفعة 240 بعد 60: أبريل 120، مايو 120، يونيو 60، يوليو 0
+تعديل السند من 60 إلى 30: الموزع 270
+حذف السند: الموزع 240
+psql:/tmp/claude-0/s/873934335712/scratchpad/p06/rent_only.sql:111: ERROR:  division by zero

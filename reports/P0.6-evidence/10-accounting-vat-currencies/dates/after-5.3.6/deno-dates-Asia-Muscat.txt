@@ -1,0 +1,17 @@
+running 13 tests from ./tests/dates_p06_test.ts
+[TZ=Asia/Muscat] إضافة 2026-01-01T01:00:00+04:00 = يوم 2025-12-31 UTC (مو قص النص) ... ok (1ms)
+[TZ=Asia/Muscat] نفس اللحظة بصيغة UTC ... ok (197µs)
+[TZ=Asia/Muscat] إضافة 2026-01-01T00:30:00Z ... ok (159µs)
+[TZ=Asia/Muscat] إضافة بمسافة بدل T (صيغة Postgres) ... ok (61µs)
+[TZ=Asia/Muscat] تاريخ الإضافة الأصلي (مسترجع) قبل تاريخ الإضافة ... ok (55µs)
+[TZ=Asia/Muscat] تاريخ المستند 31 ديسمبر وشهر الخدمة يناير ← تاريخ المستند ... ok (95µs)
+[TZ=Asia/Muscat] بدون تاريخ مستند ← شهر الخدمة ... ok (114µs)
+[TZ=Asia/Muscat] عقد ← بداية العقد ... ok (1ms)
+[TZ=Asia/Muscat] 29 فبراير في سنة كبيسة كما هو ... ok (31µs)
+[TZ=Asia/Muscat] 1 يناير مدني ما يتغير يومه ... ok (22µs)
+[TZ=Asia/Muscat] سند بلا تاريخ ← يوم الإضافة UTC ... ok (45µs)
+[TZ=Asia/Muscat] كل التواريخ مفقودة ... ok (11µs)
+[TZ=Asia/Muscat] القص القديم كان يعطي يوم غلط (يوثق الخلل) ... ok (92µs)
+
+ok | 13 passed | 0 failed (13ms)
+

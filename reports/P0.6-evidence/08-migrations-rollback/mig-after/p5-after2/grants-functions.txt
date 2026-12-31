@@ -1,0 +1,78 @@
+accept_invite(p_token text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+actor_name(ws uuid, uid uuid) postgres=X/postgres service_role=X/postgres
+admin_set_limits(p_db_mb integer, p_storage_mb integer, p_users integer, p_plan text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+admin_stats() postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+can_edit(ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+can_see(ws uuid, k text, cat uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_ask(p_ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_scan(p_ws uuid, p_n integer, p_key text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_scan_for(p_user uuid, p_ws uuid, p_key text) postgres=X/postgres service_role=X/postgres
+create_workspace(p_name text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+currency_checks_before() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+delete_my_account() postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+doc_keys_for(d documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_activity() postgres=X/postgres service_role=X/postgres
+documents_after() postgres=X/postgres service_role=X/postgres
+documents_before() postgres=X/postgres service_role=X/postgres
+documents_keys() postgres=X/postgres service_role=X/postgres
+documents_v53() postgres=X/postgres service_role=X/postgres
+documents_v53_after() postgres=X/postgres service_role=X/postgres
+documents_zcategory() postgres=X/postgres service_role=X/postgres
+documents_zzredact() postgres=X/postgres service_role=X/postgres
+dup_amount_prev(p_ws uuid, p_id uuid, p_amount numeric, p_currency text, p_date date, p_created timestamp with time zone, p_party text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+dup_reason(d documents, key text, e documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+fmt3(n numeric) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+has_perm(ws uuid, p text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+has_perm_for(p_user uuid, ws uuid, p text) postgres=X/postgres service_role=X/postgres
+hit_rate(p_bucket text, p_max integer, p_window integer) postgres=X/postgres service_role=X/postgres
+is_member(ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+is_owner(ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+is_platform_admin() postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+kind_ar(k text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+kind_service(k text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+latin_digits(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+lease_months(s date, e date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+legacy_currency_candidates(p_ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+log_event(p_level text, p_source text, p_code text, p_message text, p_ctx jsonb, p_ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+member_perm(m members, p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+members_guard() postgres=X/postgres service_role=X/postgres
+month_ar(d date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+months_elapsed(s date, c date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+my_role(ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+my_workspaces_summary() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_acct(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_ar(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_no(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+path_ws(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+places_activity() postgres=X/postgres service_role=X/postgres
+plan_member_limit(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+plan_scan_limit(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+quarantine_owner_ok(p_ws uuid, p_doc uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+rent_balance(p_ws uuid, p_date date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+rent_rows(p_ws uuid, p_date date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+rent_schedule_asof(p_ws uuid, p_date date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+report_date(d documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_begin(p_restore_id uuid, p_name text, p_plan jsonb) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_cleanup(p_restore_id uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_counts(p_restore_id uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_finish(p_restore_id uuid, p_name text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_mark_verified(p_restore_id uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_name_discarded(p_restore_id uuid, p_name text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+restore_track() postgres=X/postgres service_role=X/postgres
+role_perm(r text, p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+same_acct(a text, b text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+same_vendor(a documents, b documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+sees_all(ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+set_services(p_ws uuid, p_services text[]) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+similar_name(a text, b text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+storage_doc_ok(p_name text, p_owner uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+storage_doc_unused(p_name text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+storage_docs(p_name text) postgres=X/postgres service_role=X/postgres
+units_after() postgres=X/postgres service_role=X/postgres
+v53_actor_sees(ws uuid, k text, cat uuid) postgres=X/postgres service_role=X/postgres
+v53_installed_at() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+vendor_key(d documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+vis_class(k text, cat uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+wa_claim(p_phone text, p_code text) postgres=X/postgres service_role=X/postgres
+wa_link_code(p_ws uuid, p_phone text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+ws_plan(p_ws uuid) postgres=X/postgres authenticated=X/postgres service_role=X/postgres

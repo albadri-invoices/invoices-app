@@ -1,0 +1,38 @@
+﻿الفحص,P0.5 (5.3.5),نجح,فشل,exit,الحالة,ملاحظة
+db-tests (ASSERT),301,347,0,0,PASS,db_test + db_p04 + db_p05 + db_p06 + rent_reference
+db-intentional-failure,—,348,1,1,PASS,الفشل المتعمد لازم ينكشف (exit≠0 وسطر فشل واحد)
+runner-selftest,—,13,0,0,PASS,
+rent-concurrency,—,5,0,0,PASS,
+restore-concurrency,—,4,0,0,PASS,
+migration-test,52,52,0,0,PASS,
+migration-p06,—,44,0,0,PASS,
+deno-tests,54,97,0,0,PASS,
+e2e,179,180,0,0,PASS,
+e2e-p04,50,50,0,0,PASS,
+e2e-session,24,24,0,0,PASS,
+e2e-p05-queue,19,19,0,0,PASS,
+e2e-p05-accounting,36,36,0,0,PASS,
+e2e-p06-session,—,10,0,0,PASS,
+e2e-p06-logout,—,6,0,0,PASS,
+e2e-p06-accounting,—,66,0,0,PASS,
+e2e-p06-dates,—,6,0,0,PASS,
+e2e-p06-focus,—,4,0,0,PASS,
+queue-versions,—,21,0,0,PASS,
+pwa-https,32,32,0,0,PASS,
+load10k,8,8,0,0,PASS,
+pwa-upgrade-loop,—,46,0,0,PASS,تحوّل 46/46؛ إعادة فتح أثناء الكتابة: 0
+pwa-upgrade-loop-provoked,—,28,0,0,PASS,تحوّل 28/28؛ إعادة فتح أثناء الكتابة: 0
+currency-reference,25,25,0,0,PASS,
+i18n-fallback,4,4,0,0,PASS,
+forms-validation,15,15,0,0,PASS,
+touch-targets,25,25,0,0,PASS,
+csv-injection,9,9,0,0,PASS,
+perm-matrix,—,146,0,0,PASS,
+journeys,10/10,10,0,0,PASS,
+version-check,—,1,0,0,PASS,
+ui-finalize-selftest,—,1,0,0,PASS,
+i18n-coverage,—,1,0,0,PASS,
+perf-scale,5 أحجام,5,0,0,PASS,
+perf-p06,—,50,0,0,PASS,5 أحجام × 5 تكرار × بارد ودافي
+ui-responsive,234/234,306,0,0,PASS,306 حالة (14 مقاس + 3 تكبير 200%، عربي وإنجليزي)
+ui-controls (الخام),571 (559 PASS / 12 SKIP بعد التصنيف),"{""FAIL"": 225, ""PASS"": 362, ""SKIP"": 12, ""WARN"": 22}",,0,انظر 12-ui-audit,"FAIL الخام كلها مصنفة ENV-REALTIME (بيئة بدون خادم Realtime)؛ فشل التطبيق غير المفسر = 0؛ عناصر: {"""": 714, ""ENV-REALTIME"": 225, ""EXPECTED-NO-CHANGE"": 22}"

@@ -1,0 +1,50 @@
+psql:tests/db_p05_test.sql:83: NOTICE:  ok - السند انربط بالفاتورة من رقمها
+psql:tests/db_p05_test.sql:84: NOTICE:  ok - الإشعار الدائن انربط بالفاتورة
+psql:tests/db_p05_test.sql:87: NOTICE:  ok - الدفتر: فاتورة 105 + سند مربوط 40 + إشعار دائن 10 = مصروف 95 (السند ما ينحسب مرة ثانية)
+psql:tests/db_p05_test.sql:88: NOTICE:  ok - السند المربوط ما يطلع في الدفتر كمصروف
+psql:tests/db_p05_test.sql:89: NOTICE:  ok - تاريخ الإصدار 31 ديسمبر يسبق شهر الخدمة يناير (نفس التطبيق والمساعد)
+psql:tests/db_p05_test.sql:90: NOTICE:  ok - شهر بس: تاريخ التقرير = شهر الفاتورة
+psql:tests/db_p05_test.sql:91: NOTICE:  ok - عقد ببداية بس: تاريخ التقرير = البداية
+psql:tests/db_p05_test.sql:92: NOTICE:  ok - فترة الخدمة تبقى محفوظة لحالها
+psql:tests/db_p05_test.sql:101: NOTICE:  ok - مسترجع في سنة ثانية: تاريخ الإنشاء الأصلي (2024)، مو تاريخ الاسترجاع
+psql:tests/db_p05_test.sql:102: NOTICE:  ok - بدون تاريخ: يوم الإنشاء بتوقيت UTC (31 ديسمبر) حتى لو الجلسة بتوقيت مسقط
+psql:tests/db_p05_test.sql:107: NOTICE:  ok - قبل: الإشعار والفاتورة في نفس الخدمة، فنص الربط فيه رقمها (مسموح)
+psql:tests/db_p05_test.sql:111: NOTICE:  ok - الموظف ما يشوف الفاتورة بعد نقلها لتصنيف خاص
+psql:tests/db_p05_test.sql:114: NOTICE:  ok - بعد تغيير تصنيف الفاتورة: نص الربط في الإشعار المربوط صار عام (مربوط بـفاتورة)
+psql:tests/db_p05_test.sql:115: NOTICE:  ok - والسند المربوط كمان
+psql:tests/db_p05_test.sql:123: NOTICE:  ok - تغيير نوع المستند الأب لخدمة ثانية: نص الربط عند الموظف صار عام
+psql:supabase/migrations/20261229000001_v535.sql:43: NOTICE:  table "_v535_trg_after" does not exist, skipping
+psql:supabase/migrations/20261229000001_v535.sql:62: NOTICE:  relation "v535_link_backup" already exists, skipping
+psql:supabase/migrations/20261230000001_v536.sql:15: NOTICE:  relation "restore_ops" already exists, skipping
+psql:supabase/migrations/20261230000001_v536.sql:23: NOTICE:  relation "restore_items" already exists, skipping
+psql:supabase/migrations/20261230000001_v536.sql:24: NOTICE:  relation "restore_items_item" already exists, skipping
+psql:supabase/migrations/20261230000001_v536.sql:108: NOTICE:  table "v536_trigger_state" does not exist, skipping
+psql:tests/db_p05_test.sql:136: NOTICE:  ok - الترقية رجعت كل المشغلات شغالة مثل قبل
+psql:tests/db_p05_test.sql:137: NOTICE:  ok - النص القديم اللي يكشف رقم الفاتورة انمسح: مربوط بـفاتورة
+psql:tests/db_p05_test.sql:138: NOTICE:  ok - سبب الربط القديم باسم المستأجر صار عام
+psql:tests/db_p05_test.sql:139: NOTICE:  ok - النص الأصلي محفوظ في جدول خاص (ما انحذف)
+psql:tests/db_p05_test.sql:140: NOTICE:  ok - التنظيف ما غيّر المبلغ ولا الربط
+psql:tests/db_p05_test.sql:142: NOTICE:  ok - جدول النصوص الأصلية مقفول حتى عن المالك
+psql:tests/db_p05_test.sql:156: NOTICE:  ok - موظف الكهرباء والماء يشوف فواتير الخدمات بس
+psql:tests/db_p05_test.sql:157: NOTICE:  ok - موظف السندات والفواتير ما يشوف الكهرباء ولا العقود
+psql:tests/db_p05_test.sql:158: NOTICE:  ok - موظف الإيجارات يشوف العقود بس
+psql:tests/db_p05_test.sql:159: NOTICE:  ok - موظف التصنيف الخاص يشوف مستندات تصنيفه بس
+psql:tests/db_p05_test.sql:160: NOTICE:  ok - مستخدم مساحة ثانية ما يشوف شي
+psql:tests/db_p05_test.sql:163: NOTICE:  ok - قبل الحذف: العضو يشوف
+psql:tests/db_p05_test.sql:166: NOTICE:  ok - بعد حذفه من المساحة: ولا مستند
+psql:tests/db_p05_test.sql:167: NOTICE:  ok - بعد حذفه: ما يقدر يضيف
+psql:tests/db_p05_test.sql:168: NOTICE:  ok - بعد حذفه: ما يشوف الملفات
+psql:tests/db_p05_test.sql:173: NOTICE:  ok - بعد تقليل الصلاحية: يشوف العقود بس فوراً
+psql:tests/db_p05_test.sql:175: NOTICE:  ok - وبدون صلاحية تعديل: ما يعدّل
+psql:tests/db_p05_test.sql:206: NOTICE:  ok - موظف خدمة ثانية، مستخدم مساحة ثانية، وعضو محذوف: ولا عملية تخزين على أصل الكهرباء (ولا وحدة)
+psql:tests/db_p05_test.sql:207: NOTICE:  ok - الملف باقي بعد محاولاتهم
+psql:tests/db_p05_test.sql:213: NOTICE:  ok - موظف الكهرباء والماء (عنده رفع وحذف): كل عمليات التخزين على أصل فاتورته (delete=true,download=true,insert=true,list=true,select=true,update=true,upsert=true)
+psql:tests/db_p05_test.sql:217: NOTICE:  ok - actor_name ما يرجع أسماء أعضاء مساحة ثانية (مقفولة)
+psql:tests/db_p05_test.sql:218: NOTICE:  ok - storage_doc_unused ما تجاوب عن مسارات مساحة ثانية
+psql:tests/db_p05_test.sql:221: NOTICE:  ok - كل دالة SECURITY DEFINER فيها search_path ثابت
+psql:tests/db_p05_test.sql:223: NOTICE:  ok - الزائر بدون حساب (anon) ما ينفذ أي دالة SECURITY DEFINER
+psql:tests/db_p05_test.sql:224: NOTICE:  ok - كل الجداول عليها RLS
+psql:tests/db_p05_test.sql:226: NOTICE:  ok - كل العروض (views) بصلاحية المستخدم نفسه
+psql:tests/db_p05_test.sql:230: NOTICE:  ok - سجل النشاط يكتب اسم العضو (الدالة تشتغل داخل الخادم)
+P05_TOTAL 42
+P05_PASSED

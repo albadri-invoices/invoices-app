@@ -1,0 +1,32 @@
+backup: 69 docs, 33 files
+ok   P06-01 500 during cleanup reads: zero rows deleted (docs 3->3, units 3->3, props 2->2, cats 2->2, files 3->3), exit 1, not called empty
+ok   P06-01 401 during cleanup reads: zero rows deleted (docs 3->3, units 3->3, props 2->2, cats 2->2, files 3->3), exit 1, not called empty
+ok   P06-01 403 during cleanup reads: zero rows deleted (docs 3->3, units 3->3, props 2->2, cats 2->2, files 3->3), exit 1, not called empty
+ok   P06-01 timeout/drop during cleanup reads: zero rows deleted (docs 3->3, units 3->3, props 2->2, cats 2->2, files 3->3), exit 1, not called empty
+ok   P06-01 server failure in the middle of cleanup: all-or-nothing (docs 3->3, units 3->3, files 3->3, exit 1)
+ok   P06-01 after the failure is gone, cleanup finishes and proves empty ({"name":"❌ استرجاع فشل f1f116a6 (فاضية، تقدر تحذفها)","d":0,"u":0,"p":0,"c":0,"f":0})
+ok   P06-01 foreign document on a restored unit: unit kept (1) and the link intact (true), exit 1
+ok   P06-01 (setup) the foreign receipt is really linked before cleanup (true)
+ok   P06-01 foreign receipt linked to a restored document: document kept (1), link intact (true)
+ok   P06-01 file shared with a document that is not the restore's: file kept (true)
+ok   P06-01 document inserted concurrently with cleanup on a restored unit: unit kept (1), link intact (true), exit 1
+ok   P06-01 unit inserted concurrently with cleanup on a restored property: property kept (1), unit intact (true), exit 1
+ok   P06-02 two concurrent restores: cleaning one (exit 0) leaves the other workspace byte-for-byte unchanged (codes 4/4)
+ok   P06-02 rebuilt journal claiming a user-created document in the same workspace: not deleted (1)
+ok   P06-02 journal whose restore id has no server record: refused, zero writes (exit 5, writes 0)
+ok   P06-02 restore_begin with a plan naming an EXISTING document is refused (409)
+ok   P06-02 inserting a row that is not in the restore's plan with its x-restore-id is refused (403)
+ok   P06-02 another user cannot clean (403), read counts (403), list ops (0) or items (403) of this restore; data unchanged
+ok   P06-03 rename fails (500) after verified: DELETE count 0, data exact true, exit 4, data_kept true
+ok   P06-03 (500) resume after the failed rename finishes with the final name (exit 0, name عقارات العائلة (مسترجعة))
+ok   P06-03 (500) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+ok   P06-03 rename fails (403) after verified: DELETE count 0, data exact true, exit 4, data_kept true
+ok   P06-03 (403) resume after the failed rename finishes with the final name (exit 0, name عقارات العائلة (مسترجعة))
+ok   P06-03 (403) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+ok   P06-03 rename fails (400) after verified: DELETE count 0, data exact true, exit 4, data_kept true
+ok   P06-03 (400) resume after the failed rename finishes with the final name (exit 0, name عقارات العائلة (مسترجعة))
+ok   P06-03 (400) cleanup after a verified restore is refused, zero writes (exit 5, writes 0)
+ok   P06-03 rename applied but reply lost then outage: DELETE count 0, data exact, resume exit 0
+ok   P06-03 marking verified on the server fails: DELETE count 0, data exact true (exit 4)
+
+29 passed, 0 failed

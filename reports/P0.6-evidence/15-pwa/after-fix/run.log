@@ -1,0 +1,14 @@
+ok   5.3.5 -> 5.3.6 [cross-origin] #1: 6066ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #2: 6060ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #3: 1552ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #4: 1550ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #5: 5053ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #6: 1537ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #7: 6053ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #8: 5071ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #1: 8332ms api=32 appReloads=0 waitingSeen=false nudges=0 busy={"waitingSeen":false,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #2: 8330ms api=32 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+SUMMARY 5.3.5->5.3.6 cross-origin: 8/8 switched; median 5071ms max 6066ms
+SUMMARY 5.3.5->5.3.6 cross-origin busy: 2/2 switched; median 8332ms max 8332ms
+BUSY: 2 attempts, waiting state seen while unsent text was in the box in 1, reloads while typing: 0
+PWA_LOOP_PASSED

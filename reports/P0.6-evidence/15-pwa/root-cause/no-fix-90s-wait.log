@@ -1,0 +1,6 @@
+FAIL 5.3.5 -> 5.3.6 [cross-origin] #1: no switch in 30s; last {"installing":null,"waiting":"sw.js:installed","active":"sw.js:activated","controller":true,"caches":["kaydly-5.3.5","kaydly-5.3.6"]} api=40 appReloads=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #2: 1540ms api=30 appReloads=0
+FAIL 5.3.5 -> 5.3.6 [cross-origin] #3: no switch in 30s; last {"installing":null,"waiting":"sw.js:installed","active":"sw.js:activated","controller":true,"caches":["kaydly-5.3.5","kaydly-5.3.6"]} api=40 appReloads=0
+SUMMARY 5.3.5->5.3.6 cross-origin: 1/3 switched; median 1540ms max 1540ms
+BUSY: 0 attempts, waiting state seen while unsent text was in the box in 0, reloads while typing: 0
+PWA_LOOP_FAILED 2

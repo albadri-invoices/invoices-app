@@ -1,0 +1,58 @@
+ok   5.3.5 -> 5.3.6 [same-origin] #1: 1540ms api=15 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #2: 1551ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #3: 1541ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #4: 1545ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #5: 1540ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #6: 1545ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #7: 1546ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #8: 1553ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin] #9: 5082ms api=17 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [same-origin] #10: 1542ms api=15 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.4 -> 5.3.6 [same-origin] #1: 1543ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.4 -> 5.3.6 [same-origin] #2: 5066ms api=17 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.4 -> 5.3.6 [same-origin] #3: 1550ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [same-origin] #1: 1558ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [same-origin] #2: 1563ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [same-origin] #3: 1563ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.2.0 -> 5.3.6 [same-origin] #1: 1541ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.2.0 -> 5.3.6 [same-origin] #2: 1541ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.2.0 -> 5.3.6 [same-origin] #3: 1543ms api=16 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #1: 1556ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #2: 1553ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #3: 1551ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #4: 5057ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #5: 5058ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #6: 1543ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #7: 5064ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.5 -> 5.3.6 [cross-origin] #8: 1547ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #9: 1543ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [cross-origin] #10: 1549ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.4 -> 5.3.6 [cross-origin] #1: 1544ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.4 -> 5.3.6 [cross-origin] #2: 5076ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.3.4 -> 5.3.6 [cross-origin] #3: 1545ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [cross-origin] #1: 1544ms api=28 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [cross-origin] #2: 1545ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.3 -> 5.3.6 [cross-origin] #3: 1540ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.2.0 -> 5.3.6 [cross-origin] #1: 5069ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.2.0 -> 5.3.6 [cross-origin] #2: 6065ms api=31 appReloads=0 waitingSeen=true nudges=1
+ok   5.2.0 -> 5.3.6 [cross-origin] #3: 1546ms api=30 appReloads=0 waitingSeen=false nudges=0
+ok   5.3.5 -> 5.3.6 [same-origin busy] #1: 8332ms api=18 appReloads=0 waitingSeen=false nudges=0 busy={"waitingSeen":false,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [same-origin busy] #2: 8380ms api=18 appReloads=0 waitingSeen=false nudges=0 busy={"waitingSeen":false,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [same-origin busy] #3: 8363ms api=17 appReloads=0 waitingSeen=false nudges=0 busy={"waitingSeen":false,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [same-origin busy] #4: 8422ms api=18 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #1: 8360ms api=30 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #2: 8355ms api=32 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #3: 8361ms api=32 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+ok   5.3.5 -> 5.3.6 [cross-origin busy] #4: 8349ms api=32 appReloads=0 waitingSeen=false nudges=1 busy={"waitingSeen":true,"reloadsWhileOpen":0,"textKept":true}
+SUMMARY 5.3.5->5.3.6 same-origin: 10/10 switched; median 1545ms max 5082ms
+SUMMARY 5.3.4->5.3.6 same-origin: 3/3 switched; median 1550ms max 5066ms
+SUMMARY 5.3.3->5.3.6 same-origin: 3/3 switched; median 1563ms max 1563ms
+SUMMARY 5.2.0->5.3.6 same-origin: 3/3 switched; median 1541ms max 1543ms
+SUMMARY 5.3.5->5.3.6 cross-origin: 10/10 switched; median 1553ms max 5064ms
+SUMMARY 5.3.4->5.3.6 cross-origin: 3/3 switched; median 1545ms max 5076ms
+SUMMARY 5.3.3->5.3.6 cross-origin: 3/3 switched; median 1544ms max 1545ms
+SUMMARY 5.2.0->5.3.6 cross-origin: 3/3 switched; median 5069ms max 6065ms
+SUMMARY 5.3.5->5.3.6 same-origin busy: 4/4 switched; median 8380ms max 8422ms
+SUMMARY 5.3.5->5.3.6 cross-origin busy: 4/4 switched; median 8360ms max 8361ms
+BUSY: 8 attempts, waiting state seen while unsent text was in the box in 5, reloads while typing: 0
+PWA_LOOP_PASSED

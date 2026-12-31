@@ -1,0 +1,53 @@
+psql:tests/db_p04_test.sql:94: NOTICE:  ok - سهى ما تشوف العقد ولا الفواتير
+psql:tests/db_p04_test.sql:106: NOTICE:  ok - سندات سهى: الربط وأسباب المراجعة ما تكشف مورد ولا مستأجر ولا مبلغ ولا رقم ولا معرّف المستند المحجوب (وجد: -)
+psql:tests/db_p04_test.sql:111: NOTICE:  ok - الربط الداخلي (للتقارير) يصير مثل ما يصير لو المالك حفظه: سند الإيجار بعقده، وسند الكهرباء والماء بفواتيرهم
+psql:tests/db_p04_test.sql:112: NOTICE:  ok - سند فاتورة المشتريات ينربط بالفاتورة داخلياً مثل ما يصير للمالك
+psql:tests/db_p04_test.sql:117: NOTICE:  ok - سجل النشاط اللي تشوفه سهى ما فيه مستندات محجوبة
+psql:tests/db_p04_test.sql:120: NOTICE:  ok - مفاتيح التكرار: كل مفتاح تشوفه سهى لمستند هي تشوفه
+psql:tests/db_p04_test.sql:124: NOTICE:  ok - نفس صورة مستند محجوب: PT409 برسالة عامة، بدون معرّف في DETAIL (PT409 | المستند موجود من قبل في المساحة (في خدمة ما عندك صلاحية عليها) |  | duplicate)
+psql:tests/db_p04_test.sql:129: NOTICE:  ok - الربط اليدوي بمستند محجوب ينرفض بنفس رسالة المستند غير الموجود (PT403 | مستند مرتبط غير صحيح |  | )
+psql:tests/db_p04_test.sql:139: NOTICE:  ok - رينا تشوف العقد وما تشوف سنداته
+psql:tests/db_p04_test.sql:146: NOTICE:  ok - سند محجوب (1): ما تغيّر فيه شي غير إعادة الحساب المسموحة ()
+psql:tests/db_p04_test.sql:148: NOTICE:  ok - سند محجوب (2): ما تغيّر فيه شي غير إعادة الحساب المسموحة ()
+psql:tests/db_p04_test.sql:149: NOTICE:  ok - سند سهى: ما تغيّر فيه شي غير إعادة الحساب المسموحة
+psql:tests/db_p04_test.sql:151: NOTICE:  ok - تنبيه «قد يكون مكرر» على السند المحجوب باقي بعد تعديل رينا
+psql:tests/db_p04_test.sql:154: NOTICE:  ok - السندات المحجوبة ما تنسجل باسم رينا (هي ما عدّلتها)
+psql:tests/db_p04_test.sql:156: NOTICE:  ok - سجل النشاط ما يقول إن رينا عدّلت سندات ما تشوفها
+psql:tests/db_p04_test.sql:160: NOTICE:  ok - إلغاء العقد اللي كتبته رينا ما يكشف شي من السندات
+psql:tests/db_p04_test.sql:169: NOTICE:  ok - فاتورة الكهرباء المحجوبة ما تغيّر فيها ولا حقل لما سهى عدّلت سندها
+psql:tests/db_p04_test.sql:170: NOTICE:  ok - فاتورة المشتريات المحجوبة ما تغيّرت
+psql:tests/db_p04_test.sql:171: NOTICE:  ok - نص ربط السند بعد التعديل ما يكشف الفاتورة المحجوبة (مربوط بـفاتورة كهرباء | )
+psql:tests/db_p04_test.sql:179: NOTICE:  ok - بعد تعديل المالك للفاتورة: نص سند سهى ما يكشف المبلغ الجديد ولا المورد
+psql:tests/db_p04_test.sql:181: NOTICE:  ok - بعد تعديل المالك للعقد: سندات الإيجار الظاهرة لسهى ما تكشف المستأجر
+psql:tests/db_p04_test.sql:188: NOTICE:  ok - بعد نقل السند لخدمة ما عندها صلاحية: سهى ما تشوفه
+psql:tests/db_p04_test.sql:197: NOTICE:  ok - سند حفظته موظفة وسند حفظه المالك: نفس الربط الداخلي
+psql:tests/db_p04_test.sql:202: NOTICE:  ok - سهى ما تشوف (ولا تنزّل) أصل فاتورة محجوبة
+psql:tests/db_p04_test.sql:204: NOTICE:  ok - سهى ما ترفع ملف باسم مستند محجوب (42501 | new row violates row-level security policy for table "objects" |  | )
+psql:tests/db_p04_test.sql:206: NOTICE:  ok - سهى ما تستبدل أصل فاتورة محجوبة
+psql:tests/db_p04_test.sql:208: NOTICE:  ok - سهى ما تحذف أصل فاتورة محجوبة
+psql:tests/db_p04_test.sql:212: NOTICE:  ok - الرفع قبل السجل: سهى تشوف ملفها الجديد
+psql:tests/db_p04_test.sql:214: NOTICE:  ok - رينا (خدمة ثانية) ما تشوف ملف سهى اللي ما له سجل
+psql:tests/db_p04_test.sql:217: NOTICE:  ok - بعد السجل: سهى تشوف أصل سندها
+psql:tests/db_p04_test.sql:219: NOTICE:  ok - سهى تستبدل أصل سندها (upsert)
+psql:tests/db_p04_test.sql:221: NOTICE:  ok - رينا ما تشوف أصل سند محجوب عنها
+psql:tests/db_p04_test.sql:223: NOTICE:  ok - المالك يشوف كل الأصول
+psql:tests/db_p04_test.sql:229: NOTICE:  ok - بعد سحب العضوية: ندى ما تشوف أصول ولا مستندات
+psql:tests/db_p04_test.sql:230: NOTICE:  ok - بعد سحب العضوية: ندى ما ترفع
+psql:tests/db_p04_test.sql:239: NOTICE:  ok - checked_at ما ينزوّر (يا ينرفض أو ينحفظ بوقت السيرفر) (انحفظ: 2026-12-31 07:42:02.726768+00)
+psql:tests/db_p04_test.sql:243: NOTICE:  ok - checked_by ما ينتحل هوية شخص ثاني
+psql:tests/db_p04_test.sql:246: NOTICE:  ok - سارة ما تسجل تحقق لمستند مساحة ثانية باسم مساحتها
+psql:tests/db_p04_test.sql:248: NOTICE:  ok - ما أحد يغيّر مساحة التحقق
+psql:tests/db_p04_test.sql:254: NOTICE:  ok - الزائر بدون دخول ما يشغّل أي دالة بصلاحيات مرفوعة ()
+psql:tests/db_p04_test.sql:259: NOTICE:  ok - دوال المشغلات والدوال الداخلية ما تنشغّل مباشرة من المستخدم ()
+psql:tests/db_p04_test.sql:263: NOTICE:  ok - مستخدم بدون هوية ما يشوف أي مستند
+psql:tests/db_p04_test.sql:277: NOTICE:  ok - يناير–أبريل 100 شهرياً، إلغاء من مارس، دفعة وحدة 100 لأبريل: مجموع المخصص 100 مو 200 (طلع 100.000)
+psql:tests/db_p04_test.sql:280: NOTICE:  ok - الأقساط: يناير 100، فبراير صفر، مارس وأبريل ملغى صفر (1:100.000:paid 2:0.000:late 3:0.000:cancelled 4:0.000:cancelled)
+psql:tests/db_p04_test.sql:307: NOTICE:  ok - لكل عقد ولكل تاريخ: المخصص ≤ المدفوع المؤهل ()
+psql:tests/db_p04_test.sql:308: NOTICE:  ok - لكل قسط: المدفوع بين صفر وقيمة القسط
+psql:tests/db_p04_test.sql:309: NOTICE:  ok - القسط الملغى صفر دائماً
+psql:tests/db_p04_test.sql:310: NOTICE:  ok - المدفوع المؤهل لعقد الستة = 222 (بدون الدولار، والسند الثاني المكرر المحتمل ما ينحسب) (طلع 222.000)
+psql:tests/db_p04_test.sql:315: NOTICE:  ok - الفائض محفوظ ومفهوم: 222 مؤهل، 200 مخصص لـ 4 أقساط، 22 فائض (rent_balance)
+psql:tests/db_p04_test.sql:322: NOTICE:  ok - بعد مراجعة المكرر المحتمل: 229 مؤهل، والفائض 29
+psql:tests/db_p04_test.sql:326: NOTICE:  ok - في 15 فبراير (قبل باقي الدفعات): يناير 20+30 من زايد فبراير، فبراير 50، مارس من الزايد 50 (1:50.000 2:50.000 3:50.000 4:0.000 5:0.000 6:0.000)
+P04_FAIL_COUNT 0
+P04_PASSED

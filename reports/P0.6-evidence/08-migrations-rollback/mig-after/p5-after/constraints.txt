@@ -1,0 +1,112 @@
+activity activity_action_check CHECK ((action = ANY (ARRAY['add'::text, 'edit'::text, 'review'::text, 'delete'::text, 'join'::text])))
+activity activity_entity_check CHECK ((entity = ANY (ARRAY['document'::text, 'property'::text, 'unit'::text, 'member'::text])))
+activity activity_pkey PRIMARY KEY (id)
+activity activity_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+alert_dismissals alert_dismissals_alert_check CHECK ((length(alert) <= 30))
+alert_dismissals alert_dismissals_doc_id_fkey FOREIGN KEY (doc_id) REFERENCES documents(id) ON DELETE CASCADE
+alert_dismissals alert_dismissals_pkey PRIMARY KEY (workspace_id, alert, doc_id)
+alert_dismissals alert_dismissals_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+app_events app_events_code_check CHECK ((length(code) <= 60))
+app_events app_events_level_check CHECK ((level = ANY (ARRAY['info'::text, 'warn'::text, 'error'::text])))
+app_events app_events_message_check CHECK ((length(message) <= 500))
+app_events app_events_pkey PRIMARY KEY (id)
+app_events app_events_source_check CHECK ((length(source) <= 40))
+categories categories_icon_check CHECK ((length(icon) <= 8))
+categories categories_keywords_check CHECK ((cardinality(keywords) <= 20))
+categories categories_name_check CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 40)))
+categories categories_pkey PRIMARY KEY (id)
+categories categories_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+categories categories_workspace_id_name_key UNIQUE (workspace_id, name)
+currency_checks currency_checks_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+currency_checks currency_checks_pkey PRIMARY KEY (document_id)
+currency_checks currency_checks_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+doc_keys doc_keys_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+doc_keys doc_keys_pkey PRIMARY KEY (workspace_id, key)
+doc_keys doc_keys_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+documents documents_account_no_check CHECK ((length(account_no) <= 40))
+documents documents_category_id_fkey FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+documents documents_consumer_no_check CHECK ((length(consumer_no) <= 40))
+documents documents_contract_no_check CHECK ((length(contract_no) <= 40))
+documents documents_currency_check CHECK ((length(currency) <= 6))
+documents documents_description_check CHECK ((length(description) <= 200))
+documents documents_direction_check CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text, 'none'::text])))
+documents documents_doc_no_check CHECK ((length(doc_no) <= 60))
+documents documents_doc_subtype_check CHECK (((doc_subtype IS NULL) OR (doc_subtype = ANY (ARRAY['invoice'::text, 'credit_note'::text, 'debit_note'::text, 'receipt'::text]))))
+documents documents_img_hash_check CHECK ((length(img_hash) <= 64))
+documents documents_kind_check CHECK ((kind = ANY (ARRAY['invoice'::text, 'electricity'::text, 'water'::text, 'receipt'::text, 'lease'::text, 'lease_cancel'::text, 'warranty'::text, 'other'::text])))
+documents documents_landlord_check CHECK ((length(landlord) <= 120))
+documents documents_lease_role_check CHECK ((lease_role = ANY (ARRAY['landlord'::text, 'tenant'::text])))
+documents documents_linked_id_fkey FOREIGN KEY (linked_id) REFERENCES documents(id) ON DELETE SET NULL
+documents documents_note_check CHECK ((length(note) <= 500))
+documents documents_orig_created_check CHECK (((orig_created_at IS NULL) OR (orig_created_at <= (now() + '1 day'::interval))))
+documents documents_party_check CHECK ((length(party) <= 120))
+documents documents_pay_role_check CHECK (((pay_role IS NULL) OR (pay_role = ANY (ARRAY['prepaid'::text, 'extra'::text, 'extra_ref'::text]))))
+documents documents_pkey PRIMARY KEY (id)
+documents documents_prepaid_ref_len CHECK (((prepaid_ref IS NULL) OR (length(prepaid_ref) <= 60)))
+documents documents_property_id_fkey FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE SET NULL
+documents documents_property_text_check CHECK ((length(property_text) <= 160))
+documents documents_ref_no_check CHECK ((length(ref_no) <= 60))
+documents documents_service_check CHECK ((service = ANY (ARRAY['electricity'::text, 'water'::text, 'rent'::text, 'other'::text])))
+documents documents_source_check CHECK ((source = ANY (ARRAY['ai'::text, 'qr'::text, 'xml'::text, 'manual'::text, 'import'::text])))
+documents documents_tenant_check CHECK ((length(tenant) <= 120))
+documents documents_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE SET NULL
+documents documents_vat_no_check CHECK ((length(vat_no) <= 30))
+documents documents_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+i18n_packs i18n_packs_lang_check CHECK ((lang ~ '^[a-z]{2,3}$'::text))
+i18n_packs i18n_packs_pkey PRIMARY KEY (lang, v)
+i18n_packs i18n_packs_v_check CHECK ((length(v) <= 20))
+invites invites_email_check CHECK ((email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))
+invites invites_name_chk CHECK (((display_name IS NULL) OR (length(display_name) <= 60)))
+invites invites_perms_chk CHECK (((perms IS NULL) OR (jsonb_typeof(perms) = 'object'::text)))
+invites invites_pkey PRIMARY KEY (id)
+invites invites_role_check CHECK ((role = ANY (ARRAY['editor'::text, 'viewer'::text, 'accountant'::text])))
+invites invites_token_key UNIQUE (token)
+invites invites_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+members members_display_name_check CHECK ((length(display_name) <= 60))
+members members_perms_chk CHECK (((perms IS NULL) OR (jsonb_typeof(perms) = 'object'::text)))
+members members_pkey PRIMARY KEY (workspace_id, user_id)
+members members_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'editor'::text, 'viewer'::text, 'accountant'::text])))
+members members_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+members members_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+platform_admins platform_admins_pkey PRIMARY KEY (user_id)
+platform_admins platform_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+platform_settings platform_settings_id_check CHECK (id)
+platform_settings platform_settings_pkey PRIMARY KEY (id)
+properties properties_city_check CHECK ((length(city) <= 60))
+properties properties_name_check CHECK (((length(name) >= 1) AND (length(name) <= 80)))
+properties properties_notes_check CHECK ((length(notes) <= 500))
+properties properties_pkey PRIMARY KEY (id)
+properties properties_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+rate_hits rate_hits_pkey PRIMARY KEY (user_id, bucket, win)
+restore_items restore_items_kind_check CHECK ((kind = ANY (ARRAY['documents'::text, 'units'::text, 'properties'::text, 'categories'::text, 'file_pending'::text])))
+restore_items restore_items_pkey PRIMARY KEY (restore_id, kind, item_id)
+restore_items restore_items_restore_id_fkey FOREIGN KEY (restore_id) REFERENCES restore_ops(restore_id) ON DELETE CASCADE
+restore_ops restore_ops_pkey PRIMARY KEY (restore_id)
+restore_ops restore_ops_status_check CHECK ((status = ANY (ARRAY['running'::text, 'verified'::text, 'finished'::text, 'discarding'::text])))
+restore_ops restore_ops_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+scan_keys scan_keys_pkey PRIMARY KEY (workspace_id, key)
+scan_keys scan_keys_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+units units_elec_account_check CHECK ((length(elec_account) <= 40))
+units units_name_check CHECK (((length(name) >= 1) AND (length(name) <= 60)))
+units units_notes_check CHECK ((length(notes) <= 500))
+units units_pkey PRIMARY KEY (id)
+units units_property_id_fkey FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+units units_utilities_paid_by_check CHECK ((utilities_paid_by = ANY (ARRAY['owner'::text, 'tenant'::text])))
+units units_water_account_check CHECK ((length(water_account) <= 40))
+units units_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+usage_monthly usage_monthly_pkey PRIMARY KEY (workspace_id, month)
+usage_monthly usage_monthly_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+v535_link_backup v535_link_backup_document_id_fkey FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+v535_link_backup v535_link_backup_pkey PRIMARY KEY (document_id)
+wa_codes wa_codes_pkey PRIMARY KEY (code)
+wa_codes wa_codes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+wa_codes wa_codes_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+wa_links wa_links_phone_check CHECK ((phone ~ '^[0-9]{8,15}$'::text))
+wa_links wa_links_pkey PRIMARY KEY (phone)
+wa_links wa_links_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+wa_links wa_links_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+wa_seen wa_seen_pkey PRIMARY KEY (msg_id)
+workspaces workspaces_name_check CHECK (((length(name) >= 1) AND (length(name) <= 80)))
+workspaces workspaces_pkey PRIMARY KEY (id)
+workspaces workspaces_plan_check CHECK ((plan = ANY (ARRAY['free'::text, 'basic'::text, 'pro'::text, 'office'::text])))
+workspaces workspaces_services_chk CHECK (((services IS NULL) OR (services <@ ARRAY['invoices'::text, 'utilities'::text, 'rentals'::text, 'receipts'::text, 'warranties'::text])))

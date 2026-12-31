@@ -1,0 +1,10 @@
+# أداة ui_audit_finalize.py في 5.3.5 (2282bc0)، على نفس المدخلات الاصطناعية
+## 1) مجلد التشغيل الثاني (vat) فاضي تماماً
+الأداة تتوقف: FileNotFoundError على vat/ui-controls-matrix.csv (ui_audit_finalize_test.py → CalledProcessError).
+
+## 2) ملفات التشغيل الثاني موجودة بس بدون سطور
+- المدخل: FAIL (خطأ Realtime)، وWARN (زر الشاشة نفسها)، وFAIL (شاشة الضريبة ما انفتحت).
+- الناتج: الحالات صارت ['PASS', 'PASS'].
+  - الـ FAIL والـ WARN تحولوا إلى PASS.
+  - نص الخطأ انشال من «Actual Result» (صار «ينفذ» بس).
+  - سطور شاشة الضريبة انحذفت (0 سطر) من الجدول ومن التجاوب.

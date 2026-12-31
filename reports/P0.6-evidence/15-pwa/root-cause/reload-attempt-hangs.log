@@ -1,0 +1,20 @@
+SRV 535095 GET /  navigate
+SRV 535330 GET /sw.js script same-origin
+SRV 535338 GET /  cors
+SRV 535339 GET /index.html  cors
+SRV 535430 GET /sw.js script same-origin
+SRV 535825 GET /  navigate
+SRV 535866 GET /sw.js script same-origin
+NAVREQ 535987 https://localhost:8443/
+SRV 535988 GET /  navigate
+NAVRESP 535990 200 true
+NAV 535992
+SRV 536031 GET /sw.js script same-origin
+SRV 536046 GET /  cors
+SRV 536046 GET /index.html  cors
+SRV 536985 GET /sw.js script same-origin
+SRV 540600 GET /sw.js script same-origin
+NAVREQ 541032 https://localhost:8443/
+SRV 541033 GET /  navigate
+NAVFAIL 634655 net::ERR_ABORTED
+FAIL 5.3.5 -> 5.3.6 [cross-origin] #1: no switch in 30s; last {"error":"page.evaluate: Target page, context or browser has been closed"} api=40 appReloads=0 err=page.goto: Target page, context or browser has been closed

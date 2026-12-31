@@ -1,0 +1,15 @@
+﻿Commit,العنوان,الملاحظات,حجم التغيير,النوع
+067f4af0fd00aeb2e0f7314248febbff58a68eb7,"P0.6-01/02/03: server restore ledger, fail-closed transactional cleanup, never clean after verified",P06-01;P06-02;P06-03,"7 files changed, 617 insertions(+), 51 deletions(-)",كود
+66ecb0459de53995c46ba53565ac43f627f32cdb,P0.6-04: logout can no longer remove the session of a user who logged in meanwhile,P06-04,"2 files changed, 184 insertions(+), 17 deletions(-)",كود
+4c7fe1f56de4f618d66f7f220406a810e031c863,P0.6-06 (5.3.6): quarantined files from old app versions are not adopted without server proof of ownership,P06-06;P06-06b,"8 files changed, 281 insertions(+), 17 deletions(-)",كود
+c4474a9e45a09ee5940ff7d1ae4744baedfb233a,P0.6-05 (5.3.6): the DB test runner no longer trusts the success marker alone,P06-05,"3 files changed, 269 insertions(+), 31 deletions(-)",كود
+6a12301418c06c156bd29ec894eeb6708c5a2cda,"P0.6-07..10 (5.3.6) database: report date, rent contract-number priority, trigger states kept, review fixes",P06-07;P06-08;P06-09;P06-10;R1;R4;R5,"9 files changed, 758 insertions(+), 11 deletions(-)",كود
+63fbd46b16051a5b7cd785734cbc1ef069985d6e,"P0.6-08 + review (5.3.6) edge functions: report date, scan key, assistant totals, currency symbols",P06-08;R6;R8;R9;R10,"10 files changed, 167 insertions(+), 11 deletions(-)",كود
+a2bcebef7e33a2b0a570fe514a81e8157702dcc7,"P0.6-07/08 + review (5.3.6) app: minor-unit money checks, report dates, focus, sign-out",P06-07;P06-08;R2;R3;R7,"11 files changed, 436 insertions(+), 36 deletions(-)",كود
+b33982f29ea63e880a525a979b8e47a5d23d9f91,"P0.6-11..14 (5.3.6) test tools: permission matrix, UI audit, PWA upgrade loop, performance",P06-11;P06-12;P06-14 / N9,"9 files changed, 648 insertions(+), 70 deletions(-)",كود
+41f6fe4e79be74555f28184be4adcea0c0d9e073,P0.6 review (5.3.6) WhatsApp: a caption no longer erases the reading note; a database error is not taken as a duplicate,R11,"3 files changed, 44 insertions(+), 2 deletions(-)",كود
+f07221c2add713960e056304112c638151e345a9,"P0.6 review (5.3.6) follow-up: assistant VAT sign, scan key from file bytes, number formats",R6;R8;R12;R13,"8 files changed, 40 insertions(+), 12 deletions(-)",كود
+78168856f86925586374f70fd960d6df46d70c70,P0.6-13 (5.3.6): root cause of the intermittent PWA upgrade (N12) and fix,P06-13 / N12,"3 files changed, 55 insertions(+), 16 deletions(-)",كود
+c17e306757900fbeaa01fe3a0e93656c11986d04,P0.6 (5.3.6): no page error when leaving the search screen right after typing,N13,"3 files changed, 8 insertions(+), 2 deletions(-)",كود
+830c369b1c0ccbb4ff24af4e64b204167372190b,P0.6-12 (5.3.6): narrow screens no longer overflow; UI audit runs repeatably,N14;N15,"2 files changed, 25 insertions(+), 5 deletions(-)",كود
+8d5ac60a2f75cd1842e7e4741f97ab91577b5034,P0.6-12 (5.3.6): the remaining screens fit at 200% zoom on a phone,N16,"1 file changed, 4 insertions(+)",كود

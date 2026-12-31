@@ -1,0 +1,10 @@
+NOTE A1 exit=0:  
+NOTE A2 exit=3: ERROR:  المستند موجود من قبل (رُفع في نفس اللحظة) HINT:  duplicate CONTEXT:  PL/pgSQL function public.documents_keys() line 18 a
+ok - نفس السند من جلستين بنفس اللحظة: انحفظ مرة وحدة (العدد=1)
+ok - وحدة من الجلستين نجحت والثانية انرفضت برسالة واضحة
+ok - سندين مختلفين بنفس اللحظة: الاثنين انحفظوا (0/0)
+NOTE paid on receipts=450.000 allocated=300.000 max month=100.000
+ok - الموزع = أقل من (المدفوع، قيمة العقد 300): 300.000
+ok - ولا شهر انخصم منه أكثر من إيجاره (أعلى شهر 100.000)
+RENT_CONCURRENCY ok=5 fail=0
+RENT_CONCURRENCY_PASSED

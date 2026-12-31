@@ -1,0 +1,16 @@
+== MIGDIR=/tmp/claude-0/s/873934335712/scratchpad/b535/daftar/supabase/migrations
+ok - P1 5.2: المالك يشوف 520/520 ويضيف، ومستخدم مساحة ثانية يشوف 0
+NOTE P1 states at 5.2: documents.documents_activity=R,documents.documents_after=O,documents.documents_before=O,documents.documents_keys=D,documents.documents_zcategory=A,members.members_guard=O,properties.properties_activity=O,units.units_activity=O,units.units_after=O
+ok - P1: ترقية 5.2 ← 5.3.4
+ok - P1 5.2←5.3.4: حالة كل مشغل موجود ما تغيرت
+ok - P1: ترقية 5.3.4 ← 5.3.5
+FAIL - P1 5.3.4←5.3.5: حالة كل مشغل (O/D/R/A) رجعت حرفياً، بما فيها documents_v53_after الموقف (documents.documents_activity:R→O documents.documents_v53_after:D→O documents.documents_zcategory:A→O )
+ok - P1 5.3.4←5.3.5: عدد السجلات والمبالغ والروابط والملفات ما تغيرت
+NOT APPLICABLE - P1: ما فيه 5.3.6 في هالنسخة
+ok - P2 5.3.4: المالك يشوف 520/520 ويضيف، ومستخدم مساحة ثانية يشوف 0
+FAIL - P2 5.3.4←5.3.5: حالة كل مشغل رجعت حرفياً (documents.documents_activity:R→O documents.documents_v53_after:D→O documents.documents_zcategory:A→O )
+ok - P2: البيانات نفسها
+ok - P2 بعد الترقية: المالك يشوف 520/520 ويضيف، ومستخدم مساحة ثانية يشوف 0
+NOT APPLICABLE - P3/P4/P5: ما فيه 5.3.6 في هالنسخة
+MIGRATION_P06 ok=8 fail=2 not_applicable=2
+MIGRATION_P06_FAILED

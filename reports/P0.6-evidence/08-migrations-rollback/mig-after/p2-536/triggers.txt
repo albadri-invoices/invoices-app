@@ -1,0 +1,17 @@
+categories.zz_restore_track=O
+currency_checks.currency_checks_before=O
+documents.documents_activity=R
+documents.documents_after=O
+documents.documents_before=O
+documents.documents_keys=D
+documents.documents_v53=O
+documents.documents_v53_after=D
+documents.documents_zcategory=A
+documents.documents_zzredact=O
+documents.zz_restore_track=O
+members.members_guard=O
+properties.properties_activity=O
+properties.zz_restore_track=O
+units.units_activity=O
+units.units_after=O
+units.zz_restore_track=O

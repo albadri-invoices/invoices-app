@@ -1,0 +1,9 @@
+documents.documents_activity=R
+documents.documents_after=O
+documents.documents_before=O
+documents.documents_keys=D
+documents.documents_zcategory=A
+members.members_guard=O
+properties.properties_activity=O
+units.units_activity=O
+units.units_after=O

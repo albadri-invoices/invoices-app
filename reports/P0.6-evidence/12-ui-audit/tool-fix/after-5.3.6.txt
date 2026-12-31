@@ -1,0 +1,7 @@
+ok   statuses kept exactly (no FAIL/WARN turned into PASS)
+ok   realtime error text kept in Actual Result
+ok   classification is a separate column
+ok   vat rows kept when the vat run directory is empty
+ok   vat responsive rows kept when the vat run directory is empty
+ok   summary counts raw statuses
+UI_FINALIZE_TEST PASSED (6/6)

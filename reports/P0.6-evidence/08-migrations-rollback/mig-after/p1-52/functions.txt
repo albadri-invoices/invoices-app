@@ -1,0 +1,51 @@
+accept_invite(p_token text) 2f89ed76180e3d74b883d0ac284d5d1e
+actor_name(ws uuid, uid uuid) f9733879c25e18c842e34b8b4220c789
+admin_set_limits(p_db_mb integer, p_storage_mb integer, p_users integer, p_plan text) 8013572420bee400a0e2c4b26de86071
+admin_stats() bb543d3f5e2981fee756ea1f39cfa4d6
+can_edit(ws uuid) c99716eb8b32d854d326940d5863dbc5
+can_see(ws uuid, k text, cat uuid) eee384ab3776c082cb913d09c27c0e66
+consume_ask(p_ws uuid) a67f0f48d652a8309aa9a32f5e1d1337
+consume_scan(p_ws uuid, p_n integer, p_key text) dfbc18cd8ec61dd04e7d36d00ecba0a9
+consume_scan_for(p_user uuid, p_ws uuid, p_key text) 7cc60193f9458e8f6fb5e46c78960f5c
+create_workspace(p_name text) 35546b9c6a8ff0ddb9251f1bad6a938b
+delete_my_account() 2e824916fefd9af2048e0f7efc87c0e5
+doc_keys_for(d documents) 01597218d22dd09284b4ff86be7cd092
+documents_activity() e64fb59c8736f526bbf07885de9fde8a
+documents_after() 0b13187099007b4075e15b2ab091ce48
+documents_before() c4183595202cca2603ab975e2f42059c
+documents_keys() 085769107e98771cb7c2ddd6c4722f0b
+documents_zcategory() c280ef78606ae2dfd4354ae48ae7a1ec
+dup_reason(d documents, key text, e documents) b037498335b36d163e92f99fee4fbf64
+fmt3(n numeric) 190b9a27e9dddf78641d80aca469627c
+has_perm(ws uuid, p text) 8cd84087bb2276ab465576413a18c520
+has_perm_for(p_user uuid, ws uuid, p text) ebe1351fa03ec84b3d13e336a00735c6
+hit_rate(p_bucket text, p_max integer, p_window integer) ea0b65dd044781744c3a7205b1888911
+is_member(ws uuid) 9fad50aff0d480b7f4f99ccafa349b3b
+is_owner(ws uuid) 25daf20f0ffb0c7540960f6bc7e5f2dd
+is_platform_admin() b73392a7da461ffd09c2da86d9b98de1
+kind_ar(k text) b62d10ddadade2c84ce6880fbe5f6710
+kind_service(k text) 3021a00bdedee1491d2d9cacbdae38ca
+latin_digits(t text) 573f834b99d08878185d2c13bebf6827
+lease_months(s date, e date) 79e610545b4d92f1d2f6470357cead70
+log_event(p_level text, p_source text, p_code text, p_message text, p_ctx jsonb, p_ws uuid) 1f07bcdd23d53d96c00f623a3119df87
+member_perm(m members, p text) 99db166a1b15fda5597e7aaebdec658d
+members_guard() 40bd27939bec51f136219ebe136178c7
+month_ar(d date) 264deec2e965361937bb37a96e8ca503
+months_elapsed(s date, c date) 484e33b1af738da5f0e10936459da25c
+my_role(ws uuid) c9b55999dbeaa3e26350074844666ba1
+my_workspaces_summary() 6cb21a1ec02e5dea43ca08d45160194c
+norm_acct(t text) c61f1730c0a301a185ee07b1ec0f1cc7
+norm_ar(t text) c8a5f5707f62baff69b2e731d7b0830a
+norm_no(t text) 6d52c7d2958ab89e490098e5f3dc307b
+path_ws(p text) fa049728aa23743e50cf093b48d6ebcb
+places_activity() 0f138bc5f7da620478cc465374442139
+plan_member_limit(p text) 156a9b37b48386fba469b63d7dae0138
+plan_scan_limit(p text) 211d95bbc15a490a3f51ba26504047cb
+role_perm(r text, p text) 17d7e6e295c61f98359d0dc49382af58
+same_acct(a text, b text) 6dcb233a52cc274e7e863c7f1c182c40
+set_services(p_ws uuid, p_services text[]) 7b3b176390d15bd0a08cdd2757396ffd
+similar_name(a text, b text) 6c31f6c21c5e49dc522834f84575b166
+units_after() 826a948de3f24b45675ffe60165ea7f5
+wa_claim(p_phone text, p_code text) a7af0434f1058c6cce56e4d195665e70
+wa_link_code(p_ws uuid, p_phone text) dabad81d588507bd1e8d639b98a0a4fc
+ws_plan(p_ws uuid) 29116ccc79a3339152d2c237502d72f9

@@ -1,0 +1,83 @@
+running 9 tests from ./extract_p06_test.ts
+الرمز «$» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة ... FAILED (25ms)
+الرمز «Rs» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة ... FAILED (429µs)
+الرمز «R» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة ... FAILED (324µs)
+الرمز «درهم» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة ... FAILED (391µs)
+الرمز «USD» واضح: USD مؤكد ... ok (174µs)
+الرمز «US$» واضح: USD مؤكد ... ok (76µs)
+الرمز «ر.ع» واضح: OMR مؤكد ... ok (81µs)
+الرمز «€» واضح: EUR مؤكد ... ok (56µs)
+الرمز «CAD» واضح: CAD مؤكد ... ok (67µs)
+
+ ERRORS 
+
+الرمز «$» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   true
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/extract_p06_test.ts:8:5
+
+الرمز «Rs» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   true
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/extract_p06_test.ts:8:5
+
+الرمز «R» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   true
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/extract_p06_test.ts:8:5
+
+الرمز «درهم» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+error: AssertionError: Values are not equal.
+
+
+    [Diff] Actual / Expected
+
+
+-   true
++   false
+
+  throw new AssertionError(message);
+        ^
+    at assertEquals (https://jsr.io/@std/assert/1.0.8/equals.ts:51:9)
+    at file:///home/user/invoices-app/daftar/tests/extract_p06_test.ts:8:5
+
+ FAILURES 
+
+الرمز «$» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+الرمز «Rs» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+الرمز «R» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+الرمز «درهم» يحتمل أكثر من عملة: غير مؤكد ومعه سبب مراجعة => ./extract_p06_test.ts:6:8
+
+FAILED | 5 passed | 4 failed (30ms)
+
+error: Test failed

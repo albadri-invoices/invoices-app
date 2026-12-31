@@ -1,0 +1,51 @@
+accept_invite(p_token text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+actor_name(ws uuid, uid uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+admin_set_limits(p_db_mb integer, p_storage_mb integer, p_users integer, p_plan text) postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+admin_stats() postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+can_edit(ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+can_see(ws uuid, k text, cat uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_ask(p_ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_scan(p_ws uuid, p_n integer, p_key text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+consume_scan_for(p_user uuid, p_ws uuid, p_key text) postgres=X/postgres service_role=X/postgres
+create_workspace(p_name text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+delete_my_account() postgres=X/postgres authenticated=X/postgres service_role=X/postgres
+doc_keys_for(d documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_activity() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_after() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_before() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_keys() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+documents_zcategory() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+dup_reason(d documents, key text, e documents) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+fmt3(n numeric) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+has_perm(ws uuid, p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+has_perm_for(p_user uuid, ws uuid, p text) postgres=X/postgres service_role=X/postgres
+hit_rate(p_bucket text, p_max integer, p_window integer) postgres=X/postgres service_role=X/postgres
+is_member(ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+is_owner(ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+is_platform_admin() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+kind_ar(k text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+kind_service(k text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+latin_digits(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+lease_months(s date, e date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+log_event(p_level text, p_source text, p_code text, p_message text, p_ctx jsonb, p_ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+member_perm(m members, p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+members_guard() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+month_ar(d date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+months_elapsed(s date, c date) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+my_role(ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+my_workspaces_summary() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_acct(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_ar(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+norm_no(t text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+path_ws(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+places_activity() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+plan_member_limit(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+plan_scan_limit(p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+role_perm(r text, p text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+same_acct(a text, b text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+set_services(p_ws uuid, p_services text[]) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+similar_name(a text, b text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+units_after() =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+wa_claim(p_phone text, p_code text) postgres=X/postgres service_role=X/postgres
+wa_link_code(p_ws uuid, p_phone text) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
+ws_plan(p_ws uuid) =X/postgres postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres
