@@ -2,7 +2,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.19.0";
 import { createClient } from "npm:@supabase/supabase-js@2.99.3";
 import { handle } from "./handler.ts";
-import { keysetFilter, pageAll, type Row } from "./lib.ts";
+import { keysetFilter, pageAll, reportDay, type Row } from "./lib.ts";
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -39,12 +39,14 @@ Deno.serve((req) =>
       const rows: Row[] = docs.map((d: any) => {
         const un = d.unit_id ? units.get(d.unit_id) : null;
         // المرتجع بالسالب (ينقص المصاريف)، والعملة غير المؤكدة ما تدخل المجاميع
-        const sg = d.doc_subtype === "credit_note" ? -1 : 1;
+        // 5.3.6 (R8): نفس قاعدة التطبيق (money): المرتجع = فاتورة + credit_note بالسالب دائماً، وغيره بقيمته كما هي
+        //   (قبل: أي مبلغ سالب لمستند مو مرتجع كان يصير موجب في المساعد بس)
+        const credit = d.kind === "invoice" && d.doc_subtype === "credit_note";
         const raw = d.kind === "receipt" ? d.paid_amount : d.amount;
-        const amt = raw == null ? null : sg * Math.abs(+raw);
+        const amt = raw == null || raw === "" || !isFinite(+raw) ? null : credit ? -Math.abs(+raw) : +raw;
         return {
           // نفس التاريخ الموحد في التطبيق: تاريخ المستند، وإلا الشهر، وإلا بداية العقد، وإلا تاريخ الإضافة
-          id: d.id, kind: d.kind, direction: d.direction, date: (d.doc_date || d.bill_month || d.start_date || d.orig_created_at || d.created_at || "").slice(0, 10) || null, party: d.party,
+          id: d.id, kind: d.kind, direction: d.direction, date: reportDay(d), party: d.party,
           unconfirmed: d.currency_confirmed === false,
           description: d.description, amount: amt == null ? null : +amt, currency: d.currency, unit: un ? un.name : null,
           property: props.get(d.property_id || (un && un.property_id)) || null, tenant: d.tenant, contract_no: d.contract_no,

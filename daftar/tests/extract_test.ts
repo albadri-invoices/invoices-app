@@ -108,11 +108,14 @@ Deno.test("ضغط على Claude", async () => {
 Deno.test("مفتاح الملف يوصل لعداد القراءات (عدم الخصم مرتين)", async () => {
   let got: string | null = "none";
   const d: Deps = { consumeScan: async (_a, _w, k) => { got = k; return { error: null, status: 200 }; }, readDoc: async () => JSON.stringify({ ...base, ...empty, doc_type: "invoice", invoice_no: "1", date: "2026-01-01", vendor: "x", amount: "1", currency: "OMR" }) };
-  const h = "a".repeat(64);
-  await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "img|" + h }), d);
+  // 5.3.6 (R6): المفتاح ينحسب في الخادم من بصمة البيانات اللي وصلت (SHA-256)، مفتاح العميل ما ينعتمد.
+  //   قبل: كان الاختبار يتأكد إن مفتاح العميل يوصل كما هو (هذا بالضبط الثغرة). الحين: نفس البيانات = نفس المفتاح دائماً،
+  //   وأي مفتاح من العميل (صحيح أو غلط) ما يغير شي
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("QUJD"))), (x) => x.toString(16).padStart(2, "0")).join("");
+  await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "img|" + "a".repeat(64) }), d);
   assertEquals(got, "img|" + h);
   await handle(req({ workspace_id: WS, data: "QUJD", media_type: "image/jpeg", key: "bad" }), d);
-  assertEquals(got, null);
+  assertEquals(got, "img|" + h);
 });
 
 Deno.test("قاطع الدائرة: بعد 5 أخطاء ورا بعض يوقف 30 ثانية", async () => {

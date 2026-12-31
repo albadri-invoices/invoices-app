@@ -33,6 +33,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!/^[0-9a-f-]{36}$/i.test(ws)) return json({ error: "مساحة غير صحيحة" }, 400);
   if (question.length < 3 || question.length > 500) return json({ error: "اكتب سؤالك (من 3 إلى 500 حرف)" }, 400);
 
+  // 5.3.6 (مراجعة مستقلة R10): شكل «history» نفحصه قبل الخصم: لو مو قائمة أو فيها عنصر مو كائن = طلب غير صحيح (400) بدون خصم
+  //   (قبل: الخطأ يطلع بعد ما ينخصم السؤال، والمستخدم ياخذ 502)
+  if (body.history != null && (!Array.isArray(body.history) || body.history.some((h) => !h || typeof h !== "object"))) {
+    return json({ error: "طلب غير صحيح" }, 400);
+  }
   const q = await deps.consumeAsk(auth, ws);
   if (q.error) return json({ error: q.error }, q.status);
 

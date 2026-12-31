@@ -94,6 +94,13 @@ const CUR_ALIAS: Record<string, string> = {
   "د.ب": "BHD", "د.ك": "KWD", "ر.ق": "QAR", "$": "USD", "US$": "USD", "€": "EUR", "£": "GBP", "₹": "INR", "RS": "PKR", "E£": "EGP",
   "ج.م": "EGP", "JD": "JOD", "₺": "TRY", "RP": "IDR", "RM": "MYR", "₱": "PHP", "KSH": "KES", "R": "ZAR", "R$": "BRL", "₦": "NGN", "৳": "BDT",
 };
+// 5.3.6 (مراجعة مستقلة R9): رموز تحتمل أكثر من عملة ($ = دولار أمريكي أو كندي أو أسترالي…، Rs = روبية هندية أو باكستانية،
+//   R = راند أو ريال برازيلي، «درهم» = إماراتي أو مغربي). نخمّن الأشهر بس العملة تبقى «غير مؤكدة» وتطلب مراجعة
+const CUR_AMBIG = new Set(["$", "RS", "R", "درهم"]);
+export function curAmbiguous(v: unknown): boolean {
+  const t = String(v ?? "").trim();
+  return CUR_AMBIG.has(t) || CUR_AMBIG.has(t.toUpperCase());
+}
 export function normCurrency(v: unknown): string | null {
   const t = String(v ?? "").trim();
   if (!t) return null;
@@ -173,7 +180,11 @@ export function toDoc(x: Raw, fallback = "OMR"): Doc {
   const why: string[] = [];
   d.kind = (KINDS as readonly string[]).includes(x.doc_type) ? x.doc_type : "invoice";
   const cur = normCurrency(x.currency);
-  if (cur) d.currency = cur;
+  if (cur && curAmbiguous(x.currency)) {
+    d.currency = cur;
+    d.currency_confirmed = false;
+    why.push("رمز العملة (" + String(x.currency).trim() + ") يحتمل أكثر من عملة، تأكد منها");
+  } else if (cur) d.currency = cur;
   else {
     d.currency = normCurrency(fallback) ?? "OMR";
     d.currency_confirmed = false;

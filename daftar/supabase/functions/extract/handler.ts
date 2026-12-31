@@ -24,6 +24,10 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+async function sha256Hex(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const MAX_B64 = 8_000_000;
 
@@ -55,7 +59,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!MEDIA.includes(type)) return json({ error: "نوع الملف غير مدعوم" }, 400);
   if (!data || data.length > MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) return json({ error: "الملف كبير جداً أو غير صالح" }, 413);
 
-  const key = /^img\|[0-9a-f]{64}$/.test(String(body.key || "")) ? String(body.key) : null;
+  // 5.3.6 (مراجعة مستقلة): مفتاح عدم الخصم مرتين ينحسب في الخادم من بصمة الملف اللي وصل فعلاً (SHA-256)،
+  //   مو من مفتاح يرسله العميل: مفتاح واحد مع صور مختلفة كان يخلي كل القراءات بعد الأولى مجانية.
+  //   نفس الملف المحفوظ في الطابور يرجع بنفس البايتات، فإعادة المحاولة ما تنخصم مرتين
+  const key = "img|" + await sha256Hex(data);
   const t0 = now();
   const q = await deps.consumeScan(auth, ws, key);
   if (q.error) return json({ error: q.error }, q.status);

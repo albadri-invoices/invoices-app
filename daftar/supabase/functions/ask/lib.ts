@@ -104,10 +104,16 @@ export function runQuery(rows: Row[], q: Query, info: DataInfo = {}) {
     if (!counts(r)) { if (basis === "cash") notPayments++; else paymentsExcluded++; continue; }
     if (r.unconfirmed) { unconfirmed++; continue; }
     if (r.amount == null) { noAmount++; continue; }
-    totals[r.currency] = r3((totals[r.currency] || 0) + r.amount);
     const dk = r.direction || "none"; (byDir[dk] ||= {})[r.currency] = r3((byDir[dk][r.currency] || 0) + r.amount);
     if (r.vat_amount && basis === "accounting") vat[r.currency] = r3((vat[r.currency] || 0) + r.vat_amount);
   }
+  // 5.3.6 (مراجعة مستقلة R8): «المجموع» ما يخلط الدخل مع المصاريف ولا يجمع المستندات المعلوماتية (none)، مثل التطبيق.
+  //   بفلتر اتجاه: مجموع هالاتجاه. بدون فلتر: لو فيه اتجاه واحد (دخل أو مصروف) نعطيه، لو الاثنين: المجموع فاضي وby_direction فيه الأرقام
+  const dirs = ["in", "out"].filter((k) => byDir[k] && Object.keys(byDir[k]).length);
+  const pick = dir ? dir : dirs.length === 1 ? dirs[0] : null;
+  if (pick && byDir[pick]) Object.assign(totals, byDir[pick]);
+  if (!dir && dirs.length > 1) notes.push("mixed_directions: income and expenses are never added together; totals is empty, use by_direction (in = income, out = expense)");
+  if (!dir && byDir.none) notes.push("info_only: documents with direction none (not income or expense) are not in the totals");
   let groupsTotal = 0;
   let groups: Array<{ key: string; count: number; totals: Record<string, number> }> | undefined;
   if (q.group_by && q.group_by !== "none") {
@@ -126,7 +132,7 @@ export function runQuery(rows: Row[], q: Query, info: DataInfo = {}) {
       const k = key(r);
       const g = m.get(k) || { key: k, count: 0, totals: {} };
       g.count++;
-      if (r.amount != null && !r.unconfirmed && counts(r)) g.totals[r.currency] = r3((g.totals[r.currency] || 0) + r.amount);
+      if (r.amount != null && !r.unconfirmed && counts(r) && pick && (r.direction || "none") === pick) g.totals[r.currency] = r3((g.totals[r.currency] || 0) + r.amount);
       m.set(k, g);
     }
     // ترتيب المجموعات: بالتاريخ للشهر والسنة. غير كذا: بالعملة الرئيسية للنتيجة أولاً (ما نجمع عملات مختلفة)، ثم عدد المستندات
@@ -193,3 +199,16 @@ export function system(today: string, ws: string, stats: { docs: number; units: 
     "Plain text only, no markdown tables, at most 8 short lines.",
   ].join("\n");
 }
+
+// 5.3.6: تاريخ التقرير الموحد (نفس SQL report_date ونفس التطبيق docDay): التواريخ المدنية كما هي،
+//   وتاريخ الإضافة (طابع وقت فيه منطقة زمنية) يتحول ليوم UTC أول بدل ما ينقص نصه
+const civilDay = (v: unknown) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v ?? "")); return m ? m[1] : ""; };
+export const utcDay = (v: unknown) => {
+  if (!v) return "";
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const t = Date.parse(s.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
+  return isNaN(t) ? civilDay(s) : new Date(t).toISOString().slice(0, 10);
+};
+export const reportDay = (d: { doc_date?: string | null; bill_month?: string | null; start_date?: string | null; orig_created_at?: string | null; created_at?: string | null }) =>
+  civilDay(d.doc_date) || civilDay(d.bill_month) || civilDay(d.start_date) || utcDay(d.orig_created_at) || utcDay(d.created_at) || null;
