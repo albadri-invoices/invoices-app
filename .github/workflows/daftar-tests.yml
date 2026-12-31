@@ -38,10 +38,8 @@ jobs:
       - name: Version check
         run: bash daftar/collab/record.sh version node daftar/tools/version.mjs check
       - name: Edge function tests
-        run: bash daftar/collab/record.sh deno deno test --no-check --allow-net=127.0.0.1,localhost --allow-env --allow-read daftar/tests/
-      # Known type error in whatsapp/handler.ts (TS2345). Reported, not blocking, until it is fixed.
-      - name: Type check (report only)
-        continue-on-error: true
+        run: bash daftar/collab/record.sh deno deno test --allow-net=127.0.0.1,localhost --allow-env --allow-read daftar/tests/
+      - name: Type check
         run: bash daftar/collab/record.sh deno-typecheck deno check daftar/supabase/functions/*/index.ts
       - name: Keep the results with the tested commit
         if: always()
@@ -83,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [e2e, e2e_p04, e2e_p04_session, e2e_p05_accounting, e2e_p05_queue]
+        suite: [e2e, e2e_p04, e2e_p04_session, e2e_p05_accounting, e2e_p05_queue, forms_validation, touch_targets, i18n_fallback, currency_reference, csv_injection]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

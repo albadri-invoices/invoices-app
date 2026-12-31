@@ -915,7 +915,7 @@ await page.waitForTimeout(800);
   const r = await db.query("select c.name from documents d join categories c on c.id = d.category_id where d.party = 'ورشة صيانة المكيفات'");
   ok(r.rows[0] && r.rows[0].name === 'صيانة', 'document auto-filed under custom service');
 }
-await page.click('[data-kind^="cat:"]');
+await page.locator('button.chip.cat[data-kind^="cat:"]', { hasText: 'صيانة' }).click();
 await page.waitForTimeout(300);
 {
   // نعد في نفس المساحة بس (اختبار الاسترجاع أنشأ مساحة ثانية فيها نفس البيانات)

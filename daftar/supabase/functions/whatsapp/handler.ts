@@ -9,7 +9,7 @@ export type Deps = {
   seen: (msgId: string) => Promise<boolean>;                    // true لو انعالجت قبل
   claim: (phone: string, code: string) => Promise<string | null>;
   link: (phone: string) => Promise<Link | null>;
-  fetchMedia: (mediaId: string) => Promise<{ bytes: Uint8Array; type: string }>;
+  fetchMedia: (mediaId: string) => Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string }>;
   dupByHash: (ws: string, hash: string) => Promise<string | null>;
   consume: (l: Link, key: string) => Promise<{ error: string | null }>;
   readDoc: (model: "fast" | "strong", media: { type: string; data: string }, prompt: string, schema: unknown) => Promise<string>;
@@ -22,7 +22,7 @@ const log = (ev: Record<string, unknown>) => console.log(JSON.stringify({ fn: "w
 const WA_KIND: Record<string, string> = { invoice: "فاتورة", electricity: "فاتورة كهرباء", water: "فاتورة ماء", receipt: "سند", lease: "عقد إيجار", lease_cancel: "إلغاء عقد" };
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
-export async function sha256hex(b: Uint8Array) {
+export async function sha256hex(b: Uint8Array<ArrayBuffer>) {
   const h = await crypto.subtle.digest("SHA-256", b);
   return Array.from(new Uint8Array(h), (x) => x.toString(16).padStart(2, "0")).join("");
 }

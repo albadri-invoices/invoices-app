@@ -6,7 +6,7 @@ export type SaveAdmin = {
   from: (t: string) => { insert: (row: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }> };
   storage: { from: (b: string) => Store };
 };
-export async function saveDoc(admin: SaveAdmin, l: { user_id: string; workspace_id: string }, row: Record<string, unknown>, bytes: Uint8Array, type: string, id = crypto.randomUUID()) {
+export async function saveDoc(admin: SaveAdmin, l: { user_id: string; workspace_id: string }, row: Record<string, unknown>, bytes: Uint8Array, type: string, id: string = crypto.randomUUID()) {
   const ext = type === "application/pdf" ? "pdf" : type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
   const path = `${l.workspace_id}/${id}.${ext}`;
   const st = admin.storage.from("docs");
