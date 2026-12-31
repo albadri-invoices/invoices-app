@@ -38,9 +38,22 @@ begin
     where workspace_id = new.workspace_id and id <> new.id and linked_id = new.id;
   return null;
 end $$;
+-- 5.3.6 (P0.6-10): حالة المشغل (O/D/R/A) قبل الحذف ترجع له بالضبط بعد إعادة إنشائه (مو «شغال» دائماً)
+-- بدون «on commit drop»: الملف يشتغل صح سواء انطبق كمعاملة وحدة أو سطر سطر (autocommit)
+drop table if exists pg_temp._v535_trg_after;
+create temp table _v535_trg_after as
+  select tgenabled from pg_trigger where tgrelid = 'public.documents'::regclass and tgname = 'documents_v53_after' and not tgisinternal;
 drop trigger if exists documents_v53_after on public.documents;
 create trigger documents_v53_after after update of currency, unit_id, start_date, end_date, cancel_date, doc_no, kind, category_id, service
   on public.documents for each row execute function public.documents_v53_after();
+do $$ declare st "char"; begin
+  select tgenabled into st from _v535_trg_after;
+  if st is not null and st <> 'O' then
+    execute format('alter table public.documents %s trigger documents_v53_after',
+      case st when 'D' then 'disable' when 'A' then 'enable always' when 'R' then 'enable replica' end);
+  end if;
+end $$;
+drop table _v535_trg_after;
 
 -- ============ 3) نصوص الربط القديمة ============
 create table if not exists public.v535_link_backup (
@@ -58,12 +71,20 @@ where (d.link_note is not null and l.id is not null and public.vis_class(l.kind,
    or d.link_issue like 'ربطته بعقد المستأجر %'
 on conflict (document_id) do nothing;
 
--- التنظيف بدون تشغيل مشغلات الحساب (ما تتغير مبالغ ولا أسباب مراجعة ولا «آخر تعديل»)، وكل مشغل يرجع لحالته
+-- التنظيف بدون تشغيل مشغلات الحساب (ما تتغير مبالغ ولا أسباب مراجعة ولا «آخر تعديل»)
+-- 5.3.6 (P0.6-10): نوقف بس المشغلات اللي تشتغل فعلاً على تعديل link_note/link_issue (مشغلات UPDATE بدون قائمة أعمدة أو قائمتها فيها هالعمودين)،
+-- ونحفظ حالة كل واحد (O/D/R/A) ونرجعها حرفياً. الموقف من قبل (D) ما نلمسه. كل الملف معاملة وحدة، وALTER TABLE يقفل الجدول لين النهاية
 do $$
-declare t record; was text[] := '{}';
+declare t record; cols int2[];
 begin
-  for t in select tgname from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal and tgenabled <> 'D' loop
-    was := was || t.tgname::text;
+  cols := array[(select attnum from pg_attribute where attrelid = 'public.documents'::regclass and attname = 'link_note'),
+                (select attnum from pg_attribute where attrelid = 'public.documents'::regclass and attname = 'link_issue')];
+  create temp table _v535_trg on commit drop as
+    select tgname, tgenabled from pg_trigger
+    where tgrelid = 'public.documents'::regclass and not tgisinternal and tgenabled <> 'D'
+      and (tgtype & 16) <> 0
+      and (coalesce(cardinality(tgattr::int2[]), 0) = 0 or tgattr::int2[] && cols);
+  for t in select * from _v535_trg loop
     execute format('alter table public.documents disable trigger %I', t.tgname);
   end loop;
   update public.documents d set link_note = 'مربوط بـ' || public.kind_ar(l.kind)
@@ -72,9 +93,11 @@ begin
       and public.vis_class(l.kind, l.category_id) <> public.vis_class(d.kind, d.category_id)
       and d.link_note is distinct from 'مربوط بـ' || public.kind_ar(l.kind);
   update public.documents set link_issue = 'ربطته بعقد حسب اسم المستأجر، تأكد منه' where link_issue like 'ربطته بعقد المستأجر %';
-  for i in 1 .. coalesce(array_length(was, 1), 0) loop
-    execute format('alter table public.documents enable trigger %I', was[i]);
+  for t in select * from _v535_trg loop
+    execute format('alter table public.documents %s trigger %I',
+      case t.tgenabled when 'A' then 'enable always' when 'R' then 'enable replica' else 'enable' end, t.tgname);
   end loop;
+  drop table _v535_trg;
 end $$;
 
 -- ============ 4) دوال تكشف بيانات مساحات ثانية ============

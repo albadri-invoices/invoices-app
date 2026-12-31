@@ -52,7 +52,7 @@ SUITES=(
   "db_p05_test|tests/db_p05_test.sql|P05_PASSED|42"
   "rent_reference|tests/rent_reference.sql|RENT_REFERENCE_DONE|8"
 )
-SUITES+=("db_p06_test|tests/db_p06_test.sql|P06_PASSED|${DB_P06_MIN:-27}")
+SUITES+=("db_p06_test|tests/db_p06_test.sql|P06_PASSED|${DB_P06_MIN:-41}")
 EXPECTED=${#SUITES[@]}
 
 if [ "${DB_TEST_NO_RESET:-0}" != "1" ]; then

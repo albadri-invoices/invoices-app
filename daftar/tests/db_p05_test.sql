@@ -131,6 +131,8 @@ update public.documents set link_issue = 'ربطته بعقد المستأجر �
 alter table public.documents enable trigger user;
 select count(*) as trig_before from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal and tgenabled <> 'D' \gset
 \i supabase/migrations/20261229000001_v535.sql
+-- 5.3.6: إعادة 5.3.5 تكتب نسخ دوالها فوق اللي بعدها؛ نرجّع القاعدة لآخر نسخة عشان الاختبارات اللي بعد هالملف تفحص الكود الحالي
+\i supabase/migrations/20261230000001_v536.sql
 select pg_temp.chk((select count(*) from pg_trigger where tgrelid = 'public.documents'::regclass and not tgisinternal and tgenabled <> 'D') = :trig_before, 'الترقية رجعت كل المشغلات شغالة مثل قبل');
 select pg_temp.chk((select link_note from public.documents where id = :'cn') not like '%INV-SECRET-1%', 'النص القديم اللي يكشف رقم الفاتورة انمسح: ' || (select link_note from public.documents where id = :'cn'));
 select pg_temp.chk((select link_issue from public.documents where id = :'wa') not like '%مستأجر سري%', 'سبب الربط القديم باسم المستأجر صار عام');
